@@ -42,8 +42,6 @@ import kotlin.math.min
 internal val BracketLight = Color(0xFF1E88E5)
 internal val BracketStrong = Color(0xFFE53935)
 internal val BracketSpread = Color(0xFFF08A24)
-private val Ink = Color(0xFF111111)
-private val Lens = Color(0xFFCFD8CC)
 
 /** One wind hold on the strip: its place on the reticle, its label and the wind it is for. */
 class BracketHold(val x: Double, val hold: String, val wind: String, val strong: Boolean)
@@ -56,6 +54,11 @@ class BracketHold(val x: Double, val hold: String, val wind: String, val strong:
 @Composable
 fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: String?) {
     val text = rememberTextMeasurer()
+    val colors = scopeColors()
+    val ink = colors.ink
+    val light = colors.bracketLight
+    val strong = colors.bracketStrong
+    val spread = colors.bracketSpread
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Canvas(Modifier.fillMaxWidth().height(164.dp)) {
             val top = 44.dp.toPx()
@@ -67,17 +70,17 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
             val cy = top + stripH * 0.45f
             fun sy(v: Double) = (cy - v * px).toFloat()
 
-            drawRoundRect(Lens, Offset(0f, top), Size(size.width, stripH), CornerRadius(14.dp.toPx()))
+            drawRoundRect(colors.bracketLens, Offset(0f, top), Size(size.width, stripH), CornerRadius(14.dp.toPx()))
             clipRect(0f, top, size.width, size.height) {
                 if (holds.size == 2) {
                     val l = sx(min(holds[0].x, holds[1].x))
                     val r = sx(max(holds[0].x, holds[1].x))
-                    drawRect(BracketSpread.copy(alpha = 0.3f), Offset(l, cy - 28.dp.toPx()), Size(r - l, 56.dp.toPx()))
+                    drawRect(spread.copy(alpha = 0.3f), Offset(l, cy - 28.dp.toPx()), Size(r - l, 56.dp.toPx()))
                 }
                 reticle.marks.forEach { m ->
                     when (m) {
                         is Mark.Line -> drawLine(
-                            Ink, Offset(sx(m.x1), sy(m.y1)), Offset(sx(m.x2), sy(m.y2)),
+                            ink, Offset(sx(m.x1), sy(m.y1)), Offset(sx(m.x2), sy(m.y2)),
                             strokeWidth = when (m.weight) {
                                 Weight.FINE -> 1.5.dp.toPx()
                                 Weight.MEDIUM -> 2.5.dp.toPx()
@@ -85,19 +88,19 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                             },
                             cap = StrokeCap.Butt,
                         )
-                        is Mark.Dot -> drawCircle(Ink, max((m.r * px).toFloat(), 2.dp.toPx()), Offset(sx(m.x), sy(m.y)))
-                        is Mark.Label -> centred(text, m.text, Offset(sx(m.x), sy(m.y)), Ink, 11)
+                        is Mark.Dot -> drawCircle(ink, max((m.r * px).toFloat(), 2.dp.toPx()), Offset(sx(m.x), sy(m.y)))
+                        is Mark.Label -> centred(text, m.text, Offset(sx(m.x), sy(m.y)), ink, 11)
                     }
                 }
                 // Scale numbers along the bottom of the strip, so the zoom is readable on any reticle.
                 val step = listOf(0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0, 50.0).first { (b - a) / it <= 6 }
                 var v = kotlin.math.ceil(a / step) * step
                 while (v <= b + 1e-9) {
-                    if (abs(v) > 1e-9) centred(text, number(abs(v)), Offset(sx(v), size.height - 12.dp.toPx()), Ink.copy(alpha = 0.7f), 11)
+                    if (abs(v) > 1e-9) centred(text, number(abs(v)), Offset(sx(v), size.height - 12.dp.toPx()), ink.copy(alpha = 0.7f), 11)
                     v += step
                 }
                 holds.forEach { h ->
-                    val c = if (h.strong) BracketStrong else BracketLight
+                    val c = if (h.strong) strong else light
                     val x = sx(h.x)
                     drawLine(c, Offset(x, cy - 28.dp.toPx()), Offset(x, cy + 28.dp.toPx()), 2.5.dp.toPx())
                     drawCircle(c, 5.dp.toPx(), Offset(x, cy))
@@ -112,7 +115,7 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                         append("\n")
                         withStyle(SpanStyle(fontSize = 12.sp)) { append(h.wind) }
                     },
-                    TextStyle(color = if (h.strong) BracketStrong else BracketLight, textAlign = if (i == 0 && sorted.size > 1) TextAlign.End else TextAlign.Start),
+                    TextStyle(color = if (h.strong) strong else light, textAlign = if (i == 0 && sorted.size > 1) TextAlign.End else TextAlign.Start),
                 )
                 val x = sx(h.x)
                 val w = layout.size.width.toFloat()
@@ -126,7 +129,7 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
         }
         if (spreadText != null) {
             Box(Modifier.padding(top = 8.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = BracketSpread, contentColor = Color.White) {
+                Surface(shape = RoundedCornerShape(50), color = spread, contentColor = colors.onBracketSpread) {
                     Text(
                         spreadText,
                         Modifier.padding(horizontal = 14.dp, vertical = 4.dp),

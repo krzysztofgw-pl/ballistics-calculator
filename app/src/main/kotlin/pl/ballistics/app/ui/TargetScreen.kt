@@ -52,7 +52,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.runtime.LaunchedEffect
@@ -450,10 +449,11 @@ fun TargetScreen(
         if (conditions.targetMoving) {
             val free = (outerWidth + TURRET_BAND) / 2 - TURRET_LENGTH / 2 - 8.dp
             val course = minOf(free, 128.dp)
-            // Light colours in any theme; a dark blue arrow stands out on it.
-            MaterialTheme(colorScheme = COMPASS_COLORS) {
+            // Its own colours: light with a dark blue arrow, or dim with a lighter blue one in the dark theme.
+            val scope = scopeColors()
+            MaterialTheme(colorScheme = scope.compass) {
                 CompassDial(
-                    markers = listOf(DialMarker(targetDirection, DialArrow.OUTWARD, COURSE_BLUE, true)),
+                    markers = listOf(DialMarker(targetDirection, DialArrow.OUTWARD, scope.courseArrow, true)),
                     onChange = { v -> update { it.copy(targetDirectionDeg = v.roundToInt().mod(360).toString()) } },
                     centerText = "${targetDirection.roundToInt().mod(360)}°",
                     outerLabel = null,
@@ -595,15 +595,6 @@ private val TURRET_DEPTH = 46.dp
 private val TURRET_BAND = TURRET_DEPTH + 6.dp
 /** Distance and target speed fields share one width. */
 private val FIELD_WIDTH = 132.dp
-private val MOVING_BLUE = Color(0xFF1E88E5)
-private val COURSE_BLUE = Color(0xFF0D47A1)
-private val COMPASS_COLORS = lightColorScheme(
-    surface = Color.White,
-    surfaceVariant = Color(0xFFF1F3EF),
-    onSurface = Color(0xFF111111),
-    onSurfaceVariant = Color(0xFF424242),
-    primary = COURSE_BLUE,
-)
 
 /** The wind for the flag; [fromRad] as in core Wind: 0 from the target, π/2 from the right. */
 private class WindFlag(val speedMps: Double, val fromRad: Double, val label: String, val range: String?)
@@ -619,13 +610,12 @@ private fun flagAngle(mps: Double): Double = when {
     else -> 90.0
 }
 
-private val FLAG_GREEN = Color(0xFF2E7D32)
-
 /**
  * A green flag on a pole whose top is at [top]: the hoist stays on the pole and the fly stands out by the
  * Beaufort angle, downwind. Seen from behind the rifle, a head or tail wind shortens it; past force 6 it flutters.
  */
-private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer) {
+private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer, colors: ScopeColors) {
+    val green = colors.flag
     val pole = 46.dp.toPx()
     val h = 22.dp.toPx() * 0.7f
     val len = 38.dp.toPx() * 0.7f
@@ -634,7 +624,7 @@ private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer)
     val cross = maxOf(abs(sin(f.fromRad)), 0.25)
     val d = Offset((side * sin(a) * cross).toFloat(), cos(a).toFloat()) * len
     val wave = if (flagAngle(f.speedMps) >= 30) 2.dp.toPx() else 0f
-    drawLine(Color(0xFF37474F), top, top + Offset(0f, pole), 2.dp.toPx())
+    drawLine(colors.pole, top, top + Offset(0f, pole), 2.dp.toPx())
     val cloth = Path().apply {
         moveTo(top.x, top.y)
         lineTo(top.x + d.x / 2, top.y + d.y / 2 - wave)
@@ -644,20 +634,20 @@ private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer)
         lineTo(top.x, top.y + h)
         close()
     }
-    drawPath(cloth, FLAG_GREEN)
+    drawPath(cloth, green)
     if (flagAngle(f.speedMps) >= 90) {
         val e = top + Offset(d.x + (side * 5.dp.toPx()).toFloat(), h / 2)
-        drawLine(FLAG_GREEN, e + Offset(0f, -4.dp.toPx()), e + Offset(0f, 4.dp.toPx()), 1.5.dp.toPx())
+        drawLine(green, e + Offset(0f, -4.dp.toPx()), e + Offset(0f, 4.dp.toPx()), 1.5.dp.toPx())
         val e2 = e + Offset((side * 4.dp.toPx()).toFloat(), 0f)
-        drawLine(FLAG_GREEN, e2 + Offset(0f, -6.dp.toPx()), e2 + Offset(0f, 6.dp.toPx()), 1.5.dp.toPx())
+        drawLine(green, e2 + Offset(0f, -6.dp.toPx()), e2 + Offset(0f, 6.dp.toPx()), 1.5.dp.toPx())
     }
     // Speed beside the pole on the side away from the cloth.
-    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = FLAG_GREEN))
+    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = green))
     val x = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - big.size.width
     drawText(big, topLeft = Offset(x, top.y + h))
     var below = top.y + h + big.size.height
     f.range?.let { r ->
-        val small = measurer.measure(r, TextStyle(fontSize = 10.sp, color = FLAG_GREEN))
+        val small = measurer.measure(r, TextStyle(fontSize = 10.sp, color = green))
         val x2 = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - small.size.width
         drawText(small, topLeft = Offset(x2, below))
         below += small.size.height
@@ -668,19 +658,19 @@ private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer)
         val r = 11.dp.toPx()
         val cx = if (side < 0) top.x + 5.dp.toPx() + r else top.x - 5.dp.toPx() - r
         val c = Offset(cx, below + 4.dp.toPx() + r)
-        drawCircle(FLAG_GREEN, r, c, style = Stroke(1.2.dp.toPx()))
+        drawCircle(green, r, c, style = Stroke(1.2.dp.toPx()))
         val shooter = Path().apply {
             moveTo(c.x - 3.dp.toPx(), c.y + r); lineTo(c.x + 3.dp.toPx(), c.y + r); lineTo(c.x, c.y + r - 5.dp.toPx()); close()
         }
-        drawPath(shooter, Color(0xFF37474F))
+        drawPath(shooter, colors.pole)
         val to = f.fromRad + Math.PI
         val b = Offset(sin(to).toFloat(), -cos(to).toFloat()) * (r * 0.8f)
         val start = c - b
         val end = c + b
-        drawLine(FLAG_GREEN, start, end, 2.dp.toPx())
+        drawLine(green, start, end, 2.dp.toPx())
         val ang = atan2(end.y - start.y, end.x - start.x)
         for (da in listOf(2.6, -2.6)) {
-            drawLine(FLAG_GREEN, end, end + Offset(cos(ang + da).toFloat(), sin(ang + da).toFloat()) * 5.dp.toPx(), 2.dp.toPx())
+            drawLine(green, end, end + Offset(cos(ang + da).toFloat(), sin(ang + da).toFloat()) * 5.dp.toPx(), 2.dp.toPx())
         }
     }
 }
@@ -703,9 +693,10 @@ private fun ReticleView(
     modifier: Modifier,
 ) {
     val text = rememberTextMeasurer()
-    val ink = Color(0xFF111111)
-    val hold = Color(0xFFE53935)
-    val moving = Color(0xFF1E88E5)
+    val colors = scopeColors()
+    val ink = colors.ink
+    val hold = colors.hold
+    val moving = colors.moving
     Canvas(modifier) {
         val radius = size.minDimension / 2
         val c = Offset(size.width / 2, size.height / 2)
@@ -722,7 +713,7 @@ private fun ReticleView(
 
         val lens = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, radius)) }
         clipPath(lens) {
-            drawRect(Brush.radialGradient(listOf(Color(0xFFF4F6F2), Color(0xFFC9D2C9)), center = c, radius = radius))
+            drawRect(Brush.radialGradient(listOf(colors.lensCenter, colors.lensEdge), center = c, radius = radius))
             reticle.marks.forEach { m ->
                 when (m) {
                     is Mark.Line -> arm(m).let { l -> drawLine(
@@ -754,7 +745,7 @@ private fun ReticleView(
             }
             // Lightest and strongest wind: orange bars across the aim point's row, speed under each.
             holds.firstOrNull { it.point == selected }?.let { aim ->
-                val orange = Color(0xFFFB8C00)
+                val orange = colors.gust
                 val bar = 10.dp.toPx()
                 // The left mark's speed ends at its bar and the right one's starts at it, so close marks never merge.
                 val sorted = gusts.sortedBy { it.x }
@@ -778,7 +769,7 @@ private fun ReticleView(
                 // slid sideways only as far as it takes to stay inside the lens and clear of trajectory dots,
                 // their figures, the reticle's figures and the wind flag; of those spots the one nearest the dot.
                 leadText?.let { t ->
-                    val layout = text.measure(t, TextStyle(fontSize = 11.sp, color = Color(0xFF1565C0)))
+                    val layout = text.measure(t, TextStyle(fontSize = 11.sp, color = colors.movingText))
                     val pad = 4.dp.toPx()
                     val w = layout.size.width + 2 * pad
                     val hgt = layout.size.height + 2 * pad
@@ -822,14 +813,14 @@ private fun ReticleView(
                         ?: (Offset((p.x - w / 2).coerceIn(c.x - rim, c.x + rim - w), p.y + gap) to 0f)
                     val x = best.first.x
                     val y = best.first.y
-                    drawRoundRect(Color.White.copy(alpha = 0.6f), Offset(x, y), Size(w, hgt), CornerRadius(4.dp.toPx()))
+                    drawRoundRect(colors.plate, Offset(x, y), Size(w, hgt), CornerRadius(4.dp.toPx()))
                     drawText(layout, topLeft = Offset(x + pad, y + pad))
                 }
             }
         }
         // Upper left of the lens: clear of the corner texts, the moving-target hold (kept clear of it) and most reticle marks.
-        clipPath(lens) { windFlag(flag, c + Offset(-radius * 0.70f, -radius * 0.56f), text) }
-        drawCircle(Color(0xFF263238), radius, c, style = Stroke(4.dp.toPx()))
+        clipPath(lens) { windFlag(flag, c + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) }
+        drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
     }
 }
 

@@ -61,6 +61,7 @@ fun TurretView(
         if (vertical) detectVerticalDragGestures(onDragStart = onStart) { c, d -> c.consume(); onDrag(d) }
         else detectHorizontalDragGestures(onDragStart = onStart) { c, d -> c.consume(); onDrag(d) }
     }
+    val colors = scopeColors()
     Canvas(modifier.then(dragging).semantics { contentDescription = description }) {
         val along = if (vertical) size.height else size.width
         val across = if (vertical) size.width else size.height
@@ -91,16 +92,16 @@ fun TurretView(
                 val len = when { major -> 14.dp; half -> 10.dp; else -> 6.dp }.toPx()
                 val w = (if (major) 2.dp else 1.2.dp).toPx()
                 if (vertical) {
-                    drawLine(Color(0xFFDDDDDD), Offset(0f, pos), Offset(len, pos), w)
+                    drawLine(colors.turretMarks, Offset(0f, pos), Offset(len, pos), w)
                 } else {
-                    drawLine(Color(0xFFDDDDDD), Offset(pos, across), Offset(pos, across - len), w)
+                    drawLine(colors.turretMarks, Offset(pos, across), Offset(pos, across - len), w)
                 }
             }
         }
 
         // The dialed figure, large, and which way each end turns.
-        val big = text.measure(figure, TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Color.White))
-        val small = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFFEEEEEE))
+        val big = text.measure(figure, TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Bold, color = colors.turretText))
+        val small = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.turretLetters)
         val pos = text.measure(positiveLetter, small)
         val neg = text.measure(negativeLetter, small)
         if (vertical) {
