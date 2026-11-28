@@ -449,9 +449,19 @@ fun TargetScreen(
         if (conditions.targetMoving) {
             val free = (outerWidth + TURRET_BAND) / 2 - TURRET_LENGTH / 2 - 8.dp
             val course = minOf(free, 128.dp)
-            // Its own colours: light with a dark blue arrow, or dim with a lighter blue one in the dark theme.
+            // Light with a dark blue arrow; in the dark theme the dark face of the Conditions wind dial with toned-down
+            // ticks, so it sits with the lens and does not glow, and the lead dot's blue for the arrow.
             val scope = scopeColors()
-            MaterialTheme(colorScheme = scope.compass) {
+            val app = MaterialTheme.colorScheme
+            MaterialTheme(
+                colorScheme = scope.compass ?: app.copy(
+                    surfaceVariant = app.surfaceContainer,
+                    outline = app.outlineVariant,
+                    onSurfaceVariant = app.outline,
+                    onSurface = app.onSurfaceVariant,
+                    primary = scope.courseArrow,
+                ),
+            ) {
                 CompassDial(
                     markers = listOf(DialMarker(targetDirection, DialArrow.OUTWARD, scope.courseArrow, true)),
                     onChange = { v -> update { it.copy(targetDirectionDeg = v.roundToInt().mod(360).toString()) } },

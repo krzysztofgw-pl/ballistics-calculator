@@ -2,7 +2,6 @@ package pl.ballistics.app.ui
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -39,8 +38,11 @@ class ScopeColors(
     val turretText: Color,
     val turretLetters: Color,
     val courseArrow: Color,
-    /** Colours for the course dial, which draws itself from a colour scheme. */
-    val compass: ColorScheme,
+    /**
+     * Colours for the course dial, which draws itself from a colour scheme; null takes the app's own, so at night it
+     * matches the wind dial on the Conditions tab.
+     */
+    val compass: ColorScheme?,
 )
 
 private val COURSE_BLUE = Color(0xFF0D47A1)
@@ -98,14 +100,7 @@ val DarkScopeColors = ScopeColors(
     turretText = Color(0xFFC8C8C8),
     turretLetters = Color(0xFFB0B0B0),
     courseArrow = NIGHT_BLUE,
-    compass = darkColorScheme(
-        surface = Color(0xFF1B1F1C),
-        surfaceVariant = Color(0xFF262B27),
-        onSurface = Color(0xFFBFC6C0),
-        onSurfaceVariant = Color(0xFF8A938C),
-        outline = Color(0xFF4A524C),
-        primary = NIGHT_BLUE,
-    ),
+    compass = null,
 )
 
 /** The scope colours for the theme in use. */
