@@ -289,7 +289,7 @@ fun TargetScreen(
             IconButton(onClick = { setDistance(distance + 1) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.action_farther))
             }
-            // A moving target is switched on by the running figure; its speed, course and hold appear when on.
+            // A moving target is switched on by the bullseye with speed lines; its speed, course and hold appear when on.
             FilledTonalIconToggleButton(
                 checked = conditions.targetMoving,
                 onCheckedChange = { v -> update { it.copy(targetMoving = v) } },
