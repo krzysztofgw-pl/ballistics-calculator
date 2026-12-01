@@ -244,28 +244,18 @@ fun StealthDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun RadioRow(icon: ImageVector, name: Int, on: Boolean?, loud: Boolean, onOpen: () -> Unit) {
-    // The state first, in capitals and red while that radio gives the phone away; then a button as wide as its text
-    // that opens the radio's settings.
+    // No ON/OFF text (Airplane mode ON meant "quiet", the opposite of every other row): a large antenna sending
+    // waves, in red, while that radio gives the phone away, a bare grey mast while it is quiet; then a button as
+    // wide as its text that opens the radio's settings.
     val color = if (loud) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        // An antenna sending waves while this radio gives the phone away, a bare mast when it is quiet.
-        Box(Modifier.size(20.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(30.dp)) {
             if (on != null) Icon(
                 ImageVector.vectorResource(if (loud) R.drawable.ic_antenna_on else R.drawable.ic_antenna_quiet),
-                contentDescription = null, tint = color, modifier = Modifier.size(20.dp),
+                contentDescription = stringResource(if (loud) R.string.stealth_transmitting else R.string.stealth_quiet),
+                tint = color, modifier = Modifier.size(30.dp),
             )
         }
-        Text(
-            when (on) {
-                null -> ""
-                true -> stringResource(R.string.stealth_state_on).uppercase()
-                false -> stringResource(R.string.stealth_state_off).uppercase()
-            },
-            Modifier.width(40.dp),
-            color = color,
-            fontWeight = FontWeight.Bold,
-            style = MaterialTheme.typography.labelLarge,
-        )
         FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 12.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize), tint = if (loud) color else LocalContentColor.current)
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
