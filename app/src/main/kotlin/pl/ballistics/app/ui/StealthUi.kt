@@ -238,7 +238,7 @@ fun StealthDialog(onDismiss: () -> Unit) {
                 RadioRow(ImageVector.vectorResource(R.drawable.ic_wifi), R.string.stealth_radio_wifi, radios.wifi, loud = radios.wifi) { context.openSettings(Settings.ACTION_WIFI_SETTINGS) }
                 RadioRow(ImageVector.vectorResource(R.drawable.ic_bluetooth), R.string.stealth_radio_bluetooth, radios.bluetooth, loud = radios.bluetooth) { context.openSettings(Settings.ACTION_BLUETOOTH_SETTINGS) }
                 RadioRow(Icons.Filled.LocationOn, R.string.stealth_radio_location, radios.location, loud = false) { context.openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
-                if (radios.location) RadioRow(ImageVector.vectorResource(R.drawable.ic_scan), R.string.stealth_radio_scanning, radios.scanning, loud = radios.scanning) {
+                if (radios.location) RadioRow(ImageVector.vectorResource(R.drawable.ic_scan), R.string.stealth_radio_scanning_short, radios.scanning, loud = radios.scanning) {
                     context.openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                 }
                 // NFC and UWB sit on the same settings screen (connection preferences), so they share a row.
