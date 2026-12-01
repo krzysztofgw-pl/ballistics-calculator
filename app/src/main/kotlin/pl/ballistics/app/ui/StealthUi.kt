@@ -216,8 +216,9 @@ fun StealthDialog(onDismiss: () -> Unit) {
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Each row is red while that radio still gives the phone away.
-                RadioRow(ImageVector.vectorResource(R.drawable.ic_airplane), R.string.stealth_radio_airplane, radios.airplane, loud = !radios.airplane) { context.openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS) }
+                // Each row is red while that radio still gives the phone away, and ON means "transmits" in every
+                // row: the airplane row shows ON while airplane mode is off.
+                RadioRow(ImageVector.vectorResource(R.drawable.ic_airplane), R.string.stealth_radio_airplane, !radios.airplane, loud = !radios.airplane) { context.openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS) }
                 RadioRow(ImageVector.vectorResource(R.drawable.ic_wifi), R.string.stealth_radio_wifi, radios.wifi, loud = radios.wifi) { context.openSettings(Settings.ACTION_WIFI_SETTINGS) }
                 RadioRow(ImageVector.vectorResource(R.drawable.ic_bluetooth), R.string.stealth_radio_bluetooth, radios.bluetooth, loud = radios.bluetooth) { context.openSettings(Settings.ACTION_BLUETOOTH_SETTINGS) }
                 RadioRow(Icons.Filled.LocationOn, R.string.stealth_radio_location, radios.location, loud = false) { context.openSettings(Settings.ACTION_LOCATION_SOURCE_SETTINGS) }
@@ -244,18 +245,28 @@ fun StealthDialog(onDismiss: () -> Unit) {
 
 @Composable
 private fun RadioRow(icon: ImageVector, name: Int, on: Boolean?, loud: Boolean, onOpen: () -> Unit) {
-    // No ON/OFF text (Airplane mode ON meant "quiet", the opposite of every other row): a large antenna sending
-    // waves, in red, while that radio gives the phone away, a bare grey mast while it is quiet; then a button as
-    // wide as its text that opens the radio's settings.
+    // The state first, in capitals and red while that radio gives the phone away; then a button as wide as its text
+    // that opens the radio's settings.
     val color = if (loud) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Box(Modifier.size(30.dp)) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // An antenna sending waves while this radio gives the phone away, a bare mast when it is quiet.
+        Box(Modifier.size(20.dp)) {
             if (on != null) Icon(
                 ImageVector.vectorResource(if (loud) R.drawable.ic_antenna_on else R.drawable.ic_antenna_quiet),
-                contentDescription = stringResource(if (loud) R.string.stealth_transmitting else R.string.stealth_quiet),
-                tint = color, modifier = Modifier.size(30.dp),
+                contentDescription = null, tint = color, modifier = Modifier.size(20.dp),
             )
         }
+        Text(
+            when (on) {
+                null -> ""
+                true -> stringResource(R.string.stealth_state_on).uppercase()
+                false -> stringResource(R.string.stealth_state_off).uppercase()
+            },
+            Modifier.width(40.dp),
+            color = color,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge,
+        )
         FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 12.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize), tint = if (loud) color else LocalContentColor.current)
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
