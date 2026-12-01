@@ -135,7 +135,23 @@ private fun nearFieldLabel(r: Radios): Int = when {
 
 /** The NFC screen, where phones also keep the UWB switch (or one level up); UWB's own screen on a phone without NFC. */
 private fun Context.openNearFieldSettings(r: Radios) {
-    if (r.nfc != null) openSettings(Settings.ACTION_NFC_SETTINGS) else openUwbSettings()
+    if (r.nfc != null) openNfcSettings() else openUwbSettings()
+}
+
+/**
+ * The NFC switch. Some phones (ColorOS, for one) open "Payment & passes" for ACTION_NFC_SETTINGS, with no
+ * switch on it, so on Android 10+ the system NFC panel, which is just the switch, comes first.
+ */
+private fun Context.openNfcSettings() {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        try {
+            startActivity(Intent(Settings.Panel.ACTION_NFC).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            return
+        } catch (e: ActivityNotFoundException) {
+            // No panel on this phone: fall back to the NFC settings screen.
+        }
+    }
+    openSettings(Settings.ACTION_NFC_SETTINGS)
 }
 
 /** UWB has no public settings screen; try the one most phones have, then the wireless settings. */
