@@ -248,7 +248,8 @@ fun TargetScreen(
     }.orEmpty()
 
     // The wind as a flag in the field of view: speed and side from Conditions, the forecast's range under it.
-    val flag = result.setup.conditions.winds.firstOrNull().let { w ->
+    // Off in Settings > Display "Wind flag".
+    val flag = if (!ui.windFlagOnLens) null else result.setup.conditions.winds.firstOrNull().let { w ->
         fun one(v: Double) = if (v % 1.0 == 0.0) v.fmt(0) else v.fmt(1)
         val lo = conditions.windMinMps.toNumber()?.takeIf { it >= 0 }
         val hi = conditions.windMaxMps.toNumber()?.takeIf { it >= 0 }
@@ -621,22 +622,16 @@ private fun flagAngle(mps: Double): Double = when {
 }
 
 /**
- * A green flag on a pole, the group (pole, speeds, dial) starting at [anchor] at the top left: the hoist stays on the pole and the fly stands out by the
+ * A green flag on a pole whose top is at [top]: the hoist stays on the pole and the fly stands out by the
  * Beaufort angle, downwind. Seen from behind the rifle, a head or tail wind shortens it; past force 6 it flutters.
  */
-private fun DrawScope.windFlag(f: WindFlag, anchor: Offset, measurer: TextMeasurer, colors: ScopeColors) {
+private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer, colors: ScopeColors) {
     val green = colors.flag
-    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = green))
-    val small = f.range?.let { measurer.measure(it, TextStyle(fontSize = 10.sp, color = green)) }
     val pole = 46.dp.toPx()
     val h = 22.dp.toPx() * 0.7f
     val len = 38.dp.toPx() * 0.7f
     val a = Math.toRadians(maxOf(flagAngle(f.speedMps), 8.0))
     val side = -sign(sin(f.fromRad)).let { if (it == 0.0) -1.0 else it }  // from the right blows to the left
-    // [anchor] is where the group's left edge sits. When the cloth flies right, the speeds and dial go left of
-    // the pole, so the pole moves right by their width and nothing is cut off by the lens rim.
-    val labelsWidth = maxOf(big.size.width, small?.size?.width ?: 0, 22.dp.toPx().toInt()) + 5.dp.toPx()
-    val top = if (side > 0) anchor + Offset(labelsWidth, 0f) else anchor
     val cross = maxOf(abs(sin(f.fromRad)), 0.25)
     val d = Offset((side * sin(a) * cross).toFloat(), cos(a).toFloat()) * len
     val wave = if (flagAngle(f.speedMps) >= 30) 2.dp.toPx() else 0f
@@ -657,12 +652,15 @@ private fun DrawScope.windFlag(f: WindFlag, anchor: Offset, measurer: TextMeasur
         val e2 = e + Offset((side * 4.dp.toPx()).toFloat(), 0f)
         drawLine(green, e2 + Offset(0f, -6.dp.toPx()), e2 + Offset(0f, 6.dp.toPx()), 1.5.dp.toPx())
     }
-    // Speed beside the pole on the side away from the cloth.
-    val x = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - big.size.width
+    // Speeds and dial always right of the pole, where the lens has room (Krzysiek); past the cloth if it flies right.
+    val left = top.x + 5.dp.toPx() + maxOf(d.x, 0f)
+    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = green))
+    val x = left
     drawText(big, topLeft = Offset(x, top.y + h))
     var below = top.y + h + big.size.height
-    small?.let { small ->
-        val x2 = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - small.size.width
+    f.range?.let { r ->
+        val small = measurer.measure(r, TextStyle(fontSize = 10.sp, color = green))
+        val x2 = left
         drawText(small, topLeft = Offset(x2, below))
         below += small.size.height
     }
@@ -670,7 +668,7 @@ private fun DrawScope.windFlag(f: WindFlag, anchor: Offset, measurer: TextMeasur
     // so a quartering, head or tail wind reads at a glance.
     if (f.speedMps >= 0.3) {
         val r = 11.dp.toPx()
-        val cx = if (side < 0) top.x + 5.dp.toPx() + r else top.x - 5.dp.toPx() - r
+        val cx = left + r
         val c = Offset(cx, below + 4.dp.toPx() + r)
         drawCircle(green, r, c, style = Stroke(1.2.dp.toPx()))
         val shooter = Path().apply {
@@ -702,7 +700,7 @@ private fun ReticleView(
     lead: Hold?,
     leadText: String?,
     gusts: List<Gust>,
-    flag: WindFlag,
+    flag: WindFlag?,
     field: Double,
     modifier: Modifier,
 ) {
@@ -806,7 +804,7 @@ private fun ReticleView(
                             val sz = text.measure(m.text, TextStyle(fontSize = 10.sp)).size
                             androidx.compose.ui.geometry.Rect(at(m.x, m.y) - Offset(sz.width / 2f, sz.height / 2f), Size(sz.width.toFloat(), sz.height.toFloat()))
                         } +
-                        androidx.compose.ui.geometry.Rect(c.x - radius * 0.82f, c.y - radius * 0.60f, c.x - radius * 0.20f, c.y - radius * 0.12f) +
+                        listOfNotNull(flag?.let { androidx.compose.ui.geometry.Rect(c.x - radius * 0.82f, c.y - radius * 0.60f, c.x - radius * 0.15f, c.y - radius * 0.12f) }) +
                         // The crosshair, with a few px of air on each side (Krzysiek).
                         androidx.compose.ui.geometry.Rect(c.x - 4.dp.toPx(), c.y - radius, c.x + 4.dp.toPx(), c.y + radius) +
                         androidx.compose.ui.geometry.Rect(c.x - radius, c.y - 4.dp.toPx(), c.x + radius, c.y + 4.dp.toPx())
@@ -833,7 +831,7 @@ private fun ReticleView(
             }
         }
         // Upper left of the lens: clear of the corner texts, the moving-target hold (kept clear of it) and most reticle marks.
-        clipPath(lens) { windFlag(flag, c + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) }
+        flag?.let { clipPath(lens) { windFlag(it, c + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) } }
         drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
     }
 }

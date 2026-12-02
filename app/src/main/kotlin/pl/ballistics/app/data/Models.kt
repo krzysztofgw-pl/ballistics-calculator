@@ -271,6 +271,8 @@ data class UiSettings(
     val keepScreenOn: Boolean = false,
     /** The wind bracket's lightest and strongest wind as marks beside the aim point in the target lens. */
     val windBracketOnLens: Boolean = true,
+    /** The wind flag (speed, forecast range and direction) in the upper left of the target lens. */
+    val windFlagOnLens: Boolean = true,
     /** Charts in the target tools and the Charts card; off saves the work of drawing them. */
     val showCharts: Boolean = true,
     /** Single charts turned off under [showCharts]. */
