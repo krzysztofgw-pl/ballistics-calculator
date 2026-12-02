@@ -621,16 +621,22 @@ private fun flagAngle(mps: Double): Double = when {
 }
 
 /**
- * A green flag on a pole whose top is at [top]: the hoist stays on the pole and the fly stands out by the
+ * A green flag on a pole, the group (pole, speeds, dial) starting at [anchor] at the top left: the hoist stays on the pole and the fly stands out by the
  * Beaufort angle, downwind. Seen from behind the rifle, a head or tail wind shortens it; past force 6 it flutters.
  */
-private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer, colors: ScopeColors) {
+private fun DrawScope.windFlag(f: WindFlag, anchor: Offset, measurer: TextMeasurer, colors: ScopeColors) {
     val green = colors.flag
+    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = green))
+    val small = f.range?.let { measurer.measure(it, TextStyle(fontSize = 10.sp, color = green)) }
     val pole = 46.dp.toPx()
     val h = 22.dp.toPx() * 0.7f
     val len = 38.dp.toPx() * 0.7f
     val a = Math.toRadians(maxOf(flagAngle(f.speedMps), 8.0))
     val side = -sign(sin(f.fromRad)).let { if (it == 0.0) -1.0 else it }  // from the right blows to the left
+    // [anchor] is where the group's left edge sits. When the cloth flies right, the speeds and dial go left of
+    // the pole, so the pole moves right by their width and nothing is cut off by the lens rim.
+    val labelsWidth = maxOf(big.size.width, small?.size?.width ?: 0, 22.dp.toPx().toInt()) + 5.dp.toPx()
+    val top = if (side > 0) anchor + Offset(labelsWidth, 0f) else anchor
     val cross = maxOf(abs(sin(f.fromRad)), 0.25)
     val d = Offset((side * sin(a) * cross).toFloat(), cos(a).toFloat()) * len
     val wave = if (flagAngle(f.speedMps) >= 30) 2.dp.toPx() else 0f
@@ -652,12 +658,10 @@ private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer,
         drawLine(green, e2 + Offset(0f, -6.dp.toPx()), e2 + Offset(0f, 6.dp.toPx()), 1.5.dp.toPx())
     }
     // Speed beside the pole on the side away from the cloth.
-    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold, color = green))
     val x = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - big.size.width
     drawText(big, topLeft = Offset(x, top.y + h))
     var below = top.y + h + big.size.height
-    f.range?.let { r ->
-        val small = measurer.measure(r, TextStyle(fontSize = 10.sp, color = green))
+    small?.let { small ->
         val x2 = if (side < 0) top.x + 5.dp.toPx() else top.x - 5.dp.toPx() - small.size.width
         drawText(small, topLeft = Offset(x2, below))
         below += small.size.height
@@ -802,7 +806,7 @@ private fun ReticleView(
                             val sz = text.measure(m.text, TextStyle(fontSize = 10.sp)).size
                             androidx.compose.ui.geometry.Rect(at(m.x, m.y) - Offset(sz.width / 2f, sz.height / 2f), Size(sz.width.toFloat(), sz.height.toFloat()))
                         } +
-                        androidx.compose.ui.geometry.Rect(c.x - radius * 0.82f, c.y - radius * 0.60f, c.x - radius * 0.30f, c.y - radius * 0.12f) +
+                        androidx.compose.ui.geometry.Rect(c.x - radius * 0.82f, c.y - radius * 0.60f, c.x - radius * 0.20f, c.y - radius * 0.12f) +
                         // The crosshair, with a few px of air on each side (Krzysiek).
                         androidx.compose.ui.geometry.Rect(c.x - 4.dp.toPx(), c.y - radius, c.x + 4.dp.toPx(), c.y + radius) +
                         androidx.compose.ui.geometry.Rect(c.x - radius, c.y - 4.dp.toPx(), c.x + radius, c.y + 4.dp.toPx())
