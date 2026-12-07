@@ -254,7 +254,7 @@ class PressureView extends WatchUi.View {
                 dc.drawText(w / 2, h * 0.555, Graphics.FONT_XTINY, cardinal(deg), center);
             }
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.655, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
+            dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
             drawStatus(dc, w, h);
             drawPages(dc, w, h, mark, 1);
             drawDial(dc, w, h, mark, deg);
