@@ -299,7 +299,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 onTypeVelocities = { typing = true },
                 modifier = modifier,
             )
-            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, modifier)
+            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, vm::addTarget, modifier)
             DOPE_TAB -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
             else -> TargetScreen(
                 result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,

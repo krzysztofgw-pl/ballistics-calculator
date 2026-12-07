@@ -671,4 +671,18 @@
     <string name="help_refresh_title">How do I get a cold-shot solution fast?</string>
     <string name="help_refresh">Refresh conditions on top of Conditions fills everything at once: the wind for the coming two hours from the forecast (at the shooting height last picked in the forecast window), the altitude from the terrain map or GPS, the latitude, and the station pressure from the Garmin watch or the phone. With "Fill the atmosphere from the forecast" (Settings → Data sources) it also fills temperature and humidity, and the forecast\'s QNH when no pressure source is set: a pressure sensor always wins. In stealth mode only GPS and the sensors are used.\n\nThe chip beside the target speed on the Target tab shows when the conditions were last refreshed; it turns amber when they are older than Settings allow. Tap it to see what was filled, undo it or refresh again.\n\nA long press on the app icon offers Cold shot: it opens the Target tab and refreshes the conditions. You can drag it to the home screen. Settings → Data sources can also refresh on start when the last refresh is too old, and Settings → Display can light up the values a refresh changed.\n\nWhen the phone compass is unreliable, Settings → Data sources → Compass: Garmin makes the Compass button read the watch instead: Station Pressure shows the heading; point 12 o\'clock at the target and press START. Set the watch\'s North Reference to True. Test shows the watch heading beside the magnetic declination here: if switching the watch between True and Magnetic changes the heading by about that much, the watch sends what it is set to.</string>
     <string name="shortcut_cold_shot_long">Cold shot: refresh conditions, open Target</string>
+    <string name="action_map_short">Map</string>
+    <string name="map_layer_photo">Photo</string>
+    <string name="map_layer_hybrid">Hybrid</string>
+    <string name="map_layer_map">Map</string>
+    <string name="map_shooter">Shooter</string>
+    <string name="map_target">Target</string>
+    <string name="map_shooter_by_hand">by hand</string>
+    <string name="map_shooter_gps">Shooter at my GPS position</string>
+    <string name="map_no_gps">No GPS position: put the shooter down by hand</string>
+    <string name="map_distance">Distance</string>
+    <string name="map_shot_angle">Shot angle</string>
+    <string name="map_save_target">Save target</string>
+    <string name="map_use">Use</string>
+    <string name="map_target_name">Map %1$d m %2$d°</string>
 </resources>

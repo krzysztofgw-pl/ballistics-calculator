@@ -65,6 +65,7 @@ fun ConditionsScreen(
     refresh: RefreshState,
     onRefresh: () -> Unit,
     onUndoRefresh: () -> Unit,
+    onSaveTarget: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -77,7 +78,7 @@ fun ConditionsScreen(
         // Wind changes most, so it comes first.
         Section(stringResource(R.string.section_wind)) {
             NumberField(stringResource(R.string.label_wind_speed), i.windSpeed, "m/s") { v -> update { it.copy(windSpeed = v) } }
-            WindAndAzimuthDial(i, ui, update, onUi)
+            WindAndAzimuthDial(i, ui, update, onUi, onSaveTarget)
         }
 
         Section(stringResource(R.string.section_atmosphere)) {
@@ -128,7 +129,7 @@ private fun one(v: Double): String = String.format(Locale.US, "%.1f", v)
 
 /** A small label and its value on a rounded chip, for read-only figures under the dial. */
 @Composable
-private fun ValuePill(label: String, value: String) {
+internal fun ValuePill(label: String, value: String) {
     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,13 +147,20 @@ private fun ValuePill(label: String, value: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditions) -> Conditions) -> Unit, onUi: ((UiSettings) -> UiSettings) -> Unit) {
+private fun WindAndAzimuthDial(
+    i: Conditions,
+    ui: UiSettings,
+    update: ((Conditions) -> Conditions) -> Unit,
+    onUi: ((UiSettings) -> UiSettings) -> Unit,
+    onSaveTarget: (String) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val withPermission = rememberWithLocationPermission()
     var status by remember { mutableStateOf<String?>(null) }
     var warning by remember { mutableStateOf<String?>(null) }
     var forecast by remember { mutableStateOf(false) }
+    var mapOpen by remember { mutableStateOf(false) }
 
     val relative = i.windFromDeg.toNumber()
     val azimuth = i.azimuthDeg.toNumber() ?: 0.0
@@ -273,10 +281,16 @@ private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditio
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.action_compass_short), maxLines = 1)
         }
+        FilledTonalButton(onClick = { withPermission { mapOpen = true } }, modifier = Modifier.weight(1f)) {
+            Icon(ImageVector.vectorResource(R.drawable.ic_map), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.action_map_short), maxLines = 1)
+        }
     }
     status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     warning?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     if (forecast) ForecastDialog(i, ui, update, onUi) { forecast = false }
+    if (mapOpen) MapTargetDialog(ui, onUi, update, onSaveTarget) { mapOpen = false }
 }
 
 /**

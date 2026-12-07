@@ -296,6 +296,8 @@ data class UiSettings(
     val highlightRefreshed: Boolean = false,
     /** Where the Compass button on Conditions takes the direction of fire from. */
     val compassSource: CompassSource = CompassSource.PHONE,
+    /** What the target map shows: imagery, imagery with OSM roads and names, or the OSM map. */
+    val mapLayer: MapLayer = MapLayer.HYBRID,
     /** Look for a newer release each time the app starts. */
     val checkUpdateOnStart: Boolean = false,
     /** Per reticle design (Reticles.designKey): which corrections the target screen advises dialing; the rest are held. */
@@ -333,6 +335,13 @@ enum class PressureSource(@StringRes val label: Int) {
 }
 
 /** Where the direction of fire comes from: the phone's compass, or the Garmin watch's (pointed at the target, START). */
+/** The background of the target map; see [MapStyles]. */
+enum class MapLayer(@StringRes val label: Int) {
+    PHOTO(R.string.map_layer_photo),
+    HYBRID(R.string.map_layer_hybrid),
+    MAP(R.string.map_layer_map),
+}
+
 enum class CompassSource(@StringRes val label: Int) {
     PHONE(R.string.compass_source_phone),
     GARMIN(R.string.compass_source_garmin),
