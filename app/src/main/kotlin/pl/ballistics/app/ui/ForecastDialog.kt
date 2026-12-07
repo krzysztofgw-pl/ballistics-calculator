@@ -3,6 +3,8 @@ package pl.ballistics.app.ui
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pl.ballistics.app.data.AltitudeSource
+import pl.ballistics.app.data.ConditionsRefresh
+import pl.ballistics.app.data.PressureSource
 import pl.ballistics.app.data.TerrainHeight
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -97,6 +99,7 @@ fun ForecastDialog(
     conditions: Conditions,
     ui: UiSettings,
     onApply: ((Conditions) -> Conditions) -> Unit,
+    onUi: ((UiSettings) -> UiSettings) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -105,8 +108,9 @@ fun ForecastDialog(
     var start by remember { mutableIntStateOf(0) }
     var end by remember { mutableIntStateOf(2) }
     var page by remember { mutableIntStateOf(0) }
-    var height by remember { mutableStateOf(WindHeight.OPEN) }
-    var fillAtmosphere by remember { mutableStateOf(false) }
+    // The wind height and the atmosphere switch stay as last set, here and for Refresh.
+    val height = ui.forecastHeight
+    val fillAtmosphere = ui.forecastFillAtmosphere
     var help by remember { mutableStateOf(false) }
     var unsteadyInfo by remember { mutableStateOf(false) }
 
@@ -200,9 +204,9 @@ fun ForecastDialog(
                         }
                         if (summary != null) {
                             Text(stringResource(R.string.label_wind_height), style = MaterialTheme.typography.labelLarge)
-                            HeightButtons(height) { height = it }
+                            HeightButtons(height) { h -> onUi { it.copy(forecastHeight = h) } }
                             ResultCard(summary, factor, azimuth, ui.forecastTrueBearing) { unsteadyInfo = true }
-                            AtmosphereSwitch(summary, fillAtmosphere) { fillAtmosphere = it }
+                            AtmosphereSwitch(summary, fillAtmosphere, qnh = ui.pressureSource == PressureSource.NONE) { v -> onUi { it.copy(forecastFillAtmosphere = v) } }
                         }
                         Text(
                             stringResource(R.string.forecast_source),
@@ -219,24 +223,11 @@ fun ForecastDialog(
                 onClick = {
                     val s = summary ?: return@FilledTonalButton
                     onApply { c ->
-                        val az = c.azimuthDeg.toNumber() ?: 0.0
-                        var next = c.copy(
-                            windSpeed = one(s.speedMps * factor),
-                            windMinMps = one(s.minSpeedMps * factor),
-                            // Gusts count for the bracket: the strongest wind is the higher of the hourly speeds and gusts.
-                            windMaxMps = one(maxOf(s.maxSpeedMps, s.gustMps ?: 0.0) * factor),
-                            windFromDeg = (s.fromDeg - az).mod(360.0).roundToInt().mod(360).toString(),
-                            windFromMinDeg = (s.fromDeg + s.fromSpreadDeg.start - az).mod(360.0).roundToInt().mod(360).toString(),
-                            windFromMaxDeg = (s.fromDeg + s.fromSpreadDeg.endInclusive - az).mod(360.0).roundToInt().mod(360).toString(),
-                        )
+                        // A pressure source set in Settings wins: the forecast's QNH does not overwrite its reading.
+                        var next = ConditionsRefresh.withForecast(c, s, factor, fillAtmosphere, qnh = ui.pressureSource == PressureSource.NONE)
                         ready?.let { r ->
                             if (ui.locationSetsLatitude) next = next.copy(latitudeDeg = String.format(Locale.US, "%.2f", r.latitude))
                             if (ui.altitudeSource == AltitudeSource.TERRAIN) r.elevationM?.let { next = next.copy(altitudeM = it.roundToInt().toString()) }
-                        }
-                        if (fillAtmosphere) {
-                            s.temperatureC?.let { next = next.copy(temperatureC = one(it)) }
-                            s.humidityPct?.let { next = next.copy(humidityPct = it.roundToInt().toString()) }
-                            s.pressureMslHpa?.let { next = next.copy(pressureHpa = one(it), pressureIsQnh = true) }
                         }
                         next
                     }
@@ -540,11 +531,11 @@ private fun MiniWindDial(fromDeg: Double, azimuthDeg: Double, trueBearing: Boole
 }
 
 @Composable
-private fun AtmosphereSwitch(s: WindSummary, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun AtmosphereSwitch(s: WindSummary, checked: Boolean, qnh: Boolean, onChange: (Boolean) -> Unit) {
     val values = listOfNotNull(
         s.temperatureC?.let { "${one(it)} °C" },
         s.humidityPct?.let { "${it.roundToInt()} %" },
-        s.pressureMslHpa?.let { "${it.roundToInt()} hPa QNH" },
+        s.pressureMslHpa?.takeIf { qnh }?.let { "${it.roundToInt()} hPa QNH" },
     ).joinToString(" · ")
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {

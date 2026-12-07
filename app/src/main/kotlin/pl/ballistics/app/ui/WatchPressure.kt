@@ -113,6 +113,7 @@ fun WatchPressureButton(update: ((Conditions) -> Conditions) -> Unit, modifier: 
                         GarminPressure.Result.AppNotInstalled ->
                             WatchError(context.getString(R.string.watch_pressure_not_installed), WatchFix.InstallWatchApp)
                         is GarminPressure.Result.NoAnswer -> WatchError(context.getString(R.string.watch_pressure_no_answer, result.details))
+                        GarminPressure.Result.NoHeading -> WatchError(context.getString(R.string.watch_compass_old_app), WatchFix.InstallWatchApp)
                     }
                     job = null
                 }

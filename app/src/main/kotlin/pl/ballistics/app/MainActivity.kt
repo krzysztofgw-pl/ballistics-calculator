@@ -8,6 +8,9 @@ import android.service.quicksettings.TileService
 import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
 import androidx.core.content.IntentCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.graphics.drawable.IconCompat
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Recreated (rotation), the file shared at launch has been read already.
         if (savedInstanceState == null) openShared(intent)
+        addColdShotShortcut()
         setContent {
             val vm: MainViewModel = viewModel()
             val data by vm.data.collectAsStateWithLifecycle()
@@ -55,6 +59,7 @@ class MainActivity : ComponentActivity() {
     private fun openShared(intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_VIEW -> intent.data?.let(model::openChronograph)
+            ACTION_COLD_SHOT -> model.coldShot.value = true
             // A long press on the Stealth tile.
             TileService.ACTION_QS_TILE_PREFERENCES -> model.stealthDialog.value = true
             Intent.ACTION_SEND -> {
@@ -68,7 +73,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Long press on the app icon → Cold shot: the Target tab with the conditions refreshed. Dynamic, so it needs no package name. */
+    private fun addColdShotShortcut() {
+        val shortcut = ShortcutInfoCompat.Builder(this, "cold_shot")
+            .setShortLabel(getString(R.string.shortcut_cold_shot))
+            .setLongLabel(getString(R.string.shortcut_cold_shot_long))
+            .setIcon(IconCompat.createWithResource(this, R.drawable.ic_shortcut_cold_shot))
+            .setIntent(Intent(this, MainActivity::class.java).setAction(ACTION_COLD_SHOT))
+            .build()
+        runCatching { ShortcutManagerCompat.pushDynamicShortcut(this, shortcut) }
+    }
+
     private companion object {
+        const val ACTION_COLD_SHOT = "pl.ballistics.app.action.COLD_SHOT"
+
         // androidx.activity's default scrims for 3-button navigation.
         val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
         val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)

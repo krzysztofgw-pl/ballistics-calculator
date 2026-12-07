@@ -32,12 +32,15 @@ object GarminPressure {
     private const val CONNECT_PACKAGE = "com.garmin.android.apps.connectmobile"
 
     sealed interface Result {
-        data class Pressure(val hPa: Double, val watch: String) : Result
+        /** [headingDeg]: the watch compass, when asked for with the heading (0–359, from north). */
+        data class Pressure(val hPa: Double, val watch: String, val headingDeg: Double? = null) : Result
         data object NoGarminConnect : Result
         data object NoWatch : Result
         /** Stealth mode keeps the app off the watch link. */
         data object Blocked : Result
         data object AppNotInstalled : Result
+        /** Asked for the heading, the watch app keeps answering without one: a version from before the compass. */
+        data object NoHeading : Result
 
         /** What Garmin Connect reported on the way, to tell where it stopped. */
         data class NoAnswer(val details: String) : Result
@@ -87,7 +90,13 @@ object GarminPressure {
      * when the watch shows that prompt, so the user can be told to accept it. The watch shows its reading
      * in [unit] ("hPa", "mmHg" or "inHg"), the app's pressure unit; the reading itself travels in Pa.
      */
-    suspend fun read(context: Context, unit: String = "hPa", timeoutMs: Long = 45_000, onPrompt: () -> Unit = {}): Result {
+    suspend fun read(
+        context: Context,
+        unit: String = "hPa",
+        timeoutMs: Long = 45_000,
+        heading: Boolean = false,
+        onPrompt: () -> Unit = {},
+    ): Result {
         if (Stealth.blocksWatch) return Result.Blocked
         if (!garminConnectInstalled(context)) return Result.NoGarminConnect
         val app = context.applicationContext
@@ -103,6 +112,7 @@ object GarminPressure {
 
             val answer = CompletableDeferred<Result.Pressure>()
             var notInstalled = 0
+            var withoutHeading = 0
             val trace = linkedSetOf<String>()
             for (device in devices) {
                 runCatching {
@@ -112,7 +122,14 @@ object GarminPressure {
                             return@registerForAppEvents
                         }
                         if (pascals(message) == null) trace += "received $message"
-                        pascals(message)?.let { answer.complete(Result.Pressure(it / 100.0, d.friendlyName.orEmpty())) }
+                        val hdg = degrees(message)
+                        // Asked for the heading, a reading without one (sent as the app starts) is not the answer.
+                        if (!heading || hdg != null) {
+                            pascals(message)?.let { answer.complete(Result.Pressure(it / 100.0, d.friendlyName.orEmpty(), hdg)) }
+                        } else if (pascals(message) != null) {
+                            // The new app sends once on start, then waits for START; the old one answers every request.
+                            withoutHeading++
+                        }
                     }
                     // The public app first; only when it is missing, the beta, so the watch asks once.
                     ciq.openApplication(device, publicApp) { _, _, status ->
@@ -141,16 +158,21 @@ object GarminPressure {
                     for (device in devices) {
                         runCatching {
                             for (each in apps) {
-                                ciq.sendMessage(device, each, mapOf("get" to 1, "unit" to unit)) { _, a, status ->
+                                ciq.sendMessage(device, each, if (heading) mapOf("get" to 1, "unit" to unit, "heading" to 1) else mapOf("get" to 1, "unit" to unit)) { _, a, status ->
                                     trace += "request ${label(a?.applicationId)}$status"
                                 }
                             }
                         }.onFailure { trace += it.javaClass.simpleName }
                     }
                     withTimeoutOrNull(3_000) { answer.await() }
+                    if (heading && withoutHeading >= 3) return@withTimeoutOrNull null
                 }
                 answer.await()
-            } ?: if (notInstalled == devices.size) Result.AppNotInstalled else Result.NoAnswer(trace.joinToString())
+            } ?: when {
+                heading && withoutHeading >= 3 -> Result.NoHeading
+                notInstalled == devices.size -> Result.AppNotInstalled
+                else -> Result.NoAnswer(trace.joinToString())
+            }
         } finally {
             for (device in devices) apps.forEach { runCatching { ciq.unregisterForApplicationEvents(device, it) } }
             runCatching { ciq.shutdown(app) }
@@ -185,4 +207,10 @@ object GarminPressure {
         message.orEmpty().firstNotNullOfOrNull { (it as? Map<*, *>)?.get("pa") as? Number }
             ?.toDouble()
             ?.takeIf { it in 30_000.0..110_000.0 }
+
+    /** The watch compass, `{"hdg": <0-359>}`, sent with the pressure when the heading was asked for. */
+    private fun degrees(message: List<Any?>?): Double? =
+        message.orEmpty().firstNotNullOfOrNull { (it as? Map<*, *>)?.get("hdg") as? Number }
+            ?.toDouble()
+            ?.takeIf { it >= 0 && it < 360 }
 }
