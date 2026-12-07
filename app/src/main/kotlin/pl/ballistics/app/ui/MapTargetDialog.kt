@@ -69,6 +69,7 @@ import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import pl.ballistics.app.R
@@ -300,7 +301,11 @@ fun MapTargetDialog(
 @Composable
 private fun MapLibreView(layer: MapLayer, start: GeoPoint?, onMap: (MapLibreMap) -> Unit) {
     val context = LocalContext.current
-    val mapView = remember { MapView(context).apply { onCreate(null) } }
+    // TextureView, not the default SurfaceView: inside a dialog window the SurfaceView showed stale
+    // frames while panning (the map jumped back and forth), and the markers drawn over it lagged.
+    val mapView = remember {
+        MapView(context, MapLibreMapOptions.createFromAttributes(context).textureMode(true)).apply { onCreate(null) }
+    }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
