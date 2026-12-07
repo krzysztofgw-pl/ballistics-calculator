@@ -26,6 +26,8 @@ class PressureApp extends Application.AppBase {
     var unit as String = "hPa";
     // Asked by the phone for the direction of fire: show the compass and send on START, not by itself.
     var aiming as Boolean = false;
+    // The compass page is showing: DOWN opens it, UP goes back to the pressure; the phone's heading request opens it too.
+    var compass as Boolean = false;
 
     function initialize() {
         AppBase.initialize();
@@ -69,6 +71,7 @@ class PressureApp extends Application.AppBase {
                 // The phone repeats its request until it has an answer, so only the first one resets.
                 if (!aiming) {
                     aiming = true;
+                    compass = true;
                     closeTimer.stop();
                     retryTimer.stop();
                     status = :none;
@@ -130,11 +133,10 @@ class PressureApp extends Application.AppBase {
             status = :sending;
             attempts += 1;
             var message = { "pa" => pa } as Dictionary<String, Numeric>;
-            if (aiming) {
-                var deg = heading();
-                if (deg != null) {
-                    message["hdg"] = deg;
-                }
+            // The heading goes along whenever there is one; a phone asking only for the pressure ignores it.
+            var deg = heading();
+            if (deg != null) {
+                message["hdg"] = deg;
             }
             Communications.transmit(message, null, new SendListener(self));
         }
@@ -154,6 +156,13 @@ class PressureApp extends Application.AppBase {
             status = :failed;
         }
         WatchUi.requestUpdate();
+    }
+
+    function showCompass(on as Boolean) as Void {
+        if (compass != on) {
+            compass = on;
+            WatchUi.requestUpdate();
+        }
     }
 
     function close() as Void {
@@ -190,6 +199,18 @@ class PressureDelegate extends WatchUi.BehaviorDelegate {
         app.send();
         return true;
     }
+
+    // DOWN (or a swipe up) opens the compass page.
+    function onNextPage() as Boolean {
+        app.showCompass(true);
+        return true;
+    }
+
+    // UP (or a swipe down) goes back to the pressure.
+    function onPreviousPage() as Boolean {
+        app.showCompass(false);
+        return true;
+    }
 }
 
 class PressureView extends WatchUi.View {
@@ -211,13 +232,16 @@ class PressureView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
-        if (app.aiming) {
+        // Page dots at the left edge, sized from the small font so they scale with the screen.
+        var mark = dc.getFontHeight(Graphics.FONT_XTINY);
+        if (app.compass) {
             // Big heading, so it can be read while pointing; the pressure goes with it.
             var deg = app.heading();
             dc.drawText(w / 2, h * 0.40, Graphics.FONT_NUMBER_HOT, deg == null ? "--" : deg.format("%d") + "°", center);
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, h * 0.62, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
             drawStatus(dc, w, h);
+            drawPages(dc, w, h, mark, 1);
             return;
         }
         var pa = app.pressurePa;
@@ -244,6 +268,26 @@ class PressureView extends WatchUi.View {
         drawStatus(dc, w, h);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Hint), center);
+        drawPages(dc, w, h, mark, 0);
+    }
+
+    // Garmin's page indicator: a dot per page at the left edge between UP and DOWN, the current one filled.
+    function drawPages(dc as Graphics.Dc, w as Number, h as Number, mark as Number, current as Number) as Void {
+        var r = mark * 0.18 + 1;
+        var x = w * 0.045 + r;
+        var gap = mark * 0.55;
+        dc.setPenWidth(mark > 30 ? 2 : 1);
+        for (var i = 0; i < 2; i++) {
+            var y = h / 2 + (i - 0.5) * gap;
+            if (i == current) {
+                dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+                dc.fillCircle(x, y, r);
+            } else {
+                dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+                dc.drawCircle(x, y, r);
+            }
+        }
+        dc.setPenWidth(1);
     }
 
     function drawStatus(dc as Graphics.Dc, w as Number, h as Number) as Void {
