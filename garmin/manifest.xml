@@ -3,7 +3,7 @@
     <!-- The public store id, shared with the phone app (GarminPressure.kt); keep both in step.
          CI swaps in the old beta id (BETA_APP_ID there) for the beta package. -->
     <iq:application id="8479255366624599996860607684e2eb" type="watch-app" name="@Strings.AppName"
-        entry="PressureApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0">
+        entry="PressureApp" launcherIcon="@Drawables.LauncherIcon" minApiLevel="3.2.0" version="1.1.0">
         <iq:products>
             <iq:product id="fenix7"/>
             <iq:product id="fenix7s"/>
