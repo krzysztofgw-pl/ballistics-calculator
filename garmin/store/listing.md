@@ -16,7 +16,7 @@ Texts for the public Station Pressure listing in the
 | Icon | `store-icon-24bit-128.png` (`store-icon-64color-128.png` where a 64-colour icon is asked for) |
 | Cover image | `cover-500.png` |
 | Hero image | `hero-1440x720.png` (Polish listing: `hero-pl-1440x720.png`) |
-| Screenshots | `screen-en-1-pressure.png`, `screen-en-2-compass.png`, `screen-en-3-no-connection.png` (Polish listing: `screen-pl-*.png`), drawn by `tools/store-screenshots/watch.py` |
+| Screenshots | `screen-en-1-pressure.png`, `screen-en-2-compass.png`, `screen-en-3-no-connection.png`, drawn by `tools/store-screenshots/watch.py` |
 
 ## Description (English)
 

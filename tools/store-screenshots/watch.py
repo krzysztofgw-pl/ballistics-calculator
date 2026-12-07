@@ -51,7 +51,7 @@ def render(page, L, out, deg=312, status="sent", pa=100430):
 EN=dict(Station="Station pressure",Sent="TRANSMITTED",Offline="NO CONNECTION",Hint="START: refresh",Aim="START: send")
 PL=dict(Station="Ciśnienie stacyjne",Sent="PRZESŁANO",Offline="BRAK POŁĄCZENIA",Hint="START: odśwież",Aim="START: prześlij")
 o=sys.argv[1]
-for k,L in (("en",EN),("pl",PL)):
+for k,L in (("en",EN),):
     render(0,L,f"{o}/screen-{k}-1-pressure.png")
     render(1,L,f"{o}/screen-{k}-2-compass.png")
     render(1,L,f"{o}/screen-{k}-3-no-connection.png",deg=47,status="offline")
