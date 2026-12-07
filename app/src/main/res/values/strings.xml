@@ -644,4 +644,22 @@
     <string name="stealth_add_tile">Add Stealth tile</string>
     <string name="help_stealth_title">What does stealth mode do?</string>
     <string name="help_stealth">The aircraft icon on the Rifle tab, Settings → Stealth mode or the Stealth quick settings tile turns it on. The app then makes no connections: no forecast, terrain height, sync, bullet database, store or update checks, and no Garmin watch unless you allow it in Settings. GPS stays on, from the satellites alone (it only receives); you can turn it off for stealth mode in Settings. Without network help and airplane mode the system may still download GPS assistance data, and the first fix can take a few minutes.\n\nAndroid lets no app turn off the phone\'s radios, so the stealth window lists them: red with waves means it still transmits; each button opens its settings. Airplane mode does not always turn off Wi-Fi and Bluetooth (Android remembers if you turned them back on), and Wi-Fi and Bluetooth scanning in the location settings keeps going without them. NFC and UWB (ultra-wideband, for item trackers and car keys) transmit at short range. The Garmin watch keeps calling for the phone until you also turn off its phone connection. The bar at the top can be hidden in Settings.</string>
+    <!-- Refresh conditions and the Cold shot shortcut. -->
+    <string name="action_refresh_conditions">Refresh conditions</string>
+    <string name="refresh_updated_at">Updated %1$s</string>
+    <string name="refresh_nothing">Nothing could be read: no location, forecast or sensor answered.</string>
+    <string name="refresh_not_read">not read</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="refresh_chip_description">Conditions refreshed at %1$s</string>
+    <string name="refresh_never">Conditions not refreshed yet</string>
+    <string name="label_refresh_on_start">Refresh conditions on start</string>
+    <string name="label_refresh_older_than">When older than</string>
+    <string name="hours_short">%1$d h</string>
+    <string name="label_forecast_fill_atmosphere">Fill the atmosphere from the forecast</string>
+    <string name="label_highlight_refreshed">Highlight refreshed values</string>
+    <string name="shortcut_cold_shot">Cold shot</string>
+    <string name="help_refresh_title">How do I get a cold-shot solution fast?</string>
+    <string name="help_refresh">Refresh conditions on top of Conditions fills everything at once: the wind for the coming two hours from the forecast (at the shooting height last picked in the forecast window), the altitude from the terrain map or GPS, the latitude, and the station pressure from the Garmin watch or the phone. With "Fill the atmosphere from the forecast" (Settings → Data sources) it also fills temperature and humidity, and the forecast\'s QNH when no pressure source is set: a pressure sensor always wins. In stealth mode only GPS and the sensors are used.\n\nThe chip beside the target speed on the Target tab shows when the conditions were last refreshed; it turns amber when they are older than Settings allow. Tap it to see what was filled, undo it or refresh again.\n\nA long press on the app icon offers Cold shot: it opens the Target tab and refreshes the conditions. You can drag it to the home screen. Settings → Data sources can also refresh on start when the last refresh is too old, and Settings → Display can light up the values a refresh changed.</string>
+    <string name="shortcut_cold_shot_long">Cold shot: refresh conditions, open Target</string>
 </resources>

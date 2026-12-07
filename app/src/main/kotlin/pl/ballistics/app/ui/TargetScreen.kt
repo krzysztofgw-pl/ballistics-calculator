@@ -58,7 +58,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import pl.ballistics.app.R
+import pl.ballistics.app.RefreshState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -125,6 +128,12 @@ fun TargetScreen(
     update: ((Conditions) -> Conditions) -> Unit,
     onSaveAmmo: (AmmoProfile) -> Unit,
     onAddAmmoCopy: (from: AmmoProfile, copy: AmmoProfile) -> Unit,
+    refresh: RefreshState,
+    onRefresh: () -> Unit,
+    onUndoRefresh: () -> Unit,
+    /** The last refresh already lit up; a newer one lights the changed values once (Settings → Display). */
+    highlighted: Int,
+    onHighlighted: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (result !is CalcResult.Ok) {
@@ -262,6 +271,20 @@ fun TargetScreen(
         )
     }
 
+    // After a refresh the values it changed light up for a moment: the wind flag, the turrets and the holds.
+    val glow = remember { Animatable(0f) }
+    LaunchedEffect(refresh.count) {
+        if (refresh.count > highlighted) {
+            onHighlighted(refresh.count)
+            if (ui.highlightRefreshed) {
+                glow.snapTo(1f)
+                delay(400)
+                glow.animateTo(0f, tween(900))
+            }
+        }
+    }
+    val glowColor = MaterialTheme.colorScheme.primary
+
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -363,6 +386,7 @@ fun TargetScreen(
                 focusSpeed = false
             }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
         Box {
             NumberField(
                 // Off, it reads 0 m/s; the typed speed is kept for when the moving target is turned back on.
@@ -384,10 +408,15 @@ fun TargetScreen(
                 )
             }
         }
+        // When the conditions were last refreshed, in the free space beside the speed; with a moving target
+        // its course dial takes the right, so the chip stays next to the field.
+        Spacer(if (conditions.targetMoving) Modifier.width(8.dp) else Modifier.weight(1f))
+        RefreshChip(refresh, conditions, ui.refreshMaxAgeHours, onRefresh, onUndoRefresh)
+        }
 
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
             ReticleView(
-                reticle, holds, selected, leadHold, leadText, gusts, flag, field,
+                reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope.
                 Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND).pointerInput(weapon.id) {
                     // Two-finger pinch only, so a one-finger drag still scrolls the screen.
@@ -418,7 +447,8 @@ fun TargetScreen(
                     negativeLetter = stringResource(R.string.down_short) + " →",
                     description = stringResource(R.string.turret_elevation, a.elevation),
                     onChange = { manualUp = it },
-                    modifier = Modifier.align(Alignment.TopCenter).offset(x = -TURRET_BAND / 2).size(TURRET_LENGTH, TURRET_DEPTH),
+                    modifier = Modifier.align(Alignment.TopCenter).offset(x = -TURRET_BAND / 2).size(TURRET_LENGTH, TURRET_DEPTH)
+                        .refreshGlow(glow.value, glowColor),
                 )
                 val side = stringResource(if (setRight >= 0) R.string.right_short else R.string.left_short)
                 TurretView(
@@ -430,7 +460,8 @@ fun TargetScreen(
                     negativeLetter = stringResource(R.string.left_short) + " ↓",
                     description = stringResource(R.string.turret_windage, a.windage),
                     onChange = { manualRight = it },
-                    modifier = Modifier.align(Alignment.CenterEnd).offset(y = TURRET_BAND / 2).size(TURRET_DEPTH, TURRET_LENGTH),
+                    modifier = Modifier.align(Alignment.CenterEnd).offset(y = TURRET_BAND / 2).size(TURRET_DEPTH, TURRET_LENGTH)
+                        .refreshGlow(glow.value, glowColor),
                 )
                 // Turned by hand: a round button in the free bottom right corner puts both back to the computed corrections
                 // (the top right corner holds the moving target's course).
@@ -480,10 +511,10 @@ fun TargetScreen(
         // What is held on the reticle for an axis not fully dialed, one line each under the lens.
         advice?.let { a ->
             if (!(correction.dialElevation && manualUp == null)) {
-                AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_elevation), a.elevation))
+                AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_elevation), a.elevation), modifier = Modifier.refreshGlow(glow.value, glowColor))
             }
             if (!(correction.dialWindage && manualRight == null)) {
-                AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_windage), a.windage))
+                AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_windage), a.windage), modifier = Modifier.refreshGlow(glow.value, glowColor))
             }
             a.orDial?.let { AdviceText(it) }
             if (a.outside) Text(stringResource(R.string.hold_outside_reticle), color = MaterialTheme.colorScheme.error)
@@ -539,8 +570,8 @@ fun TargetScreen(
 
 /** Hold advice on a faint plate, so it reads as advice and stands apart from the controls. */
 @Composable
-private fun AdviceText(text: String, color: Color = Color.Unspecified, align: TextAlign = TextAlign.Start) {
-    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+private fun AdviceText(text: String, color: Color = Color.Unspecified, align: TextAlign = TextAlign.Start, modifier: Modifier = Modifier) {
+    Surface(modifier, shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
         Text(text, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), color = color, style = MaterialTheme.typography.bodyMedium, textAlign = align)
     }
 }
@@ -702,6 +733,8 @@ private fun ReticleView(
     gusts: List<Gust>,
     flag: WindFlag?,
     field: Double,
+    glow: Float,
+    glowColor: Color,
     modifier: Modifier,
 ) {
     val text = rememberTextMeasurer()
@@ -832,6 +865,16 @@ private fun ReticleView(
         }
         // Upper left of the lens: clear of the corner texts, the moving-target hold (kept clear of it) and most reticle marks.
         flag?.let { clipPath(lens) { windFlag(it, c + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) } }
+        // The flag's corner after a refresh (Settings → Display "Highlight refreshed values").
+        if (flag != null && glow > 0f) {
+            drawRoundRect(
+                glowColor.copy(alpha = glow),
+                topLeft = Offset(c.x - radius * 0.84f, c.y - radius * 0.64f),
+                size = androidx.compose.ui.geometry.Size(radius * 0.40f, radius * 0.50f),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(10.dp.toPx()),
+                style = Stroke(2.5.dp.toPx()),
+            )
+        }
         drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
     }
 }

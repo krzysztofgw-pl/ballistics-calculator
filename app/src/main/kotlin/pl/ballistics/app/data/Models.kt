@@ -285,6 +285,15 @@ data class UiSettings(
     val forecastTrueBearing: Boolean = false,
     /** Where the button under the pressure on the conditions screen reads the station pressure from. */
     val pressureSource: PressureSource = PressureSource.NONE,
+    /** How the forecast's 10 m wind is brought down to the line of fire; the forecast dialog and Refresh both use it. */
+    val forecastHeight: WindHeight = WindHeight.OPEN,
+    /** The forecast also fills temperature and humidity, and QNH unless a pressure source is set (the sensor wins). */
+    val forecastFillAtmosphere: Boolean = false,
+    /** Refresh the conditions when the app starts and the last refresh is older than [refreshMaxAgeHours]. */
+    val refreshOnStart: Boolean = false,
+    val refreshMaxAgeHours: Int = 3,
+    /** After a refresh, the wind flag, elevation turret and windage hold light up for a moment. */
+    val highlightRefreshed: Boolean = false,
     /** Look for a newer release each time the app starts. */
     val checkUpdateOnStart: Boolean = false,
     /** Per reticle design (Reticles.designKey): which corrections the target screen advises dialing; the rest are held. */

@@ -185,6 +185,21 @@ fun SettingsScreen(
                     stringResource(R.string.option_clock), stringResource(R.string.option_true),
                     !ui.forecastTrueBearing,
                 ) { clock -> onUi { it.copy(forecastTrueBearing = !clock) } }
+                // Refresh conditions: what the forecast fills, and whether the app refreshes by itself on start.
+                SwitchRow(stringResource(R.string.label_forecast_fill_atmosphere), ui.forecastFillAtmosphere) { v ->
+                    onUi { it.copy(forecastFillAtmosphere = v) }
+                }
+                SwitchRow(stringResource(R.string.label_refresh_on_start), ui.refreshOnStart) { v -> onUi { it.copy(refreshOnStart = v) } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.label_refresh_older_than), Modifier.weight(1f))
+                    for (h in listOf(1, 3, 6)) {
+                        FilterChip(
+                            selected = ui.refreshMaxAgeHours == h,
+                            onClick = { onUi { it.copy(refreshMaxAgeHours = h) } },
+                            label = { Text(stringResource(R.string.hours_short, h)) },
+                        )
+                    }
+                }
             }
 
             StealthSettings(ui.pressureSource == PressureSource.GARMIN, onOpenStealth)
@@ -217,6 +232,7 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.label_keep_screen_on), ui.keepScreenOn) { v -> onUi { it.copy(keepScreenOn = v) } }
                 SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
                 SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }
+                SwitchRow(stringResource(R.string.label_highlight_refreshed), ui.highlightRefreshed) { v -> onUi { it.copy(highlightRefreshed = v) } }
                 Placement(stringResource(R.string.label_tabs), ui.tabsAtTop) { v -> onUi { it.copy(tabsAtTop = v) } }
                 Placement(stringResource(R.string.label_sub_tabs), ui.subTabsAtTop) { v -> onUi { it.copy(subTabsAtTop = v) } }
                 // The switch turns all charts on or off; the arrow opens the list of single charts.

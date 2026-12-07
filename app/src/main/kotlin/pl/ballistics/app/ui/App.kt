@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,10 +91,33 @@ fun App(vm: MainViewModel = viewModel()) {
     val data by vm.data.collectAsStateWithLifecycle()
     val result by vm.result.collectAsStateWithLifecycle()
     val sync by vm.syncState.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableIntStateOf(2) }
+    var editor by remember { mutableStateOf<Editor?>(null) }
+    val context = LocalContext.current
+    // The app opens on the tab used last (DOPE the first time); each change is remembered on this phone.
+    var tab by rememberSaveable { mutableIntStateOf(vm.local.lastTab.takeIf { it in tabs.indices } ?: DOPE_TAB) }
+    LaunchedEffect(tab) { vm.local.lastTab = tab }
+    val refresh by vm.refresh.collectAsStateWithLifecycle()
+    val withPermission = rememberWithLocationPermission()
+    // The launcher's Cold shot shortcut: straight to the Target tab, refreshing the conditions.
+    val coldShot by vm.coldShot.collectAsStateWithLifecycle()
+    LaunchedEffect(coldShot) {
+        if (coldShot) {
+            vm.coldShot.value = false
+            editor = null
+            tab = TARGET_TAB
+            withPermission(vm::refreshConditions)
+        }
+    }
+    // Refresh on start (Settings → Data sources) only when the last one is older than allowed, and without
+    // asking for location: the Refresh button asks.
+    LaunchedEffect(Unit) {
+        if (!vm.startRefreshChecked) {
+            vm.startRefreshChecked = true
+            if (data.ui.refreshOnStart && vm.refreshIsStale() && DeviceSensors.hasLocationPermission(context)) vm.refreshConditions()
+        }
+    }
     // The DOPE tab's header details; tapping the tab while it is open folds or unfolds them.
     var dopeDetails by rememberSaveable { mutableStateOf(false) }
-    var editor by remember { mutableStateOf<Editor?>(null) }
     // A rifle or load opened from the profile list goes back to the list when closed.
     var fromProfiles by remember { mutableStateOf(false) }
     val closeEditor = { editor = if (fromProfiles) Editor.Profiles else null }
@@ -275,9 +299,12 @@ fun App(vm: MainViewModel = viewModel()) {
                 onTypeVelocities = { typing = true },
                 modifier = modifier,
             )
-            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, modifier)
+            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, modifier)
             DOPE_TAB -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
-            else -> TargetScreen(result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy, modifier)
+            else -> TargetScreen(
+                result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,
+                refresh, vm::refreshConditions, vm::undoRefresh, vm.highlightedRefresh, { vm.highlightedRefresh = it }, modifier,
+            )
         }
         }
     }
