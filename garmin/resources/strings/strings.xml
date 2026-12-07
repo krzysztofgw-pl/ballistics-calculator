@@ -6,4 +6,5 @@
     <string id="Sent">TRANSMITTED</string>
     <string id="NotSent">NOT TRANSMITTED</string>
     <string id="Hint">START: refresh</string>
+    <string id="Aim">Point 12 o'clock at the target, START</string>
 </strings>

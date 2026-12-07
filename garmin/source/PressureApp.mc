@@ -3,6 +3,7 @@ import Toybox.Application;
 import Toybox.Communications;
 import Toybox.Graphics;
 import Toybox.Lang;
+import Toybox.Math;
 import Toybox.Sensor;
 import Toybox.SensorHistory;
 import Toybox.System;
@@ -10,7 +11,8 @@ import Toybox.Timer;
 import Toybox.WatchUi;
 
 // Sends the watch's station pressure (the barometer's own reading, not reduced to sea level)
-// to the Ballistics phone app. The phone opens this app and asks; the app answers each request
+// to the Ballistics phone app; asked for the heading too, it shows the watch compass and sends both
+// when START is pressed with 12 o'clock pointing at the target. The phone opens this app and asks; the app answers each request
 // and also sends once on start and whenever START is pressed. It runs only while open and closes
 // itself a few seconds after a reading reaches the phone, so it costs no battery in the background.
 class PressureApp extends Application.AppBase {
@@ -22,6 +24,8 @@ class PressureApp extends Application.AppBase {
     var attempts as Number = 0;
     // Display unit, as set by the phone app: "hPa", "mmHg" or "inHg". Readings always travel in Pa.
     var unit as String = "hPa";
+    // Asked by the phone for the direction of fire: show the compass and send on START, not by itself.
+    var aiming as Boolean = false;
 
     function initialize() {
         AppBase.initialize();
@@ -60,8 +64,30 @@ class PressureApp extends Application.AppBase {
                 unit = requested;
                 Application.Storage.setValue("unit", unit);
             }
+            if (data["heading"] != null) {
+                // The pressure sent on start is ignored by the phone; the next reading waits for START.
+                // The phone repeats its request until it has an answer, so only the first one resets.
+                if (!aiming) {
+                    aiming = true;
+                    closeTimer.stop();
+                    retryTimer.stop();
+                    status = :none;
+                    WatchUi.requestUpdate();
+                }
+                return;
+            }
         }
         send();
+    }
+
+    // The compass heading in whole degrees from north, 0-359, or null without one.
+    function heading() as Number or Null {
+        var rad = Sensor.getInfo().heading;
+        if (rad == null) {
+            return null;
+        }
+        var deg = Math.toDegrees(rad).toNumber() % 360;
+        return deg < 0 ? deg + 360 : deg;
     }
 
     // Smoothed ambient pressure first, then the raw sensor, then the newest history sample.
@@ -100,7 +126,14 @@ class PressureApp extends Application.AppBase {
         } else {
             status = :sending;
             attempts += 1;
-            Communications.transmit({ "pa" => pa }, null, new SendListener(self));
+            var message = { "pa" => pa } as Dictionary<String, Numeric>;
+            if (aiming) {
+                var deg = heading();
+                if (deg != null) {
+                    message["hdg"] = deg;
+                }
+            }
+            Communications.transmit(message, null, new SendListener(self));
         }
         WatchUi.requestUpdate();
     }
@@ -172,6 +205,15 @@ class PressureView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_BLACK);
         dc.clear();
 
+        if (app.aiming) {
+            // Big heading, so it can be read while pointing; the pressure goes with it.
+            var deg = app.heading();
+            dc.drawText(w / 2, h * 0.40, Graphics.FONT_NUMBER_HOT, deg == null ? "--" : deg.format("%d") + "°", center);
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.62, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
+            drawStatus(dc, w, h);
+            return;
+        }
         var pa = app.pressurePa;
         if (pa == null) {
             dc.drawText(w / 2, h / 2, Graphics.FONT_MEDIUM, text(Rez.Strings.NoReading), center);
@@ -191,6 +233,13 @@ class PressureView extends WatchUi.View {
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, h * 0.66, Graphics.FONT_XTINY, text(Rez.Strings.Station), center);
 
+        drawStatus(dc, w, h);
+        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Hint), center);
+    }
+
+    function drawStatus(dc as Graphics.Dc, w as Number, h as Number) as Void {
+        var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var status = app.status;
         if (status == :sending) {
             dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
@@ -202,7 +251,5 @@ class PressureView extends WatchUi.View {
             dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.NotSent), center);
         }
-        dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Hint), center);
     }
 }

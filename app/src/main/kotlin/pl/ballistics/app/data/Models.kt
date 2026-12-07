@@ -294,6 +294,8 @@ data class UiSettings(
     val refreshMaxAgeHours: Int = 3,
     /** After a refresh, the wind flag, elevation turret and windage hold light up for a moment. */
     val highlightRefreshed: Boolean = false,
+    /** Where the Compass button on Conditions takes the direction of fire from. */
+    val compassSource: CompassSource = CompassSource.PHONE,
     /** Look for a newer release each time the app starts. */
     val checkUpdateOnStart: Boolean = false,
     /** Per reticle design (Reticles.designKey): which corrections the target screen advises dialing; the rest are held. */
@@ -328,6 +330,12 @@ enum class PressureSource(@StringRes val label: Int) {
     NONE(R.string.pressure_source_none),
     GARMIN(R.string.pressure_source_garmin),
     PHONE(R.string.pressure_source_phone),
+}
+
+/** Where the direction of fire comes from: the phone's compass, or the Garmin watch's (pointed at the target, START). */
+enum class CompassSource(@StringRes val label: Int) {
+    PHONE(R.string.compass_source_phone),
+    GARMIN(R.string.compass_source_garmin),
 }
 
 /** Where the altitude of the firing point comes from. */

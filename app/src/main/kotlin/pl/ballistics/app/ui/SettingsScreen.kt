@@ -65,8 +65,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
+import androidx.compose.material3.CircularProgressIndicator
 import pl.ballistics.app.BuildConfig
 import pl.ballistics.app.R
+import pl.ballistics.app.data.CompassSource
 import pl.ballistics.app.data.AltitudeSource
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.PressureSource
@@ -168,6 +172,13 @@ fun SettingsScreen(
                     PressureSource.PHONE -> PhonePressureButton({ }, Modifier.fillMaxWidth(), stringResource(R.string.action_test_pressure))
                     PressureSource.NONE -> Unit
                 }
+                // Compass: the phone's, or the Garmin watch's; Test shows the watch heading beside the declination here,
+                // so flipping the watch between true and magnetic north shows which one it sends.
+                Choice(
+                    stringResource(R.string.label_compass_source), ui.compassSource, CompassSource.entries,
+                    name = { stringResource(it.label) },
+                ) { source -> onUi { it.copy(compassSource = source) } }
+                if (ui.compassSource == CompassSource.GARMIN) WatchCompassTest()
                 Choice(
                     stringResource(R.string.label_altitude_source), ui.altitudeSource, AltitudeSource.entries,
                     name = { stringResource(it.label) },
@@ -373,6 +384,38 @@ fun SettingsScreen(
 private val CHIP_WIDTH = 80.dp
 
 private const val PRIVACY_POLICY_URL = "https://krzysztofgw-pl.github.io/ballistics-calculator/privacy.html"
+
+/** Reads the watch compass without touching the conditions, and shows it with the magnetic declination here. */
+@Composable
+private fun WatchCompassTest() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    FilledTonalButton(enabled = !running, modifier = Modifier.fillMaxWidth(), onClick = {
+        running = true
+        scope.launch {
+            result = when (val r = WatchCompass.read(context)) {
+                is WatchCompass.Reading.Heading -> {
+                    val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                    context.getString(
+                        R.string.watch_compass_test,
+                        r.degrees.roundToInt().toString(),
+                        declination?.let { String.format(Locale.US, "%+.1f", it) } ?: "?",
+                    )
+                }
+                is WatchCompass.Reading.Failed -> r.message
+            }
+            running = false
+        }
+    }) {
+        if (running) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+        else Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.action_test_compass), maxLines = 1)
+    }
+    result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+}
 
 private fun Context.openUrl(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

@@ -43,6 +43,7 @@ import kotlinx.coroutines.launch
 import pl.ballistics.app.R
 import pl.ballistics.app.RefreshState
 import pl.ballistics.app.data.AltitudeSource
+import pl.ballistics.app.data.CompassSource
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.PressureSource
 import pl.ballistics.app.data.Stealth
@@ -218,6 +219,21 @@ private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditio
             withPermission {
                 scope.launch {
                     warning = null
+                    if (ui.compassSource == CompassSource.GARMIN) {
+                        // The watch compass, set to true north on the watch; its pressure comes along when the watch is the source.
+                        status = null
+                        when (val r = WatchCompass.read(context)) {
+                            is WatchCompass.Reading.Heading -> {
+                                update { c ->
+                                    val next = c.copy(azimuthDeg = deg(r.degrees))
+                                    if (ui.pressureSource == PressureSource.GARMIN) next.copy(pressureHpa = one(r.hPa), pressureIsQnh = false) else next
+                                }
+                                status = context.getString(R.string.watch_compass_result, deg(r.degrees))
+                            }
+                            is WatchCompass.Reading.Failed -> warning = r.message
+                        }
+                        return@launch
+                    }
                     status = context.getString(R.string.compass_reading)
                     val reading = DeviceSensors.magneticHeading(context)
                     if (reading == null) {
