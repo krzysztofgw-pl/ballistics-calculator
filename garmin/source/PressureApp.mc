@@ -234,10 +234,12 @@ class PressureView extends WatchUi.View {
         } else {
             unit = "hPa";
         }
-        dc.drawText(w / 2, h * 0.38, Graphics.FONT_NUMBER_MEDIUM, value, center);
-        dc.drawText(w / 2, h * 0.56, Graphics.FONT_SMALL, unit, center);
+        // What it is above the figure, the figure, then its unit.
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(w / 2, h * 0.66, Graphics.FONT_XTINY, text(Rez.Strings.Station), center);
+        dc.drawText(w / 2, h * 0.24, Graphics.FONT_XTINY, text(Rez.Strings.Station), center);
+        dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
+        dc.drawText(w / 2, h * 0.42, Graphics.FONT_NUMBER_MEDIUM, value, center);
+        dc.drawText(w / 2, h * 0.58, Graphics.FONT_SMALL, unit, center);
 
         drawStatus(dc, w, h);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
@@ -257,8 +259,29 @@ class PressureView extends WatchUi.View {
             dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.NotSent), center);
         } else if (status == :offline) {
+            // A crossed-out phone before the words, in grey: a state, not a fault.
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.Offline), center);
+            var label = text(Rez.Strings.Offline);
+            var font = Graphics.FONT_XTINY;
+            var s = dc.getFontHeight(font);
+            var gap = s / 3;
+            var width = s * 0.6 + gap + dc.getTextWidthInPixels(label, font);
+            var x = w / 2 - width / 2;
+            var y = h * 0.76;
+            drawNoPhone(dc, x, y, s);
+            dc.drawText(x + s * 0.6 + gap, y, font, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
+    }
+
+    // A phone outline [size] tall, its left edge at [x] and centred on [y], struck through.
+    function drawNoPhone(dc as Graphics.Dc, x as Numeric, y as Numeric, size as Numeric) as Void {
+        var pw = size * 0.6;
+        var ph = size * 0.9;
+        var top = y - ph / 2;
+        dc.setPenWidth(2);
+        dc.drawRoundedRectangle(x, top, pw, ph, size / 8);
+        dc.drawLine(x + pw * 0.35, top + ph - size / 7, x + pw * 0.65, top + ph - size / 7);
+        dc.drawLine(x - size / 10, top - size / 10, x + pw + size / 10, top + ph + size / 10);
+        dc.setPenWidth(1);
     }
 }
