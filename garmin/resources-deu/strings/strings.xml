@@ -7,5 +7,5 @@
     <string id="NotSent">NICHT ÜBERTRAGEN</string>
     <string id="Hint">START: aktualisieren</string>
     <string id="Aim">12 Uhr aufs Ziel, START</string>
-    <string id="Offline">KEIN TELEFON · NUR AUF DER UHR</string>
+    <string id="Offline">KEINE VERBINDUNG</string>
 </strings>

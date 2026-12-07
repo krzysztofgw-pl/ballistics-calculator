@@ -7,5 +7,5 @@
     <string id="NotSent">NO TRANSMITIDO</string>
     <string id="Hint">START: actualizar</string>
     <string id="Aim">Las 12 al blanco, START</string>
-    <string id="Offline">SIN TELÉFONO · SOLO EN EL RELOJ</string>
+    <string id="Offline">SIN CONEXIÓN</string>
 </strings>
