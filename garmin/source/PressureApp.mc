@@ -254,8 +254,9 @@ class PressureView extends WatchUi.View {
                 dc.drawText(w / 2, h * 0.555, Graphics.FONT_XTINY, cardinal(deg), center);
             }
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
-            drawStatus(dc, w, h);
+            // Same order as the pressure page, a little higher so the turning N clears them when facing south.
+            dc.drawText(w / 2, h * 0.78, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
+            drawStatus(dc, w, h, h * 0.68);
             drawPages(dc, w, h, mark, 1);
             drawDial(dc, w, h, mark, deg);
             return;
@@ -281,7 +282,7 @@ class PressureView extends WatchUi.View {
         dc.drawText(w / 2, h * 0.42, Graphics.FONT_NUMBER_MEDIUM, value, center);
         dc.drawText(w / 2, h * 0.58, Graphics.FONT_SMALL, unit, center);
 
-        drawStatus(dc, w, h);
+        drawStatus(dc, w, h, h * 0.76);
         dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
         dc.drawText(w / 2, h * 0.86, Graphics.FONT_XTINY, text(Rez.Strings.Hint), center);
         drawPages(dc, w, h, mark, 0);
@@ -336,32 +337,32 @@ class PressureView extends WatchUi.View {
             var sin = Math.sin(a);
             var cos = Math.cos(a);
             var outer = w * 0.485;
-            var inner = w * 0.42;
+            var inner = w * 0.435;
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
             dc.drawLine(cx + outer * sin, cy - outer * cos, cx + inner * sin, cy - inner * cos);
-            var r = w * 0.355;
+            var r = w * 0.38;
             var nx = cx + r * sin;
             var ny = cy - r * cos;
             dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
-            dc.fillCircle(nx, ny, mark * 0.6);
+            dc.fillCircle(nx, ny, mark * 0.5);
             dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(nx, ny, Graphics.FONT_SMALL, "N", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
+            dc.drawText(nx, ny, Graphics.FONT_TINY, "N", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setPenWidth(1);
     }
 
-    function drawStatus(dc as Graphics.Dc, w as Number, h as Number) as Void {
+    function drawStatus(dc as Graphics.Dc, w as Number, h as Number, y as Numeric) as Void {
         var center = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var status = app.status;
         if (status == :sending) {
             dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.Sending), center);
+            dc.drawText(w / 2, y, Graphics.FONT_XTINY, text(Rez.Strings.Sending), center);
         } else if (status == :sent) {
             dc.setColor(Graphics.COLOR_GREEN, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.Sent), center);
+            dc.drawText(w / 2, y, Graphics.FONT_XTINY, text(Rez.Strings.Sent), center);
         } else if (status == :failed) {
             dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.NotSent), center);
+            dc.drawText(w / 2, y, Graphics.FONT_XTINY, text(Rez.Strings.NotSent), center);
         } else if (status == :offline) {
             // A crossed-out phone before the words, in grey: a state, not a fault.
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
@@ -371,7 +372,6 @@ class PressureView extends WatchUi.View {
             var gap = s / 3;
             var width = s * 0.6 + gap + dc.getTextWidthInPixels(label, font);
             var x = w / 2 - width / 2;
-            var y = h * 0.76;
             drawNoPhone(dc, x, y, s);
             dc.drawText(x + s * 0.6 + gap, y, font, label, Graphics.TEXT_JUSTIFY_LEFT | Graphics.TEXT_JUSTIFY_VCENTER);
         }
