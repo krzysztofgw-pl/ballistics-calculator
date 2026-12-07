@@ -271,14 +271,18 @@ class PressureView extends WatchUi.View {
         drawPages(dc, w, h, mark, 0);
     }
 
-    // Garmin's page indicator: a dot per page at the left edge between UP and DOWN, the current one filled.
+    // Garmin's page indicator: a dot per page on an arc along the bezel at 9 o'clock, between UP and DOWN,
+    // the current one filled.
     function drawPages(dc as Graphics.Dc, w as Number, h as Number, mark as Number, current as Number) as Void {
         var r = mark * 0.18 + 1;
-        var x = w * 0.045 + r;
-        var gap = mark * 0.55;
+        var ring = w / 2 - w * 0.035 - r;
+        var step = mark * 1.3 / ring;
         dc.setPenWidth(mark > 30 ? 2 : 1);
         for (var i = 0; i < 2; i++) {
-            var y = h / 2 + (i - 0.5) * gap;
+            // Page 0 above 9 o'clock, page 1 below, so DOWN moves down the arc.
+            var angle = Math.PI + (i - 0.5) * step;
+            var x = w / 2 + ring * Math.cos(angle);
+            var y = h / 2 - ring * Math.sin(angle);
             if (i == current) {
                 dc.setColor(Graphics.COLOR_WHITE, Graphics.COLOR_TRANSPARENT);
                 dc.fillCircle(x, y, r);
