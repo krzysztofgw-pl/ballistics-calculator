@@ -7,4 +7,5 @@
     <string id="NotSent">NOT TRANSMITTED</string>
     <string id="Hint">START: refresh</string>
     <string id="Aim">Point 12 o'clock at the target, START</string>
+    <string id="Offline">NO PHONE · ON WATCH ONLY</string>
 </strings>

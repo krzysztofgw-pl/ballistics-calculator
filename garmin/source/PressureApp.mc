@@ -123,6 +123,9 @@ class PressureApp extends Application.AppBase {
         retryTimer.stop();
         if (pa == null) {
             status = :none;
+        } else if (!System.getDeviceSettings().phoneConnected) {
+            // No phone (stealth mode, Bluetooth off, out of range): show the reading quietly, send nothing.
+            status = :offline;
         } else {
             status = :sending;
             attempts += 1;
@@ -142,6 +145,9 @@ class PressureApp extends Application.AppBase {
         if (ok) {
             status = :sent;
             closeTimer.start(method(:close), 5000, false);
+        } else if (!System.getDeviceSettings().phoneConnected) {
+            // The phone went away while sending: not an error, just local now.
+            status = :offline;
         } else if (attempts < 6) {
             retryTimer.start(method(:transmit), 2000, false);
         } else {
@@ -250,6 +256,9 @@ class PressureView extends WatchUi.View {
         } else if (status == :failed) {
             dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
             dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.NotSent), center);
+        } else if (status == :offline) {
+            dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(w / 2, h * 0.76, Graphics.FONT_XTINY, text(Rez.Strings.Offline), center);
         }
     }
 }

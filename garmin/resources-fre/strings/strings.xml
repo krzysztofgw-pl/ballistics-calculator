@@ -7,4 +7,5 @@
     <string id="NotSent">NON TRANSMIS</string>
     <string id="Hint">START : actualiser</string>
     <string id="Aim">12 h vers la cible, START</string>
+    <string id="Offline">SANS TÉLÉPHONE · SUR LA MONTRE</string>
 </strings>
