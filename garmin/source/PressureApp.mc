@@ -316,7 +316,7 @@ class PressureView extends WatchUi.View {
         return names[((deg + 22) % 360) / 45];
     }
 
-    // The compass dial, kept bare: an orange mark at 12 o'clock (where the watch points), and north,
+    // The compass dial, kept bare: an orange arrow at 12 o'clock pointing out toward the target, and north,
     // a red tick at the bezel with "N" inside it, turning with the heading. Drawn last, on a black
     // patch, so the N stays readable where it passes over text.
     function drawDial(dc as Graphics.Dc, w as Number, h as Number, mark as Number, deg as Number or Null) as Void {
@@ -325,9 +325,11 @@ class PressureView extends WatchUi.View {
         var pen = mark > 30 ? 4 : 3;
         dc.setPenWidth(pen);
         dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
-        dc.drawLine(cx, 0, cx, h * 0.10);
-        var t = mark * 0.3;
-        dc.fillPolygon([[cx, h * 0.10 + t], [cx - t * 0.7, h * 0.10], [cx + t * 0.7, h * 0.10]]);
+        // Pointing out at 12 o'clock: toward the target.
+        var t = mark * 0.4;
+        var tip = h * 0.02;
+        dc.fillPolygon([[cx, tip], [cx - t * 0.7, tip + t], [cx + t * 0.7, tip + t]]);
+        dc.drawLine(cx, tip + t, cx, h * 0.13);
         if (deg != null) {
             // North sits at -heading from the top, measured clockwise.
             var a = Math.toRadians(-deg);
