@@ -237,11 +237,27 @@ class PressureView extends WatchUi.View {
         if (app.compass) {
             // Big heading, so it can be read while pointing; the pressure goes with it.
             var deg = app.heading();
-            dc.drawText(w / 2, h * 0.40, Graphics.FONT_NUMBER_HOT, deg == null ? "--" : deg.format("%d") + "°", center);
+            var font = Graphics.FONT_NUMBER_HOT;
+            var y = h * 0.40;
+            if (deg == null) {
+                dc.drawText(w / 2, y, font, "--", center);
+            } else {
+                // The degree sign as a ring: number fonts may not have the glyph.
+                var label = deg.format("%d");
+                dc.drawText(w / 2, y, font, label, center);
+                var fh = dc.getFontHeight(font);
+                var ring = fh / 12 + 1;
+                dc.setPenWidth(ring > 4 ? 3 : 2);
+                dc.drawCircle(w / 2 + dc.getTextWidthInPixels(label, font) / 2 + ring * 2, y - fh * 0.28, ring);
+                dc.setPenWidth(1);
+                dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
+                dc.drawText(w / 2, h * 0.555, Graphics.FONT_XTINY, cardinal(deg), center);
+            }
             dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(w / 2, h * 0.62, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
+            dc.drawText(w / 2, h * 0.655, Graphics.FONT_XTINY, text(Rez.Strings.Aim), center);
             drawStatus(dc, w, h);
             drawPages(dc, w, h, mark, 1);
+            drawDial(dc, w, h, mark, deg);
             return;
         }
         var pa = app.pressurePa;
@@ -290,6 +306,44 @@ class PressureView extends WatchUi.View {
                 dc.setColor(Graphics.COLOR_LT_GRAY, Graphics.COLOR_TRANSPARENT);
                 dc.drawCircle(x, y, r);
             }
+        }
+        dc.setPenWidth(1);
+    }
+
+    // Eight-point compass direction for a heading in degrees.
+    function cardinal(deg as Number) as String {
+        var names = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+        return names[((deg + 22) % 360) / 45];
+    }
+
+    // The compass dial, kept bare: an orange mark at 12 o'clock (where the watch points), and north,
+    // a red tick at the bezel with "N" inside it, turning with the heading. Drawn last, on a black
+    // patch, so the N stays readable where it passes over text.
+    function drawDial(dc as Graphics.Dc, w as Number, h as Number, mark as Number, deg as Number or Null) as Void {
+        var cx = w / 2;
+        var cy = h / 2;
+        var pen = mark > 30 ? 4 : 3;
+        dc.setPenWidth(pen);
+        dc.setColor(Graphics.COLOR_ORANGE, Graphics.COLOR_TRANSPARENT);
+        dc.drawLine(cx, 0, cx, h * 0.10);
+        var t = mark * 0.3;
+        dc.fillPolygon([[cx, h * 0.10 + t], [cx - t * 0.7, h * 0.10], [cx + t * 0.7, h * 0.10]]);
+        if (deg != null) {
+            // North sits at -heading from the top, measured clockwise.
+            var a = Math.toRadians(-deg);
+            var sin = Math.sin(a);
+            var cos = Math.cos(a);
+            var outer = w * 0.485;
+            var inner = w * 0.42;
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawLine(cx + outer * sin, cy - outer * cos, cx + inner * sin, cy - inner * cos);
+            var r = w * 0.355;
+            var nx = cx + r * sin;
+            var ny = cy - r * cos;
+            dc.setColor(Graphics.COLOR_BLACK, Graphics.COLOR_TRANSPARENT);
+            dc.fillCircle(nx, ny, mark * 0.6);
+            dc.setColor(Graphics.COLOR_RED, Graphics.COLOR_TRANSPARENT);
+            dc.drawText(nx, ny, Graphics.FONT_SMALL, "N", Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER);
         }
         dc.setPenWidth(1);
     }
