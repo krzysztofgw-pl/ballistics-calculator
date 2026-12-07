@@ -682,7 +682,7 @@
     <string name="map_no_gps">No GPS position: put the shooter down by hand</string>
     <string name="map_distance">Distance</string>
     <string name="map_shot_angle">Shot angle</string>
-    <string name="map_save_target">Save target</string>
+    <string name="map_save_target">New target</string>
     <string name="map_use">Use</string>
     <string name="map_target_name">Map %1$d m %2$d°</string>
 </resources>

@@ -94,7 +94,7 @@ private enum class ShooterFrom { GPS, HAND }
  * Picks the target on a map: the shooter's point (GPS, or put down by hand: long press anywhere, or
  * choose Shooter and tap), then the target with a tap. Below: azimuth from true north, distance along
  * the line of sight and, when both ground heights are known, the shot angle. Use fills them in;
- * Save target also keeps them on the range card. In stealth mode only tiles already cached are shown.
+ * New target also adds them to the range card as a new target. In stealth mode only tiles already cached are shown.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
