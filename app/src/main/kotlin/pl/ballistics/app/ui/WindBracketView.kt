@@ -112,8 +112,10 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                 val layout = text.measure(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append(h.hold) }
-                        append("\n")
-                        withStyle(SpanStyle(fontSize = 12.sp)) { append(h.wind) }
+                        if (h.wind.isNotEmpty()) {
+                            append("\n")
+                            withStyle(SpanStyle(fontSize = 12.sp)) { append(h.wind) }
+                        }
                     },
                     TextStyle(color = if (h.strong) strong else light, textAlign = if (i == 0 && sorted.size > 1) TextAlign.End else TextAlign.Start),
                 )

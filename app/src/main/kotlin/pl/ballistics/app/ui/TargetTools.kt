@@ -122,13 +122,8 @@ fun TargetTools(
     }
 
     Collapsible(stringResource(R.string.section_wind_bracket)) {
-        FieldRow { m ->
-            NumberField(stringResource(R.string.label_wind_min), conditions.windMinMps, "m/s", m, optional = true) { v ->
-                update { it.copy(windMinMps = v) }
-            }
-            NumberField(stringResource(R.string.label_wind_max), conditions.windMaxMps, "m/s", m, optional = true) { v ->
-                update { it.copy(windMaxMps = v) }
-            }
+        WindRangeSlider(conditions.windMinMps, conditions.windMaxMps, conditions.windSpeed.toNumber() ?: 0.0) { lo, hi ->
+            update { it.copy(windMinMps = lo, windMaxMps = hi) }
         }
         analysis?.bracket?.let { forecast ->
             // Holds and chart are what is left after the turret: the bracket follows the windage turret.
@@ -137,8 +132,8 @@ fun TargetTools(
             // The reticle shows a hold on the side the bullet drifts to, opposite the correction.
             fun x(rad: Double) = -rad / reticle.unit.radians * reticleScale
             val holds = buildList {
-                add(BracketHold(x(b.minRad), side(b.minRad), "${b.minMps.f(1)} m/s", strong = false))
-                if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "${b.maxMps.f(1)} m/s", strong = true))
+                add(BracketHold(x(b.minRad), side(b.minRad), "", strong = false))
+                if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
             val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
             if (holds.isNotEmpty()) WindBracketView(reticle, holds, if (holds.size == 2) spreadText else null)
