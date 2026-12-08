@@ -74,7 +74,7 @@ jobs:
   # releases/latest/download/ballistics.apk always gives the newest APK, and
   # ballistics-play.aab the bundle for Google Play.
   release:
-    needs: build
+    needs: [build, watch-app]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -88,6 +88,15 @@ jobs:
         with:
           name: ballistics-play-aab
           path: aab
+      - uses: actions/download-artifact@v8
+        with:
+          name: kgw-pressure-watch-app
+          path: watch
+      - uses: actions/checkout@v7
+        with:
+          path: src
+          sparse-checkout: garmin/manifest.xml
+          sparse-checkout-cone-mode: false
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -98,8 +107,11 @@ jobs:
           N=$((BUILD + 100))
           mv apk/*.apk apk/ballistics.apk
           mv aab/*.aab aab/ballistics-play.aab
-          gh release create "build-$N" apk/ballistics.apk aab/ballistics-play.aab --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --latest --title "Build $N" --notes "$NOTES"
+          # The Station Pressure package for the Connect IQ store, so the latest one always has a fixed link:
+          # releases/latest/download/kgw-pressure.iq. Its version goes in the notes, to type into the store form.
+          WATCH=$(grep -o 'version="[0-9][^"]*"' src/garmin/manifest.xml | tail -1 | cut -d'"' -f2)
+          gh release create "build-$N" apk/ballistics.apk aab/ballistics-play.aab watch/kgw-pressure.iq --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --latest --title "Build $N" --notes "$NOTES"$'\n\n'"Station Pressure watch app (kgw-pressure.iq): version $WATCH"
 
   # The web app (PWA) for phones without Android, e.g. an iPhone.
   web:
