@@ -102,7 +102,12 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
                 state = state,
                 onValueChange = { r: ClosedFloatingPointRange<Float> -> onChange(fmt(r.start), fmt(r.endInclusive)) },
                 onValueChangeFinished = { if (state.endValue >= top) stretched = top + 10f },
-                colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary),
+                // The scale underneath marks the values, so the track's own step dots are hidden.
+                colors = SliderDefaults.colors(
+                    activeTrackColor = MaterialTheme.colorScheme.primary,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent,
+                ),
                 startThumbInteractionSource = startSource,
                 endThumbInteractionSource = endSource,
                 startThumb = { _: RangeSliderState ->
@@ -123,14 +128,14 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
                     drawLine(axis, Offset(x, 0f), Offset(x, (if (long) 8.dp else 4.dp).toPx()), 1.dp.toPx())
                 }
             }
-            Box(Modifier.fillMaxWidth().height(36.dp)) {
+            Box(Modifier.fillMaxWidth().height(30.dp)) {
                 val label = if (top > 30f) 10 else 5
                 for (v in 0..top.toInt() step label) {
                     CentredAt(at(v.toFloat()), width) {
                         Text("$v", style = MaterialTheme.typography.labelMedium, color = axis)
                     }
                 }
-                CentredAt(at(top), width, down = 16.dp) {
+                CentredAt(at(top), width, down = 14.dp) {
                     Text("m/s", style = MaterialTheme.typography.labelSmall, color = axis)
                 }
             }
