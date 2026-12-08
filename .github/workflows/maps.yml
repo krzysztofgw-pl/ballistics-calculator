@@ -65,7 +65,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: 21
+          java-version: 25
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
@@ -110,6 +110,8 @@ jobs:
             rm "$id-map.pmtiles"
           done
       - name: Terrain
+        # Each layer is built even when another failed.
+        if: ${{ !cancelled() }}
         env:
           REBUILD: ${{ inputs.rebuild }}
         run: |
@@ -120,6 +122,7 @@ jobs:
             rm "$id-terrain.pmtiles"
           done
       - name: Photo
+        if: ${{ !cancelled() }}
         env:
           REBUILD: ${{ inputs.rebuild }}
         run: |
