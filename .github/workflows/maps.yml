@@ -100,8 +100,10 @@ jobs:
         run: |
           IDS=$(cat ids.txt)
           [ -n "$IDS" ] || exit 0
+          # Zoom 13 (MapLibre overzooms it) with tracks and paths pulled down to it, no POIs or
+          # house numbers: Małopolskie at zoom 14 with everything was 149 MB, 64% of it zoom 14.
           java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
-            --output=country.pmtiles --maxzoom=14 --exclude_layers=housenumber
+            --output=country.pmtiles --maxzoom=13 --transportation_z13_paths=true --exclude_layers=housenumber,poi
           rm -rf data/sources/*.osm.pbf data/tmp
           for id in $IDS; do
             pmtiles extract country.pmtiles "$id-map.pmtiles" --region="regions/$id.geojson"
