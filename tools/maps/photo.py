@@ -14,6 +14,7 @@ same licence (see the release notes the workflow writes).
 """
 
 import argparse
+import http.client
 import io
 import os
 import sys
@@ -31,7 +32,8 @@ URL = "https://tiles.maps.eox.at/wmts/1.0.0/{layer}/default/g/{z}/{y}/{x}.jpg"
 AGENT = "KGW Labs Ballistics offline-pack builder (+https://github.com/krzysztofgw-pl/ballistics-calculator)"
 
 
-def fetch(url, tries=5):
+def fetch(url, tries=6):
+    """The tile's bytes; None for a tile the server does not have, or one that kept failing."""
     for i in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": AGENT})
@@ -40,13 +42,15 @@ def fetch(url, tries=5):
         except urllib.error.HTTPError as e:
             if e.code == 404:
                 return None
-            if i == tries - 1:
-                raise
-        except (urllib.error.URLError, TimeoutError):
-            if i == tries - 1:
-                raise
+        except (OSError, http.client.HTTPException):
+            # Dropped connections, resets, short reads: wait and try again.
+            pass
         time.sleep(2 ** i)
-    return None
+    print(f"  gave up on {url}", file=sys.stderr)
+    return FAILED
+
+
+FAILED = object()  # sentinel: the tile kept failing
 
 
 def webp(jpg, quality):
@@ -74,16 +78,24 @@ def main():
     def one(zxy):
         z, x, y = zxy
         data = fetch(a.url.format(layer=a.layer, z=z, x=x, y=y))
+        if data is FAILED:
+            return zxy, FAILED
         return zxy, webp(data, a.quality) if data else None
 
     tiles = {}
+    failed = 0
     with ThreadPoolExecutor(a.workers) as pool:
         for i, (zxy, data) in enumerate(pool.map(one, wanted), 1):
-            if data:
+            if data is FAILED:
+                failed += 1
+            elif data:
                 tiles[zxy] = data
             if i % 500 == 0:
                 print(f"  {i}/{len(wanted)}", file=sys.stderr)
 
+    # A few holes are tolerable (the online imagery fills them when there is signal); many are not.
+    if failed > len(wanted) // 100:
+        sys.exit(f"{failed} of {len(wanted)} tiles failed")
     year = a.layer.split("-")[1].split("_")[0] if "-" in a.layer else ""
     write_pmtiles(
         a.out, tiles, TileType.WEBP, region.bounds, a.min_zoom, a.max_zoom,
