@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -67,22 +68,22 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
             WindFigure(lo, BracketLight)
             WindFigure(hi, BracketStrong)
         }
+        val steps = (WIND_SLIDER_MAX / WIND_SLIDER_STEP).roundToInt() - 1
+        val state = remember { RangeSliderState(start, end, steps, 0f..WIND_SLIDER_MAX) }
+        state.startValue = start
+        state.endValue = end
         RangeSlider(
-            value = start..end,
-            onValueChange = { r ->
-                onChange(fmt(r.start), fmt(r.endInclusive))
-            },
-            valueRange = 0f..WIND_SLIDER_MAX,
-            steps = (WIND_SLIDER_MAX / WIND_SLIDER_STEP).roundToInt() - 1,
-            startInteractionSource = startSource,
-            endInteractionSource = endSource,
-            startThumb = {
+            state = state,
+            onValueChange = { r: ClosedFloatingPointRange<Float> -> onChange(fmt(r.start), fmt(r.endInclusive)) },
+            colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary),
+            startThumbInteractionSource = startSource,
+            endThumbInteractionSource = endSource,
+            startThumb = { _: RangeSliderState ->
                 SliderDefaults.Thumb(startSource, colors = SliderDefaults.colors(thumbColor = BracketLight))
             },
-            endThumb = {
+            endThumb = { _: RangeSliderState ->
                 SliderDefaults.Thumb(endSource, colors = SliderDefaults.colors(thumbColor = BracketStrong))
             },
-            colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary),
         )
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             listOf(0, 5, 10, 15).forEach {
