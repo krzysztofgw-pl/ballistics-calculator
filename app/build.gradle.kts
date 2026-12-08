@@ -29,7 +29,7 @@ android {
         // the workflow run number + 100, as the first Play upload was 253.
         val build = System.getenv("BUILD_NUMBER")?.toIntOrNull()?.plus(100)
         versionCode = build ?: 2
-        versionName = "1.2.0" + (build?.let { "-build.$it" } ?: "")
+        versionName = "1.3.0" + (build?.let { "-build.$it" } ?: "")
     }
 
     // github: APKs on the repository's releases, with the in-app updater.
@@ -116,6 +116,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     // Station pressure from a Garmin watch (see garmin/).
     implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
+    // Map for picking the target: open source, no key or account.
+    implementation("org.maplibre.gl:android-sdk:13.8.0")
 
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-auth")

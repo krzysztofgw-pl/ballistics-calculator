@@ -4,15 +4,14 @@ const path = require('path');
 // Inputs are phone screenshots named 1.png, 2.png, ... with the status bar and gesture bar cropped off.
 const RAW = process.argv[2] || 'raw', OUT = process.argv[3] || 'out';
 const shots = [
-  [1, 'Dial or hold,<br>right on your reticle', 'Lead holds for moving targets · FFP and SFP'],
-  [2, 'Your DOPE card,<br>to the click', 'Drop, elevation, clicks, wind drift, velocity'],
-  [3, 'Wind clock in a<br>compass ring', 'Crosswind and head or tailwind at a glance'],
-  [4, 'Pick your hours<br>from the forecast', '12-hour wind chart: mean, gusts and direction'],
-  [5, 'Bracket the wind<br>on your reticle', 'Lightest and strongest hold, by wind direction'],
-  [6, 'See every effect,<br>read it with a finger', 'Spin drift, Coriolis and Eötvös by azimuth'],
-  [7, 'Chronograph files,<br>straight in', 'Labradar, Garmin Xero, Athlon, MagnetoSpeed · SD, ES'],
+  [1, 'Pick the target<br>on the map', 'Azimuth, distance and shot angle in one tap'],
+  [2, 'Dial or hold,<br>right on your reticle', 'Turrets, wind flag, lead for moving targets'],
+  [3, 'Cold shot:<br>conditions in one tap', 'Forecast wind, pressure, altitude, latitude'],
+  [4, 'Maps that<br>work offline', 'Map, Sentinel-2 photo and terrain by region'],
+  [5, 'Your DOPE card,<br>to the click', 'Drop, elevation, clicks, wind drift, velocity'],
+  [6, 'Bracket the wind<br>on your reticle', 'Lightest and strongest hold, by wind direction'],
+  [7, 'See every effect,<br>read it with a finger', 'Spin drift, Coriolis and Eötvös by azimuth'],
   [8, 'Stealth mode:<br>go dark', 'No network, GPS only, one tap or a tile'],
-  [9, 'Real atmosphere,<br>full physics', 'Garmin barometer, terrain or GPS altitude, Coriolis'],
 ];
 (async () => {
   const b = await chromium.launch();

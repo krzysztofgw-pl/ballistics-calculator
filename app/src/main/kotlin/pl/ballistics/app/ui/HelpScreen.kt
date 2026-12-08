@@ -38,6 +38,7 @@ private val topics = listOf(
     Topic(R.string.help_suppressor_title, R.string.help_suppressor),
     Topic(R.string.help_wind_title, R.string.help_wind),
     Topic(R.string.help_forecast_title, R.string.help_forecast),
+    Topic(R.string.help_refresh_title, R.string.help_refresh),
     Topic(R.string.help_altitude_title, R.string.help_altitude),
     Topic(R.string.help_garmin_title, R.string.help_garmin),
     Topic(R.string.help_angle_title, R.string.help_angle),

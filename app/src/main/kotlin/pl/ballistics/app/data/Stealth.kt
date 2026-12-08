@@ -44,6 +44,7 @@ object Stealth {
     fun set(context: Context, settings: Settings) {
         loaded = true
         _state.value = settings
+        if (settings.on) OfflineMaps.cancelAll()
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_ON, settings.on).putBoolean(KEY_WATCH, settings.allowWatch).putBoolean(KEY_GPS, settings.allowGps)
             .putBoolean(KEY_BAR, settings.showBar).apply()

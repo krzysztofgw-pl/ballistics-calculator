@@ -1,8 +1,6 @@
 package pl.ballistics.app.ui
 
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -43,7 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import pl.ballistics.app.R
+import pl.ballistics.app.RefreshState
 import pl.ballistics.app.data.AltitudeSource
+import pl.ballistics.app.data.CompassSource
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.PressureSource
 import pl.ballistics.app.data.Stealth
@@ -61,16 +61,24 @@ fun ConditionsScreen(
     i: Conditions,
     ui: UiSettings,
     update: ((Conditions) -> Conditions) -> Unit,
+    onUi: ((UiSettings) -> UiSettings) -> Unit,
+    refresh: RefreshState,
+    onRefresh: () -> Unit,
+    onUndoRefresh: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier.verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        // Every source at once: forecast, altitude, latitude and the pressure sensor.
+        RefreshConditionsButton(refresh, i, onRefresh, onUndoRefresh)
+
         // Wind changes most, so it comes first.
         Section(stringResource(R.string.section_wind)) {
             NumberField(stringResource(R.string.label_wind_speed), i.windSpeed, "m/s") { v -> update { it.copy(windSpeed = v) } }
-            WindAndAzimuthDial(i, ui, update)
+            WindAndAzimuthDial(i, ui, update, onUi, onOpenMap)
         }
 
         Section(stringResource(R.string.section_atmosphere)) {
@@ -121,7 +129,7 @@ private fun one(v: Double): String = String.format(Locale.US, "%.1f", v)
 
 /** A small label and its value on a rounded chip, for read-only figures under the dial. */
 @Composable
-private fun ValuePill(label: String, value: String) {
+internal fun ValuePill(label: String, value: String) {
     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -139,7 +147,13 @@ private fun ValuePill(label: String, value: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditions) -> Conditions) -> Unit) {
+private fun WindAndAzimuthDial(
+    i: Conditions,
+    ui: UiSettings,
+    update: ((Conditions) -> Conditions) -> Unit,
+    onUi: ((UiSettings) -> UiSettings) -> Unit,
+    onOpenMap: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val withPermission = rememberWithLocationPermission()
@@ -212,6 +226,21 @@ private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditio
             withPermission {
                 scope.launch {
                     warning = null
+                    if (ui.compassSource == CompassSource.GARMIN) {
+                        // The watch compass, set to true north on the watch; its pressure comes along when the watch is the source.
+                        status = null
+                        when (val r = WatchCompass.read(context)) {
+                            is WatchCompass.Reading.Heading -> {
+                                update { c ->
+                                    val next = c.copy(azimuthDeg = deg(r.degrees))
+                                    if (ui.pressureSource == PressureSource.GARMIN) next.copy(pressureHpa = one(r.hPa), pressureIsQnh = false) else next
+                                }
+                                status = context.getString(R.string.watch_compass_result, deg(r.degrees))
+                            }
+                            is WatchCompass.Reading.Failed -> warning = r.message
+                        }
+                        return@launch
+                    }
                     status = context.getString(R.string.compass_reading)
                     val reading = DeviceSensors.magneticHeading(context)
                     if (reading == null) {
@@ -251,29 +280,15 @@ private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditio
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.action_compass_short), maxLines = 1)
         }
+        FilledTonalButton(onClick = { withPermission { onOpenMap() } }, modifier = Modifier.weight(1f)) {
+            Icon(ImageVector.vectorResource(R.drawable.ic_map), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.action_map_short), maxLines = 1)
+        }
     }
     status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     warning?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-    if (forecast) ForecastDialog(i, ui, update) { forecast = false }
-}
-
-/** Runs [action] once location permission has been asked for (granted or not). */
-@Composable
-private fun rememberWithLocationPermission(): (() -> Unit) -> Unit {
-    val context = LocalContext.current
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        pending?.invoke()
-        pending = null
-    }
-    return { action ->
-        if (DeviceSensors.hasLocationPermission(context)) {
-            action()
-        } else {
-            pending = action
-            launcher.launch(DeviceSensors.locationPermissions)
-        }
-    }
+    if (forecast) ForecastDialog(i, ui, update, onUi) { forecast = false }
 }
 
 /**
@@ -316,7 +331,13 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
         try {
             val r = TerrainHeight.lookup(location.latitude, location.longitude)
             store(r.heightM, location.latitude)
-            note = context.getString(if (r.source == TerrainHeight.Source.NMT_PL) R.string.altitude_source_nmt else R.string.altitude_source_dem)
+            note = context.getString(
+                when (r.source) {
+                    TerrainHeight.Source.NMT_PL -> R.string.altitude_source_nmt
+                    TerrainHeight.Source.COPERNICUS -> R.string.altitude_source_dem
+                    TerrainHeight.Source.OFFLINE -> R.string.altitude_source_offline
+                },
+            )
         } catch (e: java.io.IOException) {
             Toast.makeText(context, context.getString(R.string.altitude_terrain_failed, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
@@ -335,8 +356,14 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
                     if (source == AltitudeSource.GPS) {
                         fromGps()
                     } else if (Stealth.blocksNetwork) {
-                        toast(R.string.altitude_stealth_gps)
-                        fromGps()
+                        // A downloaded terrain pack still answers; without one, GPS.
+                        val here = DeviceSensors.location(context)
+                        if (here != null && TerrainHeight.available(here.latitude, here.longitude)) {
+                            fromTerrain()
+                        } else {
+                            toast(R.string.altitude_stealth_gps)
+                            fromGps()
+                        }
                     } else {
                         fromTerrain()
                     }

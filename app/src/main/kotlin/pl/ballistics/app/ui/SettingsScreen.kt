@@ -65,8 +65,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
+import androidx.compose.material3.CircularProgressIndicator
 import pl.ballistics.app.BuildConfig
 import pl.ballistics.app.R
+import pl.ballistics.app.data.CompassSource
 import pl.ballistics.app.data.AltitudeSource
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.PressureSource
@@ -101,6 +105,7 @@ fun SettingsScreen(
     stealthOn: Boolean,
     onOpenStealth: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onOpenOfflineMaps: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -144,6 +149,11 @@ fun SettingsScreen(
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_profiles))
             }
+            FilledTonalButton(onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_offline), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.offline_maps))
+            }
 
             Section(stringResource(R.string.section_ballistic_model)) {
                 SwitchRow(stringResource(R.string.label_spin_drift), conditions.spinDrift) { v -> onConditions { it.copy(spinDrift = v) } }
@@ -168,6 +178,13 @@ fun SettingsScreen(
                     PressureSource.PHONE -> PhonePressureButton({ }, Modifier.fillMaxWidth(), stringResource(R.string.action_test_pressure))
                     PressureSource.NONE -> Unit
                 }
+                // Compass: the phone's, or the Garmin watch's; Test shows the watch heading beside the declination here,
+                // so flipping the watch between true and magnetic north shows which one it sends.
+                Choice(
+                    stringResource(R.string.label_compass_source), ui.compassSource, CompassSource.entries,
+                    name = { stringResource(it.label) },
+                ) { source -> onUi { it.copy(compassSource = source) } }
+                if (ui.compassSource == CompassSource.GARMIN) WatchCompassTest()
                 Choice(
                     stringResource(R.string.label_altitude_source), ui.altitudeSource, AltitudeSource.entries,
                     name = { stringResource(it.label) },
@@ -185,6 +202,21 @@ fun SettingsScreen(
                     stringResource(R.string.option_clock), stringResource(R.string.option_true),
                     !ui.forecastTrueBearing,
                 ) { clock -> onUi { it.copy(forecastTrueBearing = !clock) } }
+                // Refresh conditions: what the forecast fills, and whether the app refreshes by itself on start.
+                SwitchRow(stringResource(R.string.label_forecast_fill_atmosphere), ui.forecastFillAtmosphere) { v ->
+                    onUi { it.copy(forecastFillAtmosphere = v) }
+                }
+                SwitchRow(stringResource(R.string.label_refresh_on_start), ui.refreshOnStart) { v -> onUi { it.copy(refreshOnStart = v) } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.label_refresh_older_than), Modifier.weight(1f))
+                    for (h in listOf(1, 3, 6)) {
+                        FilterChip(
+                            selected = ui.refreshMaxAgeHours == h,
+                            onClick = { onUi { it.copy(refreshMaxAgeHours = h) } },
+                            label = { Text(stringResource(R.string.hours_short, h)) },
+                        )
+                    }
+                }
             }
 
             StealthSettings(ui.pressureSource == PressureSource.GARMIN, onOpenStealth)
@@ -217,6 +249,7 @@ fun SettingsScreen(
                 SwitchRow(stringResource(R.string.label_keep_screen_on), ui.keepScreenOn) { v -> onUi { it.copy(keepScreenOn = v) } }
                 SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
                 SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }
+                SwitchRow(stringResource(R.string.label_highlight_refreshed), ui.highlightRefreshed) { v -> onUi { it.copy(highlightRefreshed = v) } }
                 Placement(stringResource(R.string.label_tabs), ui.tabsAtTop) { v -> onUi { it.copy(tabsAtTop = v) } }
                 Placement(stringResource(R.string.label_sub_tabs), ui.subTabsAtTop) { v -> onUi { it.copy(subTabsAtTop = v) } }
                 // The switch turns all charts on or off; the arrow opens the list of single charts.
@@ -357,6 +390,38 @@ fun SettingsScreen(
 private val CHIP_WIDTH = 80.dp
 
 private const val PRIVACY_POLICY_URL = "https://krzysztofgw-pl.github.io/ballistics-calculator/privacy.html"
+
+/** Reads the watch compass without touching the conditions, and shows it with the magnetic declination here. */
+@Composable
+private fun WatchCompassTest() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var running by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    FilledTonalButton(enabled = !running, modifier = Modifier.fillMaxWidth(), onClick = {
+        running = true
+        scope.launch {
+            result = when (val r = WatchCompass.read(context)) {
+                is WatchCompass.Reading.Heading -> {
+                    val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                    context.getString(
+                        R.string.watch_compass_test,
+                        r.degrees.roundToInt().toString(),
+                        declination?.let { String.format(Locale.US, "%+.1f", it) } ?: "?",
+                    )
+                }
+                is WatchCompass.Reading.Failed -> r.message
+            }
+            running = false
+        }
+    }) {
+        if (running) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+        else Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.action_test_compass), maxLines = 1)
+    }
+    result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+}
 
 private fun Context.openUrl(url: String) {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

@@ -6,4 +6,6 @@
     <string id="Sent">TRANSMITIDO</string>
     <string id="NotSent">NO TRANSMITIDO</string>
     <string id="Hint">START: actualizar</string>
+    <string id="Aim">START: enviar</string>
+    <string id="Offline">SIN CONEXIÓN</string>
 </strings>

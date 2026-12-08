@@ -41,6 +41,9 @@ plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsRootPlugin>
         override("serialize-javascript", "^7.1.3")
         override("node-forge", "^1.4.3")
         override("uuid", "^11.1.1")
-        override("minimatch", "^11.0.1")
+        override("minimatch", "^11.0.11")
+        override("glob", "^14.0.8")
+        override("cross-spawn", "^7.1.2")
+        override("websocket-driver", "^0.8.3")
     }
 }

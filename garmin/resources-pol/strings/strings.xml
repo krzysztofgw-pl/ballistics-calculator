@@ -6,4 +6,6 @@
     <string id="Sent">PRZESŁANO</string>
     <string id="NotSent">NIE PRZESŁANO</string>
     <string id="Hint">START: odśwież</string>
+    <string id="Aim">START: prześlij</string>
+    <string id="Offline">BRAK POŁĄCZENIA</string>
 </strings>

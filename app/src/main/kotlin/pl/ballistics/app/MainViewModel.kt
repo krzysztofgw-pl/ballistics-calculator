@@ -1,6 +1,7 @@
 package pl.ballistics.app
 
 import android.app.Application
+import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,8 @@ import pl.ballistics.app.data.AppData
 import pl.ballistics.app.data.BulletLibrary
 import pl.ballistics.app.data.BulletSuggestion
 import pl.ballistics.app.data.CloudSync
+import pl.ballistics.app.data.ConditionsRefresh
+import pl.ballistics.app.data.LocalState
 import pl.ballistics.app.data.SyncState
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.Repository
@@ -27,6 +30,14 @@ import pl.ballistics.app.data.ChronographFiles
 import pl.ballistics.app.data.newId
 import pl.ballistics.core.ChronographFormatException
 import pl.ballistics.core.ShotSeries
+
+/** The conditions refresh as the screens show it; [count] goes up with each one that filled anything. */
+data class RefreshState(
+    val running: Boolean = false,
+    val lastMs: Long = 0,
+    val outcome: ConditionsRefresh.Outcome? = null,
+    val count: Int = 0,
+)
 
 /** A chronograph file being imported: its series, or why it could not be read. */
 sealed interface ChronographImportState {
@@ -54,6 +65,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The stealth window, also opened by a long press on the Quick Settings tile. */
     val stealthDialog = MutableStateFlow(false)
+
+    /** Set by the launcher's Cold shot shortcut: open the Target tab and refresh the conditions. */
+    val coldShot = MutableStateFlow(false)
+
+    val local = LocalState(application)
+
+    private val _refresh = MutableStateFlow(RefreshState(lastMs = local.lastRefreshMs))
+    /** The conditions refresh: whether one is running, when the last finished and what it did. */
+    val refresh: StateFlow<RefreshState> = _refresh.asStateFlow()
+
+    /** The refresh on start is checked once per launch, not on every rotation. */
+    var startRefreshChecked = false
+
+    /** The last refresh the Target tab has lit up (Settings → Display "Highlight refreshed values"). */
+    var highlightedRefresh = 0
 
     private var job: Job? = null
     private var pushJob: Job? = null
@@ -123,6 +149,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull().orEmpty()
         return cloud.suggest(suggestion, version)
     }
+
+    /** Fills the conditions from every source set in Settings; one at a time. */
+    fun refreshConditions() {
+        if (_refresh.value.running) return
+        _refresh.value = _refresh.value.copy(running = true)
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val ui = _data.value.ui
+            val reading = ConditionsRefresh.read(app, ui) {
+                Toast.makeText(app, app.getString(R.string.watch_pressure_confirm), Toast.LENGTH_SHORT).show()
+            }
+            val before = _data.value.conditions
+            var filled = emptySet<ConditionsRefresh.Item>()
+            updateConditions { c ->
+                val (next, items) = ConditionsRefresh.apply(c, reading, _data.value.ui)
+                filled = items
+                next
+            }
+            val now = System.currentTimeMillis()
+            if (filled.isEmpty()) {
+                Toast.makeText(app, app.getString(R.string.refresh_nothing), Toast.LENGTH_LONG).show()
+                _refresh.value = _refresh.value.copy(running = false)
+                return@launch
+            }
+            local.lastRefreshMs = now
+            _refresh.value = RefreshState(
+                running = false,
+                lastMs = now,
+                outcome = ConditionsRefresh.Outcome(now, filled, reading.expected - filled, before),
+                count = _refresh.value.count + 1,
+            )
+        }
+    }
+
+    /** Puts back what the last refresh filled; edits made since to other values stay. */
+    fun undoRefresh() {
+        val outcome = _refresh.value.outcome ?: return
+        updateConditions { ConditionsRefresh.restore(it, outcome.before, outcome.filled) }
+        _refresh.value = _refresh.value.copy(outcome = null)
+    }
+
+    /** Whether the conditions are older than Settings allow (or were never refreshed). */
+    fun refreshIsStale(now: Long = System.currentTimeMillis()): Boolean =
+        now - _refresh.value.lastMs > _data.value.ui.refreshMaxAgeHours * 3_600_000L
 
     fun signOut() {
         viewModelScope.launch { cloud.signOut() }
