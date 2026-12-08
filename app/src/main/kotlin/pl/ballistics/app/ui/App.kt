@@ -69,6 +69,7 @@ private sealed interface Editor {
     data object Settings : Editor
     data object Help : Editor
     data object Profiles : Editor
+    data object Map : Editor
 }
 
 private const val DOPE_TAB = 2
@@ -182,6 +183,11 @@ fun App(vm: MainViewModel = viewModel()) {
                 onEditAmmo = { fromProfiles = true; editor = Editor.Ammo(it) },
                 onClose = { fromProfiles = false; editor = profilesReturn },
             )
+            return
+        }
+        Editor.Map -> {
+            BackHandler { editor = null }
+            MapTargetScreen(data.ui, vm::updateUi, vm::updateConditions, vm::addTarget, onClose = { editor = null })
             return
         }
         Editor.Help -> {
@@ -299,7 +305,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 onTypeVelocities = { typing = true },
                 modifier = modifier,
             )
-            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, vm::addTarget, modifier)
+            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, { editor = Editor.Map }, modifier)
             DOPE_TAB -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
             else -> TargetScreen(
                 result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,

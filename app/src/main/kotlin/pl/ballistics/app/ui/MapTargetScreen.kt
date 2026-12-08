@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,8 +57,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -92,26 +91,28 @@ private enum class Placing { SHOOTER, TARGET }
 private enum class ShooterFrom { GPS, HAND }
 
 /**
- * Picks the target on a map: the shooter's point (GPS, or put down by hand: long press anywhere, or
+ * Picks the target on a map, as a full screen of its own (a dialog window made panning stutter): the shooter's point (GPS, or put down by hand: long press anywhere, or
  * choose Shooter and tap), then the target with a tap. Below: azimuth from true north, distance along
  * the line of sight and, when both ground heights are known, the shot angle. Use fills them in;
  * New target also adds them to the range card as a new target. In stealth mode only tiles already cached are shown.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun MapTargetDialog(
+fun MapTargetScreen(
     ui: UiSettings,
     onUi: ((UiSettings) -> UiSettings) -> Unit,
     update: ((Conditions) -> Conditions) -> Unit,
     onSaveTarget: (String) -> Unit,
-    onDismiss: () -> Unit,
+    onClose: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val local = remember { LocalState(context) }
-    remember { MapLibre.getInstance(context) }
-    // Stealth: cached tiles only. Otherwise MapLibre follows the network itself.
-    MapLibre.setConnected(if (Stealth.blocksNetwork) false else null)
+    remember {
+        MapLibre.getInstance(context)
+        // Stealth: cached tiles only. Otherwise MapLibre follows the network itself.
+        MapLibre.setConnected(if (Stealth.blocksNetwork) false else null)
+    }
 
     var shooter by remember { mutableStateOf(local.mapShooter) }
     var target by remember { mutableStateOf(local.mapTarget) }
@@ -120,7 +121,8 @@ fun MapTargetDialog(
     var placing by remember { mutableStateOf(if (shooter == null) Placing.SHOOTER else Placing.TARGET) }
     var rise by remember { mutableStateOf<Double?>(null) }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
-    var cameraTick by remember { mutableIntStateOf(0) }
+    // Bumped as the camera moves; read only while drawing the markers, so panning recomposes nothing.
+    val cameraTick = remember { mutableIntStateOf(0) }
 
     fun putShooter(p: GeoPoint, from: ShooterFrom) {
         shooter = p
@@ -164,7 +166,7 @@ fun MapTargetDialog(
         }.getOrNull()
     }
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    run {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -173,8 +175,8 @@ fun MapTargetDialog(
                         start = target ?: shooter,
                         onMap = { m ->
                             map = m
-                            m.addOnCameraMoveListener { cameraTick++ }
-                            m.addOnCameraIdleListener { cameraTick++ }
+                            m.addOnCameraMoveListener { cameraTick.intValue++ }
+                            m.addOnCameraIdleListener { cameraTick.intValue++ }
                             m.addOnMapClickListener { ll ->
                                 val p = GeoPoint(ll.latitude, ll.longitude)
                                 if (placing == Placing.SHOOTER) putShooter(p, ShooterFrom.HAND) else putTarget(p)
@@ -193,7 +195,7 @@ fun MapTargetDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilledTonalIconButton(onClick = onDismiss) {
+                        FilledTonalIconButton(onClick = onClose) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                         }
                         SingleChoiceSegmentedButtonRow(Modifier.weight(1f)) {
@@ -280,13 +282,13 @@ fun MapTargetDialog(
                             onClick = {
                                 apply()
                                 onSaveTarget(context.getString(R.string.map_target_name, range!!.roundToInt(), bearing!!.roundToInt().mod(360)))
-                                onDismiss()
+                                onClose()
                             },
                         ) { Text(stringResource(R.string.map_save_target), maxLines = 1) }
                         FilledTonalButton(
                             enabled = ready,
                             modifier = Modifier.weight(1f),
-                            onClick = { apply(); onDismiss() },
+                            onClick = { apply(); onClose() },
                         ) {
                             Text(stringResource(R.string.map_use), maxLines = 1)
                         }
@@ -350,12 +352,12 @@ private fun MapLibreView(layer: MapLayer, start: GeoPoint?, onMap: (MapLibreMap)
 
 /** The shooter (white ring), the target (red cross) and the dashed line between them, over the map. */
 @Composable
-private fun MarkersOverlay(map: MapLibreMap?, cameraTick: Int, shooter: GeoPoint?, target: GeoPoint?) {
+private fun MarkersOverlay(map: MapLibreMap?, cameraTick: State<Int>, shooter: GeoPoint?, target: GeoPoint?) {
     val density = LocalDensity.current
     val label = MaterialTheme.colorScheme.onSurface
     val labelBack = MaterialTheme.colorScheme.surfaceContainerHigh
     Canvas(Modifier.fillMaxSize()) {
-        @Suppress("UNUSED_EXPRESSION") cameraTick // redraw as the camera moves
+        cameraTick.value // read here so a camera move only redraws
         val m = map ?: return@Canvas
         fun at(p: GeoPoint): Offset = m.projection.toScreenLocation(LatLng(p.latitude, p.longitude)).let { pt: PointF -> Offset(pt.x, pt.y) }
         val s = shooter?.let(::at)
