@@ -119,15 +119,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
+          # The tag goes on the default branch: GITHUB_TOKEN may not tag a PR commit that adds a workflow.
+          TARGET: ${{ github.event.repository.default_branch }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
           BUILD: ${{ github.run_number }}
           TITLE: ${{ github.event.pull_request.title }}
         run: |
           N=$((BUILD + 100))
           mv apk/*.apk apk/ballistics.apk
           gh release delete "pr-$PR" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
-          gh release create "pr-$PR" apk/ballistics.apk --repo "$GITHUB_REPOSITORY" --target "$SHA" \
-            --prerelease --latest=false --title "PR $PR test, build $N" --notes "Test APK for #$PR: $TITLE"
+          gh release create "pr-$PR" apk/ballistics.apk --repo "$GITHUB_REPOSITORY" --target "$TARGET" \
+            --prerelease --latest=false --title "PR $PR test, build $N" --notes "Test APK for #$PR ($HEAD): $TITLE"
 
   # The web app (PWA) for phones without Android, e.g. an iPhone.
   web:
