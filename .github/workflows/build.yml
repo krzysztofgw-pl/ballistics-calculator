@@ -113,6 +113,36 @@ jobs:
           gh release create "build-$N" apk/ballistics.apk aab/ballistics-play.aab watch/kgw-pressure.iq --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --latest --title "Build $N" --notes "$NOTES"$'\n\n'"Station Pressure watch app (kgw-pressure.iq): version $WATCH"
 
+  # A pull request from this repository gets a test APK as a prerelease "pr-N", replaced on
+  # every push: releases/download/pr-N/ballistics.apk. Prereleases are never "latest", so
+  # the in-app updater ignores them. The release is deleted when the PR closes (pr-cleanup.yml).
+  preview:
+    needs: build
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ballistics-apk
+          path: apk
+      - name: Publish test APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          # The tag goes on the default branch: GITHUB_TOKEN may not tag a PR commit that adds a workflow.
+          TARGET: ${{ github.event.repository.default_branch }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BUILD: ${{ github.run_number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          N=$((BUILD + 100))
+          mv apk/*.apk apk/ballistics.apk
+          gh release delete "pr-$PR" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+          gh release create "pr-$PR" apk/ballistics.apk --repo "$GITHUB_REPOSITORY" --target "$TARGET" \
+            --prerelease --latest=false --title "PR $PR test, build $N" --notes "Test APK for #$PR ($HEAD): $TITLE"
+
   # The web app (PWA) for phones without Android, e.g. an iPhone.
   web:
     runs-on: ubuntu-latest

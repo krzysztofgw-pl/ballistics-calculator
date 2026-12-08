@@ -105,6 +105,7 @@ fun SettingsScreen(
     stealthOn: Boolean,
     onOpenStealth: () -> Unit,
     onOpenProfiles: () -> Unit,
+    onOpenOfflineMaps: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -147,6 +148,11 @@ fun SettingsScreen(
                 Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_profiles))
+            }
+            FilledTonalButton(onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
+                Icon(ImageVector.vectorResource(R.drawable.ic_offline), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.offline_maps))
             }
 
             Section(stringResource(R.string.section_ballistic_model)) {

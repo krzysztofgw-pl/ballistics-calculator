@@ -28,7 +28,7 @@ import kotlin.math.sqrt
  * centimetres); elsewhere the Copernicus 90 m model through Open-Meteo.
  */
 object TerrainHeight {
-    enum class Source { NMT_PL, COPERNICUS }
+    enum class Source { NMT_PL, COPERNICUS, OFFLINE }
 
     data class Result(val heightM: Double, val source: Source)
 
@@ -44,7 +44,25 @@ object TerrainHeight {
      */
     @Volatile private var eastingFirst: Boolean? = null
 
+    /**
+     * Online first (the lidar model in Poland is far finer); a downloaded terrain pack when the
+     * network is blocked (stealth) or fails.
+     */
     suspend fun lookup(latitude: Double, longitude: Double): Result = withContext(Dispatchers.IO) {
+        fun offline() = OfflineTerrain.height(latitude, longitude)?.let { Result(it, Source.OFFLINE) }
+        if (Stealth.blocksNetwork) return@withContext offline() ?: throw IOException("No terrain height offline")
+        try {
+            online(latitude, longitude)
+        } catch (e: IOException) {
+            offline() ?: throw e
+        }
+    }
+
+    /** True when the ground height can be had now: online, or a terrain pack covers the point. */
+    fun available(latitude: Double, longitude: Double) =
+        !Stealth.blocksNetwork || OfflineTerrain.height(latitude, longitude) != null
+
+    private suspend fun online(latitude: Double, longitude: Double): Result = withContext(Dispatchers.IO) {
         Stealth.checkNetwork()
         coroutineScope {
             val copernicus = async { runCatching { openMeteo(latitude, longitude) }.getOrNull() }

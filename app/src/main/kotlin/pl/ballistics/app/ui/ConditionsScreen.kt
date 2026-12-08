@@ -65,6 +65,7 @@ fun ConditionsScreen(
     refresh: RefreshState,
     onRefresh: () -> Unit,
     onUndoRefresh: () -> Unit,
+    onOpenMap: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -77,7 +78,7 @@ fun ConditionsScreen(
         // Wind changes most, so it comes first.
         Section(stringResource(R.string.section_wind)) {
             NumberField(stringResource(R.string.label_wind_speed), i.windSpeed, "m/s") { v -> update { it.copy(windSpeed = v) } }
-            WindAndAzimuthDial(i, ui, update, onUi)
+            WindAndAzimuthDial(i, ui, update, onUi, onOpenMap)
         }
 
         Section(stringResource(R.string.section_atmosphere)) {
@@ -128,7 +129,7 @@ private fun one(v: Double): String = String.format(Locale.US, "%.1f", v)
 
 /** A small label and its value on a rounded chip, for read-only figures under the dial. */
 @Composable
-private fun ValuePill(label: String, value: String) {
+internal fun ValuePill(label: String, value: String) {
     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -146,7 +147,13 @@ private fun ValuePill(label: String, value: String) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditions) -> Conditions) -> Unit, onUi: ((UiSettings) -> UiSettings) -> Unit) {
+private fun WindAndAzimuthDial(
+    i: Conditions,
+    ui: UiSettings,
+    update: ((Conditions) -> Conditions) -> Unit,
+    onUi: ((UiSettings) -> UiSettings) -> Unit,
+    onOpenMap: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val withPermission = rememberWithLocationPermission()
@@ -273,6 +280,11 @@ private fun WindAndAzimuthDial(i: Conditions, ui: UiSettings, update: ((Conditio
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.action_compass_short), maxLines = 1)
         }
+        FilledTonalButton(onClick = { withPermission { onOpenMap() } }, modifier = Modifier.weight(1f)) {
+            Icon(ImageVector.vectorResource(R.drawable.ic_map), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.action_map_short), maxLines = 1)
+        }
     }
     status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     warning?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -319,7 +331,13 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
         try {
             val r = TerrainHeight.lookup(location.latitude, location.longitude)
             store(r.heightM, location.latitude)
-            note = context.getString(if (r.source == TerrainHeight.Source.NMT_PL) R.string.altitude_source_nmt else R.string.altitude_source_dem)
+            note = context.getString(
+                when (r.source) {
+                    TerrainHeight.Source.NMT_PL -> R.string.altitude_source_nmt
+                    TerrainHeight.Source.COPERNICUS -> R.string.altitude_source_dem
+                    TerrainHeight.Source.OFFLINE -> R.string.altitude_source_offline
+                },
+            )
         } catch (e: java.io.IOException) {
             Toast.makeText(context, context.getString(R.string.altitude_terrain_failed, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
@@ -338,8 +356,14 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
                     if (source == AltitudeSource.GPS) {
                         fromGps()
                     } else if (Stealth.blocksNetwork) {
-                        toast(R.string.altitude_stealth_gps)
-                        fromGps()
+                        // A downloaded terrain pack still answers; without one, GPS.
+                        val here = DeviceSensors.location(context)
+                        if (here != null && TerrainHeight.available(here.latitude, here.longitude)) {
+                            fromTerrain()
+                        } else {
+                            toast(R.string.altitude_stealth_gps)
+                            fromGps()
+                        }
                     } else {
                         fromTerrain()
                     }
