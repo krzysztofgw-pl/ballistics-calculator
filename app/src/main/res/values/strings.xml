@@ -704,7 +704,13 @@
     <string name="offline_downloading">Downloading %1$d %% · %2$s of %3$s</string>
     <string name="offline_failed">Download failed</string>
     <string name="offline_update">Update</string>
-    <string name="offline_status_on_phone">Downloaded</string>
+    <string name="offline_check_updates">Check for updates</string>
+    <string name="offline_all_current">All downloaded regions are up to date</string>
+    <plurals name="offline_updates_found">
+        <item quantity="one">%1$d region has an update</item>
+        <item quantity="other">%1$d regions have updates</item>
+    </plurals>
+    <string name="offline_status_on_phone">Offline</string>
     <string name="offline_status_downloading">Downloading</string>
     <string name="offline_layer_on_phone">Downloaded, up to date</string>
     <string name="offline_layer_update">Downloaded, newer pack available</string>

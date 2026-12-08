@@ -1,6 +1,7 @@
 package pl.ballistics.app.ui
 
 import android.os.StatFs
+import android.widget.Toast
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -57,6 +59,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,6 +77,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import pl.ballistics.app.R
 import pl.ballistics.app.data.OfflineMaps
 import pl.ballistics.app.data.OfflineMaps.Layer
@@ -96,6 +100,38 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
     var adding by remember { mutableStateOf(propose != null) }
     var indexError by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    /** Fetches the region list again and says how many downloaded regions have a newer pack. */
+    fun checkUpdates() {
+        if (loading) return
+        if (Stealth.blocksNetwork) {
+            Toast.makeText(context, context.getString(R.string.offline_stealth), Toast.LENGTH_SHORT).show()
+            return
+        }
+        scope.launch {
+            loading = true
+            val error = runCatching { OfflineMaps.fetchIndex() }.exceptionOrNull()
+            loading = false
+            val text = if (error != null) {
+                context.getString(R.string.offline_index_failed, error.message ?: error.javaClass.simpleName)
+            } else {
+                val s = OfflineMaps.state.value
+                val n = s.packs.map { it.regionId }.distinct().count { s.hasUpdate(it) }
+                if (n == 0) context.getString(R.string.offline_all_current)
+                else context.resources.getQuantityString(R.plurals.offline_updates_found, n, n)
+            }
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    @Composable
+    fun CheckButton() {
+        IconButton(onClick = ::checkUpdates, enabled = !loading) {
+            if (loading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.offline_check_updates))
+        }
+    }
 
     // The region list: fetched on opening (it is small), kept for offline use.
     LaunchedEffect(Unit) {
@@ -116,7 +152,7 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
 
     if (adding) {
         BackHandler { if (propose != null) onClose() else adding = false }
-        AddRegion(state, propose, loading, indexError, onDone = { if (propose != null) onClose() else adding = false })
+        AddRegion(state, propose, loading, indexError, actions = { CheckButton() }, onDone = { if (propose != null) onClose() else adding = false })
         return
     }
 
@@ -128,6 +164,7 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 },
+                actions = { CheckButton() },
             )
         },
         floatingActionButton = {
@@ -374,7 +411,14 @@ private fun FlagChip(code: String, selected: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddRegion(state: OfflineMaps.State, propose: String?, loading: Boolean, error: String?, onDone: () -> Unit) {
+private fun AddRegion(
+    state: OfflineMaps.State,
+    propose: String?,
+    loading: Boolean,
+    error: String?,
+    actions: @Composable () -> Unit,
+    onDone: () -> Unit,
+) {
     val context = LocalContext.current
     val regions = state.index?.regions ?: emptyList()
     val countries = regions.map { it.country }.distinct()
@@ -391,6 +435,7 @@ private fun AddRegion(state: OfflineMaps.State, propose: String?, loading: Boole
                 navigationIcon = {
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 },
+                actions = { actions() },
             )
         },
     ) { padding ->
@@ -464,7 +509,7 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                     when {
                         downloading -> StatusBadge("⤓ " + stringResource(R.string.offline_status_downloading), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
                         update -> StatusBadge("↻ " + stringResource(R.string.offline_update), Color(0xFFFFCC80), Color(0xFF3A2F12))
-                        installedAny -> StatusBadge("✓ " + stringResource(R.string.offline_status_on_phone), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                        installedAny -> StatusBadge("✓ " + stringResource(R.string.offline_status_on_phone), Color(0xFF81C784), Color(0xFF1B3A1F))
                     }
                 }
             }
@@ -480,7 +525,7 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                             Text(stringResource(layer.longLabel()), style = MaterialTheme.typography.bodyMedium)
                             when {
                                 state.hasUpdate(region.id, layer) -> Text(stringResource(R.string.offline_layer_update), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D))
-                                state.installed(region.id, layer) -> Text(stringResource(R.string.offline_layer_on_phone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                                state.installed(region.id, layer) -> Text(stringResource(R.string.offline_layer_on_phone), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4CAF50))
                             }
                         }
                         Text(Formatter.formatShortFileSize(context, region.pack(layer)!!.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
