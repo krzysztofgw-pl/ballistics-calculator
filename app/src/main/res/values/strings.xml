@@ -398,7 +398,7 @@
     <string name="section_wind_bracket">Wind bracket</string>
     <string name="label_wind_min">Lightest wind</string>
     <string name="label_wind_max">Strongest wind</string>
-    <string name="action_type_values">Type the values</string>
+    <string name="action_type_value">Type the value</string>
     <string name="wind_bracket_spread">↔ %1$s %2$s · %3$s cm</string>
     <string name="section_range_error">Range error</string>
     <string name="range_error_row">%1$s m</string>

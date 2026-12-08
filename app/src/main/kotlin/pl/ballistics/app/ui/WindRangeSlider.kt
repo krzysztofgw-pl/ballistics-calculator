@@ -1,6 +1,25 @@
 package pl.ballistics.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -8,14 +27,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.RangeSliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,17 +71,20 @@ private fun topFor(v: Double): Float = max(WIND_SLIDER_TOP, (ceil((v + 1) / 5.0)
  * The wind bracket as one slider with two thumbs: blue for the lightest wind, red for the strongest, in the colours
  * of the holds below. Each figure sits centred over its thumb; the unit is under the top of the scale. Empty values
  * sit at [nowMps]. Releasing the red thumb at the top stretches the scale by 10 m/s for a gale, and a typed-in or
- * forecast wind above 15 m/s stretches it too. Tapping the figures opens the two fields for exact values.
+ * forecast wind above 15 m/s stretches it too. Tapping a figure turns it into a field in place for an exact value.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (min: String, max: String) -> Unit) {
     val lo = minMps.toNumber() ?: nowMps
     val hi = maxMps.toNumber() ?: nowMps
-    var typing by remember { mutableStateOf(false) }
-    // Grows when the red thumb is let go at the top; never below what the values need.
-    var stretched by remember { mutableFloatStateOf(WIND_SLIDER_TOP) }
-    val top = max(stretched, topFor(max(lo, hi)))
+    // 0: none, 1: the light (blue) figure, 2: the strong (red) one is being typed in place.
+    var editing by remember { mutableIntStateOf(0) }
+    // The scale never changes under the finger: it is set when the finger lifts (see onValueChangeFinished), and grows
+    // at once only when a typed-in or forecast wind needs more room.
+    var top by remember { mutableFloatStateOf(topFor(max(lo, hi))) }
+    val needed = topFor(max(lo, hi))
+    if (needed > top) top = needed
     fun clamp(v: Double) = v.toFloat().coerceIn(0f, top)
     val start = min(clamp(lo), clamp(hi))
     val end = max(clamp(lo), clamp(hi))
@@ -83,12 +103,9 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
         fun at(v: Float): Dp = THUMB_HALF + (width - THUMB_HALF * 2) * (v / top)
 
         Column(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.fillMaxWidth().height(26.dp)
-                    .clickable(onClickLabel = stringResource(R.string.action_type_values)) { typing = true },
-            ) {
+            Box(Modifier.fillMaxWidth().height(30.dp)) {
                 // Two figures that would overlap are pushed apart around their midpoint.
-                val gap = 44.dp
+                val gap = if (editing != 0) 76.dp else 44.dp
                 var a = at(start)
                 var b = at(end)
                 if (b - a < gap) {
@@ -96,13 +113,27 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
                     a = mid - gap / 2
                     b = mid + gap / 2
                 }
-                CentredAt(a, width) { WindFigure(lo.coerceAtMost(hi), BracketLight) }
-                CentredAt(b, width) { WindFigure(hi.coerceAtLeast(lo), BracketStrong) }
+                val typeLabel = stringResource(R.string.action_type_value)
+                CentredAt(a, width) {
+                    if (editing == 1) {
+                        InlineWindField(lo, BracketLight) { v -> if (v != null) onChange(v, maxMps); editing = 0 }
+                    } else {
+                        WindFigure(lo.coerceAtMost(hi), BracketLight, Modifier.clickable(onClickLabel = typeLabel) { editing = 1 })
+                    }
+                }
+                CentredAt(b, width) {
+                    if (editing == 2) {
+                        InlineWindField(hi, BracketStrong) { v -> if (v != null) onChange(minMps, v); editing = 0 }
+                    } else {
+                        WindFigure(hi.coerceAtLeast(lo), BracketStrong, Modifier.clickable(onClickLabel = typeLabel) { editing = 2 })
+                    }
+                }
             }
             RangeSlider(
                 state = state,
                 onValueChange = { r: ClosedFloatingPointRange<Float> -> onChange(fmt(snap(r.start)), fmt(snap(r.endInclusive))) },
-                onValueChangeFinished = { if (state.endValue >= top) stretched = top + 10f },
+                // Only when the finger lifts: at the top the scale stretches by 10, otherwise it fits the strongest wind again.
+                onValueChangeFinished = { top = if (state.endValue >= top) top + 10f else topFor(state.endValue.toDouble()) },
                 colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary),
                 startThumbInteractionSource = startSource,
                 endThumbInteractionSource = endSource,
@@ -137,20 +168,6 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
             }
         }
     }
-
-    if (typing) {
-        AlertDialog(
-            onDismissRequest = { typing = false },
-            confirmButton = { TextButton(onClick = { typing = false }) { Text(stringResource(R.string.action_ok)) } },
-            title = { Text(stringResource(R.string.section_wind_bracket)) },
-            text = {
-                FieldRow { m ->
-                    NumberField(stringResource(R.string.label_wind_min), minMps, "m/s", m, optional = true) { v -> onChange(v, maxMps) }
-                    NumberField(stringResource(R.string.label_wind_max), maxMps, "m/s", m, optional = true) { v -> onChange(minMps, v) }
-                }
-            },
-        )
-    }
 }
 
 /** Places [content] with its centre at [x] from the left, kept inside [width]. */
@@ -166,12 +183,56 @@ private fun CentredAt(x: Dp, width: Dp, down: Dp = 0.dp, content: @Composable ()
 }
 
 @Composable
-private fun WindFigure(mps: Double, color: Color) {
+private fun WindFigure(mps: Double, color: Color, modifier: Modifier = Modifier) {
     Text(
         String.format(Locale.getDefault(), "%.1f", mps),
+        modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         color = color,
         fontWeight = FontWeight.Bold,
         fontSize = 18.sp,
+    )
+}
+
+/**
+ * The figure turned into a field in place: outlined in its colour, empty with the old value as a dimmed hint (typing
+ * replaces it, as in every number field), decimal keyboard. Done or tapping elsewhere gives [onDone] the typed value,
+ * or null when nothing was typed.
+ */
+@Composable
+private fun InlineWindField(old: Double, color: Color, onDone: (String?) -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var focused by remember { mutableStateOf(false) }
+    var done by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    val style = TextStyle(color = color, fontWeight = FontWeight.Bold, fontSize = 18.sp, textAlign = TextAlign.Center)
+    fun commit() {
+        if (done) return
+        done = true
+        onDone(text.toNumber()?.takeIf { it >= 0 }?.let { fmt(it.toFloat()) })
+    }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BasicTextField(
+        value = text,
+        onValueChange = { text = it },
+        singleLine = true,
+        textStyle = style,
+        cursorBrush = SolidColor(color),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { commit(); focusManager.clearFocus() }),
+        modifier = Modifier.width(64.dp).focusRequester(focus).onFocusChanged {
+            if (focused && !it.isFocused) commit()
+            focused = it.isFocused
+        },
+        decorationBox = { inner ->
+            Box(
+                Modifier.border(1.5.dp, color, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp, vertical = 2.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (text.isEmpty()) Text(String.format(Locale.getDefault(), "%.1f", old), style = style.copy(color = color.copy(alpha = 0.4f)))
+                inner()
+            }
+        },
     )
 }
 
