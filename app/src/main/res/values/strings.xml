@@ -704,10 +704,10 @@
     <string name="offline_downloading">Downloading %1$d %% · %2$s of %3$s</string>
     <string name="offline_failed">Download failed</string>
     <string name="offline_update">Update</string>
-    <string name="offline_status_on_phone">On phone</string>
+    <string name="offline_status_on_phone">Downloaded</string>
     <string name="offline_status_downloading">Downloading</string>
-    <string name="offline_layer_on_phone">On this phone, current</string>
-    <string name="offline_layer_update">On this phone, newer pack available</string>
+    <string name="offline_layer_on_phone">Downloaded, up to date</string>
+    <string name="offline_layer_update">Downloaded, newer pack available</string>
     <string name="offline_cancel">Cancel download</string>
     <string name="offline_more">More</string>
     <string name="offline_delete_prompt">Delete %1$s from this phone?</string>
