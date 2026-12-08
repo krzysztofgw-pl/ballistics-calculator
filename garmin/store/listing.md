@@ -76,7 +76,7 @@ UPRAWNIENIA I PRYWATNOŚĆ
 
 Języki: angielski, polski, niemiecki, francuski, hiszpański, włoski.
 
-## What's new (1.1.1)
+## What's new (1.1.2)
 
 - New compass page: press DOWN for the heading in degrees, with an arrow for the line of fire and a turning north mark. START sends the heading with the pressure, for a more reliable azimuth than the phone's compass.
 - "Station pressure" label now sits above the figure.
