@@ -8,6 +8,10 @@ updates:
       gradle:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # CodeQL's Kotlin extractor supports only Kotlin < 2.4.30; lift once it supports 2.5.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">=2.4.30"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
