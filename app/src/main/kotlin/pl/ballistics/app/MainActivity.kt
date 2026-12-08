@@ -32,6 +32,7 @@ class MainActivity : ComponentActivity() {
         // Recreated (rotation), the file shared at launch has been read already.
         if (savedInstanceState == null) openShared(intent)
         addColdShotShortcut()
+        pl.ballistics.app.data.OfflineMaps.init(this)
         setContent {
             val vm: MainViewModel = viewModel()
             val data by vm.data.collectAsStateWithLifecycle()

@@ -3,6 +3,8 @@
 
     <!-- Weather forecast for wind suggestions. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Offline maps: without a network the map draws the downloaded regions instead. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Optional: latitude for Coriolis and magnetic declination for the phone compass. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

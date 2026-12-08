@@ -45,7 +45,7 @@ object ConditionsRefresh {
         }
         val altitude = async {
             when {
-                ui.altitudeSource == AltitudeSource.TERRAIN && online -> location?.let {
+                ui.altitudeSource == AltitudeSource.TERRAIN && location != null && TerrainHeight.available(location.latitude, location.longitude) -> location.let {
                     runCatching { TerrainHeight.lookup(it.latitude, it.longitude).heightM }.getOrNull()
                         ?: forecast.await()?.elevationM
                 }

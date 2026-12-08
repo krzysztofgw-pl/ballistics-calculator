@@ -47,6 +47,27 @@ class MapGeometryTest {
         val ids = hybrid["layers"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
         // Imagery first, the OSM overlay on top.
         assertEquals(listOf("background", "sentinel", "ortho"), ids.take(3))
-        assertTrue("roads" in ids && "places" in ids)
+        assertTrue("roads@osm" in ids && "places@osm" in ids)
+    }
+
+    @Test
+    fun offlinePacksJoinTheStyles() {
+        val packs = listOf("pl-ma" to java.io.File("/data/maps/pl-ma-map.pmtiles"), "ua-23" to java.io.File("/data/maps/ua-23-map.pmtiles"))
+        val photos = listOf("pl-ma" to java.io.File("/data/maps/pl-ma-photo.pmtiles"))
+        // Without a network the overlay comes from the packs, the photo pack lies under the online imagery.
+        val hybrid = Json.parseToJsonElement(MapStyles.imagery(hybrid = true, online = false, photoPacks = photos, mapPacks = packs)).jsonObject
+        val sources = hybrid["sources"]!!.jsonObject
+        assertFalse("osm" in sources)
+        assertEquals("pmtiles://file:///data/maps/ua-23-map.pmtiles", sources["map-ua-23"]!!.jsonObject["url"]!!.jsonPrimitive.content)
+        val ids = hybrid["layers"]!!.jsonArray.map { it.jsonObject["id"]!!.jsonPrimitive.content }
+        assertEquals(listOf("background", "photo-pl-ma", "sentinel", "ortho"), ids.take(4))
+        // Layer by layer across the packs, so names stay above every region's roads.
+        assertTrue(ids.indexOf("roads@map-ua-23") < ids.indexOf("places@map-pl-ma"))
+        // Online, OpenFreeMap as before.
+        val onlineHybrid = Json.parseToJsonElement(MapStyles.imagery(hybrid = true, online = true, mapPacks = packs)).jsonObject
+        assertTrue("osm" in onlineHybrid["sources"]!!.jsonObject)
+        val map = Json.parseToJsonElement(MapStyles.offlineMap(packs)).jsonObject
+        assertTrue(map["layers"]!!.jsonArray.size > 20)
+        assertEquals("asset://glyphs/{fontstack}/{range}.pbf", map["glyphs"]!!.jsonPrimitive.content)
     }
 }

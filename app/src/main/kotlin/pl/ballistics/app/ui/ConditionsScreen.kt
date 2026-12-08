@@ -331,7 +331,13 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
         try {
             val r = TerrainHeight.lookup(location.latitude, location.longitude)
             store(r.heightM, location.latitude)
-            note = context.getString(if (r.source == TerrainHeight.Source.NMT_PL) R.string.altitude_source_nmt else R.string.altitude_source_dem)
+            note = context.getString(
+                when (r.source) {
+                    TerrainHeight.Source.NMT_PL -> R.string.altitude_source_nmt
+                    TerrainHeight.Source.COPERNICUS -> R.string.altitude_source_dem
+                    TerrainHeight.Source.OFFLINE -> R.string.altitude_source_offline
+                },
+            )
         } catch (e: java.io.IOException) {
             Toast.makeText(context, context.getString(R.string.altitude_terrain_failed, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
         }
@@ -350,8 +356,14 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
                     if (source == AltitudeSource.GPS) {
                         fromGps()
                     } else if (Stealth.blocksNetwork) {
-                        toast(R.string.altitude_stealth_gps)
-                        fromGps()
+                        // A downloaded terrain pack still answers; without one, GPS.
+                        val here = DeviceSensors.location(context)
+                        if (here != null && TerrainHeight.available(here.latitude, here.longitude)) {
+                            fromTerrain()
+                        } else {
+                            toast(R.string.altitude_stealth_gps)
+                            fromGps()
+                        }
                     } else {
                         fromTerrain()
                     }

@@ -70,6 +70,8 @@ private sealed interface Editor {
     data object Help : Editor
     data object Profiles : Editor
     data object Map : Editor
+    /** [propose]: open Add region on it; [back]: where Back goes (the map or Settings). */
+    data class OfflineMaps(val propose: String?, val back: Editor?) : Editor
 }
 
 private const val DOPE_TAB = 2
@@ -187,7 +189,16 @@ fun App(vm: MainViewModel = viewModel()) {
         }
         Editor.Map -> {
             BackHandler { editor = null }
-            MapTargetScreen(data.ui, vm::updateUi, vm::updateConditions, vm::addTarget, onClose = { editor = null })
+            MapTargetScreen(
+                data.ui, vm::updateUi, vm::updateConditions, vm::addTarget,
+                onOpenOffline = { editor = Editor.OfflineMaps(it, Editor.Map) },
+                onClose = { editor = null },
+            )
+            return
+        }
+        is Editor.OfflineMaps -> {
+            BackHandler { editor = e.back }
+            OfflineMapsScreen(propose = e.propose, onClose = { editor = e.back })
             return
         }
         Editor.Help -> {
@@ -215,6 +226,7 @@ fun App(vm: MainViewModel = viewModel()) {
                 stealthOn = stealth.on,
                 onOpenStealth = { vm.stealthDialog.value = true },
                 onOpenProfiles = { fromProfiles = true; profilesReturn = Editor.Settings; editor = Editor.Profiles },
+                onOpenOfflineMaps = { editor = Editor.OfflineMaps(null, Editor.Settings) },
                 onClose = { editor = null },
             )
             return

@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +79,7 @@ import pl.ballistics.app.data.LocalState
 import pl.ballistics.app.data.MapGeometry
 import pl.ballistics.app.data.MapLayer
 import pl.ballistics.app.data.MapStyles
+import pl.ballistics.app.data.OfflineMaps
 import pl.ballistics.app.data.Stealth
 import pl.ballistics.app.data.TerrainHeight
 import pl.ballistics.app.data.UiSettings
@@ -103,6 +105,8 @@ fun MapTargetScreen(
     onUi: ((UiSettings) -> UiSettings) -> Unit,
     update: ((Conditions) -> Conditions) -> Unit,
     onSaveTarget: (String) -> Unit,
+    /** Opens Offline maps; with a region id, on adding that region. */
+    onOpenOffline: (String?) -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -123,6 +127,12 @@ fun MapTargetScreen(
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     // Bumped as the camera moves; read only while drawing the markers, so panning recomposes nothing.
     val cameraTick = remember { mutableIntStateOf(0) }
+    // Downloaded regions: drawn under the online tiles, or instead of them without a network.
+    val offline by OfflineMaps.state.collectAsState()
+    val online = remember { !Stealth.blocksNetwork && networkUp(context) }
+    var viewCovered by remember { mutableStateOf(false) }
+    var viewRegion by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { OfflineMaps.refresh() }
 
     fun putShooter(p: GeoPoint, from: ShooterFrom) {
         shooter = p
@@ -151,12 +161,11 @@ fun MapTargetScreen(
     // No point kept from before: start from GPS.
     LaunchedEffect(Unit) { if (shooter == null) locate(move = true) }
 
-    // Ground heights of both points for the shot angle; online only.
+    // Ground heights of both points for the shot angle: online, or from a downloaded terrain pack.
     LaunchedEffect(shooter, target) {
         rise = null
         val s = shooter ?: return@LaunchedEffect
         val t = target ?: return@LaunchedEffect
-        if (Stealth.blocksNetwork) return@LaunchedEffect
         rise = runCatching {
             coroutineScope {
                 val hs = async { TerrainHeight.lookup(s.latitude, s.longitude) }
@@ -173,10 +182,18 @@ fun MapTargetScreen(
                     MapLibreView(
                         layer = ui.mapLayer,
                         start = target ?: shooter,
+                        online = online,
+                        offline = offline,
                         onMap = { m ->
                             map = m
                             m.addOnCameraMoveListener { cameraTick.intValue++ }
-                            m.addOnCameraIdleListener { cameraTick.intValue++ }
+                            m.addOnCameraIdleListener {
+                                cameraTick.intValue++
+                                val c = m.cameraPosition.target ?: return@addOnCameraIdleListener
+                                viewCovered = OfflineMaps.covered(c.latitude, c.longitude)
+                                viewRegion = OfflineMaps.regionAt(c.latitude, c.longitude)?.id
+                                if (viewCovered) OfflineMaps.markUsed(c.latitude, c.longitude)
+                            }
                             m.addOnMapClickListener { ll ->
                                 val p = GeoPoint(ll.latitude, ll.longitude)
                                 if (placing == Placing.SHOOTER) putShooter(p, ShooterFrom.HAND) else putTarget(p)
@@ -208,6 +225,13 @@ fun MapTargetScreen(
                                     colors = SegmentedButtonDefaults.colors(inactiveContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
                                 ) { Text(stringResource(layer.label), maxLines = 1) }
                             }
+                        }
+                        // Offline maps; filled when a downloaded region covers the middle of the view.
+                        FilledTonalIconButton(onClick = { onOpenOffline(if (viewCovered) null else viewRegion) }) {
+                            Icon(
+                                ImageVector.vectorResource(if (viewCovered) R.drawable.ic_offline_filled else R.drawable.ic_offline),
+                                contentDescription = stringResource(R.string.offline_maps),
+                            )
                         }
                     }
                     FilledTonalIconButton(
@@ -301,7 +325,7 @@ fun MapTargetScreen(
 
 /** The MapLibre map, kept alive with the screen's lifecycle; its style follows [layer]. */
 @Composable
-private fun MapLibreView(layer: MapLayer, start: GeoPoint?, onMap: (MapLibreMap) -> Unit) {
+private fun MapLibreView(layer: MapLayer, start: GeoPoint?, online: Boolean, offline: OfflineMaps.State, onMap: (MapLibreMap) -> Unit) {
     val context = LocalContext.current
     // TextureView, not the default SurfaceView: inside a dialog window the SurfaceView showed stale
     // frames while panning (the map jumped back and forth), and the markers drawn over it lagged.
@@ -338,12 +362,17 @@ private fun MapLibreView(layer: MapLayer, start: GeoPoint?, onMap: (MapLibreMap)
             mapView.onDestroy()
         }
     }
-    LaunchedEffect(map, layer) {
+    // Restyled only when the set of installed packs changes, not on download progress.
+    val photo = OfflineMaps.installed(OfflineMaps.Layer.PHOTO)
+    val vector = OfflineMaps.installed(OfflineMaps.Layer.MAP)
+    LaunchedEffect(map, layer, photo, vector) {
         val m = map ?: return@LaunchedEffect
         val style = when (layer) {
-            MapLayer.PHOTO -> Style.Builder().fromJson(MapStyles.imagery(hybrid = false))
-            MapLayer.HYBRID -> Style.Builder().fromJson(MapStyles.imagery(hybrid = true))
-            MapLayer.MAP -> Style.Builder().fromUri(MapStyles.MAP_STYLE_URL)
+            MapLayer.PHOTO -> Style.Builder().fromJson(MapStyles.imagery(hybrid = false, online = online, photoPacks = photo))
+            MapLayer.HYBRID -> Style.Builder().fromJson(MapStyles.imagery(hybrid = true, online = online, photoPacks = photo, mapPacks = vector))
+            MapLayer.MAP ->
+                if (!online && vector.isNotEmpty()) Style.Builder().fromJson(MapStyles.offlineMap(vector))
+                else Style.Builder().fromUri(MapStyles.MAP_STYLE_URL)
         }
         m.setStyle(style)
     }
@@ -405,4 +434,11 @@ private fun ShooterDot(modifier: Modifier) {
         drawCircle(color, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
         drawCircle(color, 2.dp.toPx())
     }
+}
+
+/** A network that reaches the internet; without one the map uses the downloaded regions. */
+private fun networkUp(context: android.content.Context): Boolean {
+    val cm = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return true
+    val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+    return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }

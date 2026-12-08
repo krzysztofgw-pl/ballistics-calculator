@@ -468,6 +468,7 @@
     <string name="action_altitude_gps_short">GPS</string>
     <string name="altitude_source_nmt">NMT 1 m</string>
     <string name="altitude_source_dem">DEM 90 m</string>
+    <string name="altitude_source_offline">DEM 30 m offline</string>
     <string name="altitude_terrain_failed">No terrain height: %1$s</string>
     <string name="altitude_gps_searching">Looking for satellites. Under open sky this takes from seconds to a few minutes.</string>
     <string name="altitude_gps_unavailable">No GPS height: allow precise location, turn on location and stand under open sky.</string>
@@ -685,4 +686,33 @@
     <string name="map_save_target">New target</string>
     <string name="map_use">Use</string>
     <string name="map_target_name">%1$d m %2$d°</string>
+    <!-- Offline maps -->
+    <string name="offline_maps">Offline maps</string>
+    <string name="offline_region">Region</string>
+    <string name="offline_add_title">Add region</string>
+    <string name="offline_on_phone">On this phone</string>
+    <string name="offline_free">Free on phone: %1$s</string>
+    <string name="offline_layer_map">Map</string>
+    <string name="offline_layer_photo">Photo</string>
+    <string name="offline_layer_terrain">Terrain</string>
+    <string name="offline_layer_map_long">Map (OSM: roads, names, buildings)</string>
+    <string name="offline_layer_photo_long">Photo (Sentinel-2, 10 m)</string>
+    <string name="offline_layer_terrain_long">Terrain (shot angle offline, 30 m)</string>
+    <string name="offline_downloaded">Downloaded %1$s</string>
+    <string name="offline_used">Used %1$s</string>
+    <string name="offline_today">today</string>
+    <string name="offline_downloading">Downloading %1$d %% · %2$s of %3$s</string>
+    <string name="offline_failed">Download failed</string>
+    <string name="offline_update">Update</string>
+    <string name="offline_cancel">Cancel download</string>
+    <string name="offline_more">More</string>
+    <string name="offline_delete_prompt">Delete %1$s from this phone?</string>
+    <string name="offline_search">Search region</string>
+    <string name="offline_area">%1$s km²</string>
+    <string name="offline_needs">Needs · free on phone</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_download_title">%1$s: %2$s</string>
+    <string name="offline_empty">No regions on this phone. The map works online without them.</string>
+    <string name="offline_index_failed">Could not load the regions: %1$s</string>
+    <string name="offline_stealth">Stealth mode: downloads are off, downloaded regions work.</string>
 </resources>
