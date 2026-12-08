@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 private const val WIND_SLIDER_TOP = 15f
 /** The slider snaps to half metres per second: finer steps are too fiddly for a finger. */
 private const val WIND_SLIDER_STEP = 0.5f
-/** Half the width Material3 gives the slider thumb: the track's ends sit this far in from the edges. */
+/** Half the Material3 slider thumb (4 dp): a value v sits at THUMB_HALF + (width - 2 * THUMB_HALF) * v / top. */
 private val THUMB_HALF: Dp = 2.dp
 
 /** Scale top for these winds: 15 m/s, or the next multiple of 5 that leaves room above the strongest. */
@@ -70,8 +70,9 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
     val end = max(clamp(lo), clamp(hi))
     val startSource = remember { MutableInteractionSource() }
     val endSource = remember { MutableInteractionSource() }
-    val steps = (top / WIND_SLIDER_STEP).roundToInt() - 1
-    val state = remember(top) { RangeSliderState(start, end, steps, 0f..top) }
+    // No Material steps: with steps the slider insets inner values by the track's rounded ends, so thumbs would not
+    // sit over the scale drawn below. Values snap to WIND_SLIDER_STEP here instead, and the mapping stays linear.
+    val state = remember(top) { RangeSliderState(start, end, 0, 0f..top) }
     state.startValue = start
     state.endValue = end
     val axis = MaterialTheme.colorScheme.onSurfaceVariant
@@ -100,14 +101,9 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
             }
             RangeSlider(
                 state = state,
-                onValueChange = { r: ClosedFloatingPointRange<Float> -> onChange(fmt(r.start), fmt(r.endInclusive)) },
+                onValueChange = { r: ClosedFloatingPointRange<Float> -> onChange(fmt(snap(r.start)), fmt(snap(r.endInclusive))) },
                 onValueChangeFinished = { if (state.endValue >= top) stretched = top + 10f },
-                // The scale underneath marks the values, so the track's own step dots are hidden.
-                colors = SliderDefaults.colors(
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    activeTickColor = Color.Transparent,
-                    inactiveTickColor = Color.Transparent,
-                ),
+                colors = SliderDefaults.colors(activeTrackColor = MaterialTheme.colorScheme.primary),
                 startThumbInteractionSource = startSource,
                 endThumbInteractionSource = endSource,
                 startThumb = { _: RangeSliderState ->
@@ -128,14 +124,14 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
                     drawLine(axis, Offset(x, 0f), Offset(x, (if (long) 8.dp else 4.dp).toPx()), 1.dp.toPx())
                 }
             }
-            Box(Modifier.fillMaxWidth().height(30.dp)) {
+            Box(Modifier.fillMaxWidth().height(26.dp)) {
                 val label = if (top > 30f) 10 else 5
                 for (v in 0..top.toInt() step label) {
                     CentredAt(at(v.toFloat()), width) {
                         Text("$v", style = MaterialTheme.typography.labelMedium, color = axis)
                     }
                 }
-                CentredAt(at(top), width, down = 14.dp) {
+                CentredAt(at(top), width, down = 12.dp) {
                     Text("m/s", style = MaterialTheme.typography.labelSmall, color = axis)
                 }
             }
@@ -178,6 +174,9 @@ private fun WindFigure(mps: Double, color: Color) {
         fontSize = 18.sp,
     )
 }
+
+/** Rounds to the slider step. */
+private fun snap(v: Float) = (v / WIND_SLIDER_STEP).roundToInt() * WIND_SLIDER_STEP
 
 /** Stored values use a dot, like the typed-in fields. */
 private fun fmt(v: Float) = String.format(Locale.US, "%.1f", v)
