@@ -434,7 +434,12 @@ private fun AddRegion(state: OfflineMaps.State, propose: String?, loading: Boole
 private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, expanded: Boolean, onClick: () -> Unit, onDownload: (Set<Layer>) -> Unit) {
     val context = LocalContext.current
     val available = Layer.entries.filter { region.pack(it) != null }
-    var chosen by remember(region.id) { mutableStateOf(available.toSet()) }
+    // On the phone and current: nothing to fetch. Ticked by default: what is missing or outdated.
+    fun current(l: Layer) = state.installed(region.id, l) && !state.hasUpdate(region.id, l)
+    val installedAny = available.any { state.installed(region.id, it) }
+    val update = state.hasUpdate(region.id)
+    val downloading = state.downloading(region.id)
+    var chosen by remember(region.id, state.packs.size) { mutableStateOf(available.filterNot { current(it) }.toSet()) }
     val total = available.sumOf { region.pack(it)!!.size }
     Card(
         onClick = onClick,
@@ -453,7 +458,15 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (!expanded) Text("≈ " + Formatter.formatShortFileSize(context, total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                Column(horizontalAlignment = Alignment.End) {
+                    if (!expanded) Text("≈ " + Formatter.formatShortFileSize(context, total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    // What the phone already has: downloaded, an update, or a download running.
+                    when {
+                        downloading -> StatusBadge("⤓ " + stringResource(R.string.offline_status_downloading), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                        update -> StatusBadge("↻ " + stringResource(R.string.offline_update), Color(0xFFFFCC80), Color(0xFF3A2F12))
+                        installedAny -> StatusBadge("✓ " + stringResource(R.string.offline_status_on_phone), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                    }
+                }
             }
             if (expanded) {
                 Spacer(Modifier.height(6.dp))
@@ -463,7 +476,13 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Checkbox(checked = layer in chosen, onCheckedChange = { chosen = if (it) chosen + layer else chosen - layer })
-                        Text(stringResource(layer.longLabel()), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(layer.longLabel()), style = MaterialTheme.typography.bodyMedium)
+                            when {
+                                state.hasUpdate(region.id, layer) -> Text(stringResource(R.string.offline_layer_update), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D))
+                                state.installed(region.id, layer) -> Text(stringResource(R.string.offline_layer_on_phone), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            }
+                        }
                         Text(Formatter.formatShortFileSize(context, region.pack(layer)!!.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
@@ -480,15 +499,26 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                     )
                 }
                 FilledTonalButton(
-                    enabled = chosen.isNotEmpty() && need <= free && !Stealth.blocksNetwork,
+                    enabled = chosen.isNotEmpty() && need <= free && !Stealth.blocksNetwork && !downloading,
                     onClick = { onDownload(chosen) },
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                 ) {
                     Icon(androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.ic_offline), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                    Text(stringResource(R.string.offline_download))
+                    Text(stringResource(if (chosen.isNotEmpty() && chosen.all { state.installed(region.id, it) }) R.string.offline_update else R.string.offline_download))
                 }
             }
         }
     }
+}
+
+@Composable
+private fun StatusBadge(text: String, color: Color, background: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        maxLines = 1,
+        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(background).padding(horizontal = 7.dp, vertical = 2.dp),
+    )
 }

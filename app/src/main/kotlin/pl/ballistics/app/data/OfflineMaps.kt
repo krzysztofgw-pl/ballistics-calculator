@@ -67,11 +67,15 @@ object OfflineMaps {
         fun installed(regionId: String, layer: Layer) = packs.any { it.regionId == regionId && it.layer == layer && it.progress == null }
         fun downloading(regionId: String) = packs.any { it.regionId == regionId && it.progress != null && !it.failed }
 
-        /** A newer build of one of the region's packs is published. */
-        fun hasUpdate(regionId: String): Boolean {
+        /** A newer build of this pack is published than the one on the phone. */
+        fun hasUpdate(regionId: String, layer: Layer): Boolean {
             val region = index?.regions?.firstOrNull { it.id == regionId } ?: return false
-            return packs(regionId).any { p -> p.progress == null && p.updated != null && (region.pack(p.layer)?.updated ?: "") > p.updated }
+            val p = packs.firstOrNull { it.regionId == regionId && it.layer == layer && it.progress == null } ?: return false
+            return p.updated != null && (region.pack(layer)?.updated ?: "") > p.updated
         }
+
+        /** A newer build of one of the region's packs is published. */
+        fun hasUpdate(regionId: String): Boolean = Layer.entries.any { hasUpdate(regionId, it) }
     }
 
     private val json = Json { ignoreUnknownKeys = true }
