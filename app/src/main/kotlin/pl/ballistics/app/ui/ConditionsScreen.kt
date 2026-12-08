@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -214,15 +216,11 @@ private fun WindAndAzimuthDial(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = {
+        TileButton(R.drawable.ic_forecast, stringResource(R.string.action_forecast_short), Modifier.weight(1f)) {
             if (Stealth.blocksNetwork) Toast.makeText(context, context.getString(R.string.stealth_blocked), Toast.LENGTH_LONG).show()
             else withPermission { forecast = true }
-        }, modifier = Modifier.weight(1f)) {
-            Icon(ImageVector.vectorResource(R.drawable.ic_forecast), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.action_forecast_short), maxLines = 1)
         }
-        FilledTonalButton(modifier = Modifier.weight(1f), onClick = {
+        TileButton(R.drawable.ic_compass, stringResource(R.string.action_compass_short), Modifier.weight(1f)) {
             withPermission {
                 scope.launch {
                     warning = null
@@ -275,16 +273,8 @@ private fun WindAndAzimuthDial(
                     }
                 }
             }
-        }) {
-            Icon(ImageVector.vectorResource(R.drawable.ic_compass), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.action_compass_short), maxLines = 1)
         }
-        FilledTonalButton(onClick = { withPermission { onOpenMap() } }, modifier = Modifier.weight(1f)) {
-            Icon(ImageVector.vectorResource(R.drawable.ic_map), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.action_map_short), maxLines = 1)
-        }
+        TileButton(R.drawable.ic_map, stringResource(R.string.action_map_short), Modifier.weight(1f)) { withPermission { onOpenMap() } }
     }
     status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     warning?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
@@ -400,4 +390,21 @@ private fun LatitudeInput(i: Conditions, update: ((Conditions) -> Conditions) ->
         "°" + stringResource(if (south) R.string.hemisphere_south else R.string.hemisphere_north), Modifier.fillMaxWidth(),
         onUnitClick = { store(raw.removePrefix("-"), !south) },
     ) { v -> if (v.startsWith("-")) store(v.removePrefix("-"), true) else store(v, south) }
+}
+
+/** A tonal tile with the icon above its label, so three of them fit in a row with full labels. */
+@Composable
+private fun TileButton(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(ImageVector.vectorResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(label, maxLines = 1)
+        }
+    }
 }
