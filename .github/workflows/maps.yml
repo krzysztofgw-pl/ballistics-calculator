@@ -1,0 +1,163 @@
+name: Offline maps
+
+# Builds the offline region packs the app can download (Settings > Offline maps, or the
+# icon in the map's top bar) and publishes them as assets of the release "maps":
+#   <region>-map.pmtiles      OpenStreetMap vector map (OpenMapTiles schema), rebuilt every month
+#   <region>-photo.pmtiles    Sentinel-2 cloudless by EOX, built once per mosaic year
+#   <region>-terrain.pmtiles  Copernicus DEM GLO-30 heights (Terrarium), built once
+#   index.json                what the app lists: regions, outlines, sizes, URLs
+# Regions are Polish voivodeships and Ukrainian oblasts (tools/maps/regions.py).
+# A pull request that changes the builder publishes only the pilot regions.
+
+on:
+  schedule:
+    - cron: "17 2 3 * *"
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: "Region ids, comma separated, e.g. pl-ma,ua-23 (empty: all)"
+        default: ""
+      rebuild:
+        description: "Also rebuild photo and terrain packs that already exist"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "tools/maps/**"
+      - ".github/workflows/maps.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: offline-maps
+  cancel-in-progress: false
+
+env:
+  NATURAL_EARTH: https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson
+  PILOT: pl-ma,ua-23
+  # The EOX mosaic year; changing it rebuilds every photo pack.
+  EOX_LAYER: s2cloudless-2024_3857
+
+jobs:
+  packs:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - country: pl
+            area: poland
+          - country: ua
+            area: ukraine
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Tools
+        run: |
+          pip install --quiet -r tools/maps/requirements.txt
+          mkdir -p "$RUNNER_TEMP/bin"
+          gh release download --repo onthegomap/planetiler --pattern planetiler.jar --dir "$RUNNER_TEMP"
+          gh release download --repo protomaps/go-pmtiles --pattern '*_Linux_x86_64.tar.gz' --output "$RUNNER_TEMP/pmtiles.tgz"
+          tar -xzf "$RUNNER_TEMP/pmtiles.tgz" -C "$RUNNER_TEMP/bin" pmtiles
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Release
+        run: |
+          gh release view maps > /dev/null 2>&1 || gh release create maps --latest=false --title "Offline maps" \
+            --notes-file tools/maps/RELEASE.md || gh release view maps > /dev/null
+      - name: Regions
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.regions }}
+        run: |
+          case "$EVENT" in
+            pull_request) ONLY="$PILOT" ;;
+            workflow_dispatch) ONLY="$INPUT" ;;
+            *) ONLY="" ;;
+          esac
+          curl -sSfL "$NATURAL_EARTH" -o ne.geojson
+          python tools/maps/regions.py ne.geojson regions --only "$ONLY"
+          python -c "import json; print(' '.join(r['id'] for r in json.load(open('regions/regions.json')) if r['country'] == '${{ matrix.country }}'))" > ids.txt
+          echo "Regions: $(cat ids.txt)"
+          gh release view maps --json assets --jq '.assets[].name' > have.txt
+      - name: Map
+        run: |
+          IDS=$(cat ids.txt)
+          [ -n "$IDS" ] || exit 0
+          java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
+            --output=country.pmtiles --maxzoom=14 --exclude_layers=housenumber
+          rm -rf data/sources/*.osm.pbf data/tmp
+          for id in $IDS; do
+            pmtiles extract country.pmtiles "$id-map.pmtiles" --region="regions/$id.geojson"
+            ls -l "$id-map.pmtiles"
+            gh release upload maps "$id-map.pmtiles" --clobber
+            rm "$id-map.pmtiles"
+          done
+      - name: Terrain
+        env:
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          for id in $(cat ids.txt); do
+            if [ "$REBUILD" != "true" ] && grep -qx "$id-terrain.pmtiles" have.txt; then continue; fi
+            python tools/maps/terrain.py "regions/$id.geojson" "$id-terrain.pmtiles" --cache "$RUNNER_TEMP/dem"
+            gh release upload maps "$id-terrain.pmtiles" --clobber
+            rm "$id-terrain.pmtiles"
+          done
+      - name: Photo
+        env:
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          # The photo packs record their mosaic year in photo-layer.txt on the release;
+          # a new EOX_LAYER rebuilds all of them.
+          OLD=$(gh release download maps --pattern photo-layer.txt --output - 2>/dev/null || true)
+          for id in $(cat ids.txt); do
+            if [ "$REBUILD" != "true" ] && [ "$OLD" = "$EOX_LAYER" ] && grep -qx "$id-photo.pmtiles" have.txt; then continue; fi
+            python tools/maps/photo.py "regions/$id.geojson" "$id-photo.pmtiles" --layer "$EOX_LAYER"
+            gh release upload maps "$id-photo.pmtiles" --clobber
+            rm "$id-photo.pmtiles"
+          done
+
+  index:
+    needs: packs
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: index.json
+        env:
+          PACKS: ${{ needs.packs.result }}
+        run: |
+          pip install --quiet -r tools/maps/requirements.txt
+          curl -sSfL "$NATURAL_EARTH" -o ne.geojson
+          python tools/maps/regions.py ne.geojson regions
+          gh release view maps --json assets > assets.json
+          python tools/maps/index.py regions/regions.json assets.json index.json
+          gh release upload maps index.json --clobber
+          # Only a complete run may say that every photo pack is from this mosaic year.
+          if [ "$PACKS" = success ]; then
+            echo "$EOX_LAYER" > photo-layer.txt
+            gh release upload maps photo-layer.txt --clobber
+          fi
