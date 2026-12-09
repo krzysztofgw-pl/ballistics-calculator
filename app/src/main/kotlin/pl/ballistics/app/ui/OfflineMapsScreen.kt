@@ -514,7 +514,7 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                     if (!expanded) Text("≈ " + Formatter.formatShortFileSize(context, total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     // What the phone already has: downloaded, an update, or a download running.
                     when {
-                        downloading -> StatusBadge("⤓ ${downloadPercent(state, region.id)} %", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                        downloading -> DownloadBadge(downloadPercent(state, region.id))
                         update -> StatusBadge("↻ " + stringResource(R.string.offline_update), Color(0xFFFFCC80), Color(0xFF3A2F12))
                         installedAny -> StatusBadge("✓ " + stringResource(R.string.offline_status_on_phone), Color(0xFF81C784), Color(0xFF1B3A1F))
                     }
@@ -570,6 +570,20 @@ private fun downloadPercent(state: OfflineMaps.State, regionId: String): Int {
     val total = running.sumOf { it.bytes }
     val got = running.sumOf { (it.bytes * (it.progress ?: 0f)).toLong() }
     return if (total > 0) (got * 100 / total).toInt() else 0
+}
+
+/** A running download: a small progress bar with the percentage. */
+@Composable
+private fun DownloadBadge(percent: Int) {
+    Row(
+        Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+            .padding(horizontal = 7.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.width(56.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("$percent %", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+    }
 }
 
 @Composable
