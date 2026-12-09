@@ -102,7 +102,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.core:core-ktx:1.19.1")
     // Google Play In-App Review: only the store build asks Play for a rating.
     "playImplementation"("com.google.android.play:review:2.0.2")
     implementation("androidx.camera:camera-camera2:1.7.0")
@@ -111,8 +111,8 @@ dependencies {
     // CameraX hands back Guava's ListenableFuture; the class must be on the compile classpath.
     implementation("com.google.guava:guava:33.8.0-android")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     // Station pressure from a Garmin watch (see garmin/).
     implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
@@ -126,8 +126,8 @@ dependencies {
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
-    implementation("androidx.credentials:credentials:1.3.0")
-    implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
 
     // With built-in Kotlin the JUnit flavour of kotlin-test is no longer picked automatically.
