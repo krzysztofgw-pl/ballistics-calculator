@@ -117,7 +117,10 @@ dependencies {
     // Station pressure from a Garmin watch (see garmin/).
     implementation("com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar")
     // Map for picking the target: open source, no key or account.
-    implementation("org.maplibre.gl:android-sdk:13.8.0")
+    // The OpenGL ES build, not the default "android-sdk": that one is the Vulkan renderer and its
+    // manifest requires android.hardware.vulkan.version 1.0.3, which made Google Play drop about
+    // 4,100 phones, tablets, TVs and Chromebooks (build 565). OpenGL ES runs everywhere and is ~2 MB smaller.
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-auth")
