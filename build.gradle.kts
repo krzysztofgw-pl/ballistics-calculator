@@ -13,7 +13,7 @@ buildscript {
         classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlinVersion")
         classpath("org.jetbrains.kotlin:kotlin-serialization:$kotlinVersion")
         if (findProject(":app") != null) {
-            classpath("com.android.tools.build:gradle:9.5.0")
+            classpath("com.android.tools.build:gradle:9.5.3")
             classpath("com.google.gms:google-services:4.6.0")
         }
     }
