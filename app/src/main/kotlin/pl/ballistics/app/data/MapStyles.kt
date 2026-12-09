@@ -18,7 +18,7 @@ import java.io.File
  * - hybrid: the imagery with OpenStreetMap roads, tracks, buildings and names on top (OpenFreeMap's
  *   vector tiles, OpenMapTiles schema);
  * - map: OpenFreeMap's full OSM style.
- * Each source carries its attribution, which MapLibre shows behind the (i) in the corner.
+ * Each source carries its attribution (HTML), which the app's own (i) in the corner lists.
  *
  * Downloaded region packs ([OfflineMaps]) join in: photo packs lie under the online imagery, so they
  * show where it does not load; map packs replace OpenFreeMap's tiles when there is no network.
@@ -36,15 +36,23 @@ object MapStyles {
         "&SRS=EPSG:3857&WIDTH=512&HEIGHT=512&BBOX={bbox-epsg-3857}"
     private const val SENTINEL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg"
 
-    private const val ATTR_GEOPORTAL = "Ortofotomapa © GUGiK (geoportal.gov.pl)"
-    private const val ATTR_SENTINEL = "Sentinel-2 cloudless 2024 by EOX IT Services GmbH (s2maps.eu), contains modified Copernicus Sentinel data 2024"
-    private const val ATTR_OSM = "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles"
+    // Attributions are HTML: the links open from the app's own attribution dialog (MapAttribution).
+    private const val ATTR_GEOPORTAL = "Ortofotomapa © <a href=\"https://www.geoportal.gov.pl\">GUGiK (geoportal.gov.pl)</a>"
+    private const val ATTR_SENTINEL = "<a href=\"https://s2maps.eu\">Sentinel-2 cloudless 2024 by EOX IT Services GmbH</a>, " +
+        "contains modified Copernicus Sentinel data 2024"
+    private const val ATTR_OSM = "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap contributors</a> · " +
+        "<a href=\"https://openfreemap.org\">OpenFreeMap</a> · <a href=\"https://www.openmaptiles.org\">© OpenMapTiles</a>"
 
     /** Poland's extent, where the orthophoto is asked for at all. */
     private val POLAND = listOf(14.07, 48.99, 24.16, 54.84)
 
-    private const val ATTR_OFFLINE_PHOTO = "Offline: Sentinel-2 cloudless by EOX IT Services GmbH (s2maps.eu), contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0"
-    private const val ATTR_OFFLINE_MAP = "Offline: © OpenStreetMap contributors (ODbL) · OpenMapTiles"
+    private const val ATTR_OFFLINE_PHOTO = "Offline: <a href=\"https://s2maps.eu\">Sentinel-2 cloudless by EOX IT Services GmbH</a>, " +
+        "contains modified Copernicus Sentinel data, <a href=\"https://creativecommons.org/licenses/by-nc-sa/4.0/\">CC BY-NC-SA 4.0</a>"
+    private const val ATTR_OFFLINE_MAP = "Offline: <a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap contributors (ODbL)</a> · " +
+        "<a href=\"https://www.openmaptiles.org\">© OpenMapTiles</a>"
+
+    /** What the map tab shows when a style's sources carry no attribution of their own yet. */
+    val FALLBACK_ATTRIBUTION = listOf(ATTR_OSM)
 
     private fun pmtiles(file: File) = "pmtiles://file://${file.absolutePath}"
 
