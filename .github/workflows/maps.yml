@@ -104,8 +104,18 @@ jobs:
           [ -n "$IDS" ] || exit 0
           # Zoom 13 (MapLibre overzooms it) with tracks and paths pulled down to it, no POIs or
           # house numbers: Małopolskie at zoom 14 with everything was 149 MB, 64% of it zoom 14.
-          java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
-            --output=country.pmtiles --maxzoom=13 --transportation_z13_paths=true --exclude_layers=housenumber,poi
+          # Geofabrik is sometimes briefly unreachable ("Can't reach download.geofabrik.de"): try again.
+          ok=
+          for attempt in 1 2 3; do
+            if java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
+              --output=country.pmtiles --maxzoom=13 --transportation_z13_paths=true --exclude_layers=housenumber,poi; then
+              ok=1
+              break
+            fi
+            echo "Planetiler failed (attempt $attempt), next try in 2 minutes"
+            sleep 120
+          done
+          [ -n "$ok" ] || exit 1
           rm -rf data/sources/*.osm.pbf data/tmp
           for id in $IDS; do
             pmtiles extract country.pmtiles "$id-map.pmtiles" --region="regions/$id.geojson"
