@@ -60,8 +60,10 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
     val strong = colors.bracketStrong
     val spread = colors.bracketSpread
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.fillMaxWidth().height(164.dp)) {
-            val top = 44.dp.toPx()
+        // Room above the strip for the hold labels: one line, or two when they also name the wind.
+        val labelRoom = if (holds.any { it.wind.isNotEmpty() }) 44.dp else 24.dp
+        Canvas(Modifier.fillMaxWidth().height(120.dp + labelRoom)) {
+            val top = labelRoom.toPx()
             val stripH = size.height - top
             val pad = 12.dp.toPx()
             val (a, b) = window(reticle, holds.map { it.x })
@@ -112,8 +114,10 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                 val layout = text.measure(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append(h.hold) }
-                        append("\n")
-                        withStyle(SpanStyle(fontSize = 12.sp)) { append(h.wind) }
+                        if (h.wind.isNotEmpty()) {
+                            append("\n")
+                            withStyle(SpanStyle(fontSize = 12.sp)) { append(h.wind) }
+                        }
                     },
                     TextStyle(color = if (h.strong) strong else light, textAlign = if (i == 0 && sorted.size > 1) TextAlign.End else TextAlign.Start),
                 )
