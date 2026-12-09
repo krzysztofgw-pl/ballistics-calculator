@@ -132,6 +132,7 @@ fun MapTargetScreen(
     val online = remember { !Stealth.blocksNetwork && networkUp(context) }
     var viewCovered by remember { mutableStateOf(false) }
     var viewRegion by remember { mutableStateOf<String?>(null) }
+    var attributions by remember { mutableStateOf<List<String>?>(null) }
     LaunchedEffect(Unit) { OfflineMaps.refresh() }
 
     fun putShooter(p: GeoPoint, from: ShooterFrom) {
@@ -234,6 +235,10 @@ fun MapTargetScreen(
                             )
                         }
                     }
+                    MapAttributionButton(
+                        onClick = { attributions = mapAttributions(map) },
+                        modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+                    )
                     FilledTonalIconButton(
                         onClick = { locate(move = true) },
                         modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp),
@@ -241,6 +246,8 @@ fun MapTargetScreen(
                         Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
                     }
                 }
+
+                attributions?.let { MapAttributionDialog(it, onDismiss = { attributions = null }) }
 
                 // What a tap puts down, the figures, and the two actions.
                 Column(
@@ -264,17 +271,15 @@ fun MapTargetScreen(
                                 ) { Text(stringResource(if (p == Placing.SHOOTER) R.string.map_shooter else R.string.map_target), maxLines = 1) }
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        // Where the shooter's point came from: GPS with its accuracy, or by hand.
-                        Text(
-                            when {
-                                shooter == null -> "–"
-                                shooterFrom == ShooterFrom.GPS -> gpsAccuracy?.let { "GPS ±${it.roundToInt()} m" } ?: "GPS"
-                                else -> stringResource(R.string.map_shooter_by_hand)
-                            },
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // The GPS fix's accuracy when the shooter came from GPS; nothing when put by hand.
+                        if (shooter != null && shooterFrom == ShooterFrom.GPS) {
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                gpsAccuracy?.let { "GPS ±${it.roundToInt()} m" } ?: "GPS",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
 
                     val s = shooter
@@ -348,6 +353,10 @@ private fun MapLibreView(layer: MapLayer, start: GeoPoint?, online: Boolean, off
         mapView.getMapAsync { m ->
             m.uiSettings.isRotateGesturesEnabled = false
             m.uiSettings.isTiltGesturesEnabled = false
+            // Our own (i) and dialog in the app's colours instead (MapAttribution.kt); MapLibre's
+            // logo is not required by its licence, its name stays in the dialog.
+            m.uiSettings.isAttributionEnabled = false
+            m.uiSettings.isLogoEnabled = false
             m.cameraPosition = CameraPosition.Builder()
                 .target(start?.let { LatLng(it.latitude, it.longitude) } ?: LatLng(52.0, 19.4))
                 .zoom(if (start != null) 15.0 else 5.5)
