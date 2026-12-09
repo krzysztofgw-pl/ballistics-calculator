@@ -52,6 +52,22 @@ jobs:
         run: |
           grep -q '^androidx.activity.EdgeToEdge -> androidx.activity.EdgeToEdge:' app/build/outputs/mapping/playRelease/mapping.txt \
             || { echo "::error::R8 renamed or removed androidx.activity.EdgeToEdge"; exit 1; }
+      - name: Check that no library made a hardware feature required
+        # Google Play hides the app from every device without a required feature. Build 565 lost
+        # ~4,100 devices that way: MapLibre's Vulkan build required android.hardware.vulkan.version.
+        # Every uses-feature must say android:required="false", and no OpenGL ES version may be demanded.
+        run: |
+          M=$(find app/build/intermediates -path '*playRelease*' -name AndroidManifest.xml -path '*merged_manifest*' | head -1)
+          [ -n "$M" ] || { echo "::error::merged Play manifest not found"; exit 1; }
+          python3 - "$M" <<'EOF'
+          import sys, xml.etree.ElementTree as ET
+          A = '{http://schemas.android.com/apk/res/android}'
+          bad = [f.get(A + 'name') or 'glEsVersion ' + str(f.get(A + 'glEsVersion'))
+                 for f in ET.parse(sys.argv[1]).getroot().iter('uses-feature')
+                 if f.get(A + 'required') != 'false']
+          for b in bad: print(f"::error::Required feature in the Play manifest: {b} (mark it required=\"false\" or drop the library)")
+          sys.exit(1 if bad else 0)
+          EOF
       - name: Check that the Google sign-in client id survived resource shrinking
         # See app/src/main/res/raw/keep.xml: CloudSync reads default_web_client_id by name.
         run: |
