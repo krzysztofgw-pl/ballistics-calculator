@@ -152,7 +152,12 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
 
     if (adding) {
         BackHandler { if (propose != null) onClose() else adding = false }
-        AddRegion(state, propose, loading, indexError, actions = { CheckButton() }, onDone = { if (propose != null) onClose() else adding = false })
+        // Back leaves the way it came; a started download always lands on the list, where its progress shows.
+        AddRegion(
+            state, propose, loading, indexError, actions = { CheckButton() },
+            onBack = { if (propose != null) onClose() else adding = false },
+            onStarted = { adding = false },
+        )
         return
     }
 
@@ -418,7 +423,8 @@ private fun AddRegion(
     loading: Boolean,
     error: String?,
     actions: @Composable () -> Unit,
-    onDone: () -> Unit,
+    onBack: () -> Unit,
+    onStarted: () -> Unit,
 ) {
     val context = LocalContext.current
     val regions = state.index?.regions ?: emptyList()
@@ -434,7 +440,7 @@ private fun AddRegion(
             TopAppBar(
                 title = { Text(stringResource(R.string.offline_add_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back)) }
                 },
                 actions = { actions() },
             )
@@ -469,7 +475,7 @@ private fun AddRegion(
             items(shown, key = { it.id }) { r ->
                 AddRegionCard(state, r, expanded = open == r.id, onClick = { open = if (open == r.id) null else r.id }, onDownload = { layers ->
                     OfflineMaps.download(r, layers) { context.getString(R.string.offline_download_title, r.name, context.getString(it.shortLabel())) }
-                    onDone()
+                    onStarted()
                 })
             }
         }
@@ -508,7 +514,7 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                     if (!expanded) Text("≈ " + Formatter.formatShortFileSize(context, total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     // What the phone already has: downloaded, an update, or a download running.
                     when {
-                        downloading -> StatusBadge("⤓ " + stringResource(R.string.offline_status_downloading), MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
+                        downloading -> StatusBadge("⤓ ${downloadPercent(state, region.id)} %", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f))
                         update -> StatusBadge("↻ " + stringResource(R.string.offline_update), Color(0xFFFFCC80), Color(0xFF3A2F12))
                         installedAny -> StatusBadge("✓ " + stringResource(R.string.offline_status_on_phone), Color(0xFF81C784), Color(0xFF1B3A1F))
                     }
@@ -556,6 +562,14 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
             }
         }
     }
+}
+
+/** Share of the region's running downloads already on the phone, 0..100. */
+private fun downloadPercent(state: OfflineMaps.State, regionId: String): Int {
+    val running = state.packs(regionId).filter { it.progress != null }
+    val total = running.sumOf { it.bytes }
+    val got = running.sumOf { (it.bytes * (it.progress ?: 0f)).toLong() }
+    return if (total > 0) (got * 100 / total).toInt() else 0
 }
 
 @Composable

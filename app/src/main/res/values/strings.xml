@@ -713,7 +713,6 @@
         <item quantity="other">%1$d regions have updates</item>
     </plurals>
     <string name="offline_status_on_phone">Offline</string>
-    <string name="offline_status_downloading">Downloading</string>
     <string name="offline_layer_on_phone">Downloaded, up to date</string>
     <string name="offline_layer_update">Downloaded, newer pack available</string>
     <string name="offline_cancel">Cancel download</string>
