@@ -1,6 +1,6 @@
 """
-The regions offered for offline maps: Polish voivodeships and Ukrainian oblasts, from Natural
-Earth's admin-1 boundaries (public domain). Selected by ISO 3166-2 code, so Crimea and Sevastopol
+The regions offered for offline maps: Polish voivodeships, Ukrainian oblasts and Russia's
+Kaliningrad Oblast, from Natural Earth's admin-1 boundaries (public domain). Selected by ISO 3166-2 code, so Crimea and Sevastopol
 count as Ukraine. Kyiv City goes with Kyiv Oblast and Sevastopol with Crimea.
 
 Writes into the output folder:
@@ -28,6 +28,8 @@ POLISH = {
 # Merged into the region named on the right.
 MERGE = {"UA-30": "UA-32", "UA-40": "UA-43"}
 UKRAINIAN = {"UA-43": "Crimea", "UA-32": "Kyiv Oblast"}
+# Single regions of other countries, by code.
+OTHER = {"RU-KGD": "Kaliningrad Oblast"}
 
 GEOD = Geod(ellps="WGS84")
 
@@ -48,7 +50,7 @@ def main():
     parts = {}
     for f in features:
         code = (f["properties"].get("iso_3166_2") or "").upper()
-        if not (code.startswith("PL-") or code.startswith("UA-")):
+        if not (code.startswith("PL-") or code.startswith("UA-") or code in OTHER):
             continue
         code = MERGE.get(code, code)
         parts.setdefault(code, []).append((shape(f["geometry"]), f["properties"]))
@@ -62,7 +64,9 @@ def main():
         geom = unary_union([g for g, _ in items]).buffer(0)
         props = next(p for g, p in items if (p.get("iso_3166_2") or "").upper() == code)
         country = code[:2].lower()
-        if country == "pl":
+        if code in OTHER:
+            name = OTHER[code]
+        elif country == "pl":
             name = POLISH[code]
         else:
             name = UKRAINIAN.get(code) or f"{props.get('name_en') or props['name']} Oblast"

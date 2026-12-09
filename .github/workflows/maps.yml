@@ -6,7 +6,7 @@ name: Offline maps
 #   <region>-photo.pmtiles    Sentinel-2 cloudless by EOX, built once per mosaic year
 #   <region>-terrain.pmtiles  Copernicus DEM GLO-30 heights (Terrarium), built once
 #   index.json                what the app lists: regions, outlines, sizes, URLs
-# Regions are Polish voivodeships and Ukrainian oblasts (tools/maps/regions.py).
+# Regions are Polish voivodeships, Ukrainian oblasts and Kaliningrad Oblast (tools/maps/regions.py).
 # A pull request that changes the builder publishes only the pilot regions.
 
 on:
@@ -35,7 +35,7 @@ concurrency:
 
 env:
   NATURAL_EARTH: https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson
-  PILOT: pl-ma,ua-23
+  PILOT: pl-ma,ua-23,ru-kgd
   # The EOX mosaic year; changing it rebuilds every photo pack.
   EOX_LAYER: s2cloudless-2024_3857
 
@@ -54,6 +54,8 @@ jobs:
             area: poland
           - country: ua
             area: ukraine
+          - country: ru
+            area: kaliningrad
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -102,8 +104,18 @@ jobs:
           [ -n "$IDS" ] || exit 0
           # Zoom 13 (MapLibre overzooms it) with tracks and paths pulled down to it, no POIs or
           # house numbers: Małopolskie at zoom 14 with everything was 149 MB, 64% of it zoom 14.
-          java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
-            --output=country.pmtiles --maxzoom=13 --transportation_z13_paths=true --exclude_layers=housenumber,poi
+          # Geofabrik is sometimes briefly unreachable ("Can't reach download.geofabrik.de"): try again.
+          ok=
+          for attempt in 1 2 3; do
+            if java -Xmx10g -jar "$RUNNER_TEMP/planetiler.jar" --area=${{ matrix.area }} --download --force \
+              --output=country.pmtiles --maxzoom=13 --transportation_z13_paths=true --exclude_layers=housenumber,poi; then
+              ok=1
+              break
+            fi
+            echo "Planetiler failed (attempt $attempt), next try in 2 minutes"
+            sleep 120
+          done
+          [ -n "$ok" ] || exit 1
           rm -rf data/sources/*.osm.pbf data/tmp
           for id in $IDS; do
             pmtiles extract country.pmtiles "$id-map.pmtiles" --region="regions/$id.geojson"
