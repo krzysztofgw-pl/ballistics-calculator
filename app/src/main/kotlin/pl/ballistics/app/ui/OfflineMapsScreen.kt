@@ -422,7 +422,7 @@ private fun AddRegion(
 ) {
     val context = LocalContext.current
     val regions = state.index?.regions ?: emptyList()
-    val countries = regions.map { it.country }.distinct()
+    val countries = regions.map { it.country }.distinct().sorted()
     var country by remember(countries) {
         mutableStateOf(regions.firstOrNull { it.id == propose }?.country ?: countries.firstOrNull() ?: "pl")
     }
