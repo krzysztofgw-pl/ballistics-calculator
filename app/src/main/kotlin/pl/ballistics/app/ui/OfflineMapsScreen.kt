@@ -384,6 +384,7 @@ private fun FlagChip(code: String, selected: Boolean, onClick: () -> Unit) {
     val stripes = when (code) {
         "pl" -> listOf(Color.White, Color(0xFFDC143C))
         "ua" -> listOf(Color(0xFF0057B7), Color(0xFFFFD700))
+        "ru" -> listOf(Color.White, Color(0xFF0039A6), Color(0xFFD52B1E))
         else -> listOf(Color.Gray, Color.DarkGray)
     }
     val shape = RoundedCornerShape(8.dp)
