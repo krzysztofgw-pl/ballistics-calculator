@@ -41,6 +41,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -192,7 +194,7 @@ fun SettingsScreen(
                     minButtonWidth = SOURCE_BUTTON_WIDTH,
                     leading = { if (ui.compassSource == CompassSource.GARMIN) WatchCompassTest { compassTest = it } },
                 ) { source -> compassTest = null; onUi { it.copy(compassSource = source) } }
-                if (ui.compassSource == CompassSource.GARMIN) compassTest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                if (ui.compassSource == CompassSource.GARMIN) compassTest?.let { TestResult(it) }
                 Choice(
                     stringResource(R.string.label_altitude_source), ui.altitudeSource, AltitudeSource.entries,
                     name = { stringResource(it.label) },
@@ -433,6 +435,23 @@ private fun WatchCompassTest(onResult: (String) -> Unit) {
             contentDescription = stringResource(R.string.action_test_compass),
             modifier = Modifier.size(ButtonDefaults.IconSize),
         )
+    }
+}
+
+/** A Test result: a tinted box with the watch icon, so the fresh reading stands apart from the settings around it. */
+@Composable
+private fun TestResult(text: String) {
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                ImageVector.vectorResource(R.drawable.ic_watch),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(text, color = MaterialTheme.colorScheme.onTertiaryContainer, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
