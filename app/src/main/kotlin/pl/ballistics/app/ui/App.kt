@@ -2,6 +2,11 @@ package pl.ballistics.app.ui
 
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
@@ -31,7 +36,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,8 +62,8 @@ private data class MainTab(@StringRes val title: Int, val icon: @Composable () -
 private val tabs = listOf(
     MainTab(R.string.tab_rifle) { ImageVector.vectorResource(R.drawable.ic_tab_rifle) },
     MainTab(R.string.tab_conditions) { ImageVector.vectorResource(R.drawable.ic_forecast) },
-    MainTab(R.string.tab_table) { Icons.AutoMirrored.Filled.List },
     MainTab(R.string.tab_target) { ImageVector.vectorResource(R.drawable.ic_tab_target) },
+    MainTab(R.string.tab_table) { Icons.AutoMirrored.Filled.List },
 )
 
 /** What is open on top of the tabs. */
@@ -74,9 +78,11 @@ private sealed interface Editor {
     data class OfflineMaps(val propose: String?, val back: Editor?) : Editor
 }
 
-private const val DOPE_TAB = 2
-private const val TARGET_TAB = 3
+// Conditions and Target sit side by side, the two most switched between; DOPE comes last.
 private const val RIFLE_TAB = 0
+private const val CONDITIONS_TAB = 1
+private const val TARGET_TAB = 2
+private const val DOPE_TAB = 3
 
 /** A tab's icon; while the suppressor is on, the Rifle tab's rifle carries it on the muzzle. */
 @Composable
@@ -97,8 +103,12 @@ fun App(vm: MainViewModel = viewModel()) {
     var editor by remember { mutableStateOf<Editor?>(null) }
     val context = LocalContext.current
     // The app opens on the tab used last (DOPE the first time); each change is remembered on this phone.
-    var tab by rememberSaveable { mutableIntStateOf(vm.local.lastTab.takeIf { it in tabs.indices } ?: DOPE_TAB) }
-    LaunchedEffect(tab) { vm.local.lastTab = tab }
+    // A swipe sideways moves between the tabs; the pager is where the open tab is kept.
+    val pager = rememberPagerState(initialPage = vm.local.lastTab.takeIf { it in tabs.indices } ?: DOPE_TAB) { tabs.size }
+    val tab = pager.currentPage
+    val scope = rememberCoroutineScope()
+    val openTab: (Int) -> Unit = { index -> scope.launch { pager.animateScrollToPage(index) } }
+    LaunchedEffect(pager.settledPage) { vm.local.lastTab = pager.settledPage }
     val refresh by vm.refresh.collectAsStateWithLifecycle()
     val withPermission = rememberWithLocationPermission()
     // The launcher's Cold shot shortcut: straight to the Target tab, refreshing the conditions.
@@ -107,7 +117,7 @@ fun App(vm: MainViewModel = viewModel()) {
         if (coldShot) {
             vm.coldShot.value = false
             editor = null
-            tab = TARGET_TAB
+            pager.scrollToPage(TARGET_TAB)
             withPermission(vm::refreshConditions)
         }
     }
@@ -265,7 +275,7 @@ fun App(vm: MainViewModel = viewModel()) {
                         tabs.forEachIndexed { index, t ->
                             Tab(
                                 selected = tab == index,
-                                onClick = { if (tab == index && index == DOPE_TAB) dopeDetails = !dopeDetails else tab = index },
+                                onClick = { if (tab == index && index == DOPE_TAB) dopeDetails = !dopeDetails else openTab(index) },
                                 text = { Text(stringResource(t.title)) },
                                 icon = { TabIcon(t, index, suppressorOn) },
                             )
@@ -284,7 +294,7 @@ fun App(vm: MainViewModel = viewModel()) {
                         tabs.forEachIndexed { index, t ->
                             NavigationBarItem(
                                 selected = tab == index,
-                                onClick = { if (tab == index && index == DOPE_TAB) dopeDetails = !dopeDetails else tab = index },
+                                onClick = { if (tab == index && index == DOPE_TAB) dopeDetails = !dopeDetails else openTab(index) },
                                 icon = { TabIcon(t, index, suppressorOn) },
                                 label = { Text(stringResource(t.title)) },
                             )
@@ -296,13 +306,20 @@ fun App(vm: MainViewModel = viewModel()) {
             }
         },
     ) { padding ->
+        // Each tab keeps its scroll position while another one is open. Only the main tabs swipe: the targets
+        // above the Target tab change by tapping their chips, and anything that drags (dials, turrets, sliders,
+        // charts) keeps its own gesture.
+        HorizontalPager(
+            state = pager,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
+            key = { it },
+        ) { page ->
         // The keyboard shrinks the tab to the space above it (less the tab bar it covers), so a focused
         // field scrolls into view instead of staying under the keyboard.
-        val modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding()
-        // Each tab keeps its scroll position while another one is open.
-        saved.SaveableStateProvider(tab) {
-        when (tab) {
-            0 -> RifleScreen(
+        val modifier = Modifier.fillMaxSize().imePadding()
+        saved.SaveableStateProvider(page) {
+        when (page) {
+            RIFLE_TAB -> RifleScreen(
                 data = data,
                 onSelectWeapon = vm::selectWeapon,
                 onUpdateWeapon = vm::updateActiveWeapon,
@@ -317,12 +334,13 @@ fun App(vm: MainViewModel = viewModel()) {
                 onTypeVelocities = { typing = true },
                 modifier = modifier,
             )
-            1 -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, { editor = Editor.Map }, modifier)
-            DOPE_TAB -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
-            else -> TargetScreen(
+            CONDITIONS_TAB -> ConditionsScreen(data.conditions, data.ui, vm::updateConditions, vm::updateUi, refresh, vm::refreshConditions, vm::undoRefresh, { editor = Editor.Map }, modifier)
+            TARGET_TAB -> TargetScreen(
                 result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,
                 refresh, vm::refreshConditions, vm::undoRefresh, vm.highlightedRefresh, { vm.highlightedRefresh = it }, modifier,
             )
+            else -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
+        }
         }
         }
     }
