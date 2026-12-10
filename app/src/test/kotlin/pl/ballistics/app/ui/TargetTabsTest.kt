@@ -45,11 +45,6 @@ class TargetTabsTest {
     // The strip is a popup window; Robolectric does not place its window, so press its buttons directly.
     private fun tap(label: String) = rule.onNodeWithText(label).performSemanticsAction(SemanticsActions.OnClick)
 
-    private fun step() = repeat(5) {
-        rule.mainClock.advanceTimeByFrame()
-        org.robolectric.shadows.ShadowLooper.idleMainLooper()
-    }
-
     @Test
     fun tappingTheOpenTargetRenamesItInPlace() {
         tabs()
