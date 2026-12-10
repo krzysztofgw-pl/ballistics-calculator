@@ -27,6 +27,7 @@
     <string name="action_save">Save</string>
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_rename">Rename</string>
     <string name="action_close">Close</string>
     <string name="action_expand">Show details</string>
     <string name="action_collapse">Hide details</string>
@@ -393,7 +394,6 @@
     <string name="target_free">Recent</string>
     <string name="target_default_name">Target %1$d</string>
     <string name="action_add_target">Save as a new target</string>
-    <string name="title_target">Target</string>
     <string name="section_charts">Charts</string>
     <string name="section_wind_bracket">Wind bracket</string>
     <string name="label_wind_min">Lightest wind</string>

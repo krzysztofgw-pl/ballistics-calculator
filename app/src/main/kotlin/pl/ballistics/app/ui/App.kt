@@ -2,6 +2,9 @@ package pl.ballistics.app.ui
 
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.exclude
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
@@ -239,6 +242,8 @@ fun App(vm: MainViewModel = viewModel()) {
         view.keepScreenOn = data.ui.keepScreenOn
         onDispose { view.keepScreenOn = false }
     }
+    // While a target chip at the bottom is renamed, the bars ride up on the keyboard so the chip stays in view.
+    var renamingTarget by remember { mutableStateOf(false) }
     val targetTabs: @Composable () -> Unit = {
         TargetTabs(
             targets = data.targets,
@@ -247,6 +252,8 @@ fun App(vm: MainViewModel = viewModel()) {
             onAdd = vm::addTarget,
             onRename = vm::renameTarget,
             onDelete = vm::deleteTarget,
+            actionsAbove = !data.ui.subTabsAtTop,
+            onRenaming = { renamingTarget = it },
         )
     }
 
@@ -276,7 +283,11 @@ fun App(vm: MainViewModel = viewModel()) {
             }
         },
         bottomBar = {
-            Column(Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))) {
+            Column(
+                Modifier
+                    .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+                    .then(if (renamingTarget && !data.ui.subTabsAtTop) Modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars)) else Modifier),
+            ) {
                 // Sub-tabs sit right above the main tabs, within reach of the thumb.
                 if (tab == TARGET_TAB && !data.ui.subTabsAtTop) targetTabs()
                 if (!data.ui.tabsAtTop) {
