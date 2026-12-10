@@ -665,7 +665,7 @@
     <string name="compass_source_garmin">Garmin</string>
     <string name="watch_compass_aim">Point 12 o\'clock on the watch at the target and press START.</string>
     <string name="watch_compass_result">Heading: %1$s° (watch)</string>
-    <string name="watch_compass_test">Heading: %1$s° (declination %2$s°)</string>
+    <string name="watch_compass_test">%1$s° (declination %2$s°)</string>
     <string name="watch_compass_old_app">Update Station Pressure on the watch: this version sends no compass heading.</string>
     <string name="watch_compass_none">No compass heading from the watch.</string>
     <string name="action_test_compass">Test</string>
