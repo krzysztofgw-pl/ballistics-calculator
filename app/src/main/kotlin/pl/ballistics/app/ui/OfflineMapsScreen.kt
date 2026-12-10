@@ -28,6 +28,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -87,7 +88,10 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -202,15 +206,18 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
         // One tile at a time shows its actions.
         var openId by remember { mutableStateOf<String?>(null) }
         BackHandler(openId != null) { openId = null }
+        // The storage bar stays on top; the regions scroll under it.
+        Column(Modifier.padding(padding).fillMaxSize()) {
+        Box(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) { StorageCard(state) }
         LazyColumn(
-            Modifier.padding(padding).fillMaxSize(),
-            contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp),
+            Modifier.weight(1f),
+            contentPadding = PaddingValues(12.dp, 10.dp, 12.dp, 88.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item { StorageCard(state) }
             if (Stealth.blocksNetwork) item { Hint(stringResource(R.string.offline_stealth)) }
             if (regionIds.isEmpty()) item { Hint(stringResource(R.string.offline_empty)) }
             items(regionIds, key = { it }) { id -> InstalledRegion(state, id, open = openId == id, onOpen = { openId = if (it) id else null }) }
+        }
         }
     }
 }
@@ -220,34 +227,36 @@ private fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp))
 }
 
-/** Space used by the maps against what is free. */
+/**
+ * Space used by the maps against what is free: one bar, the maps' share highlighted (never
+ * narrower than its label) with their size above it, the free space above the empty rest.
+ */
 @Composable
 private fun StorageCard(state: OfflineMaps.State) {
     val context = LocalContext.current
     val used = state.packs.filter { it.progress == null }.sumOf { it.bytes }
-    val stat = remember(state) { runCatching { StatFs(OfflineMaps.dir().path) }.getOrNull() }
-    val free = stat?.availableBytes ?: 0L
-    val total = stat?.totalBytes ?: 0L
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(12.dp).fillMaxWidth()) {
-            Row {
-                Text(stringResource(R.string.offline_on_phone), style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.weight(1f))
-                Text(Formatter.formatShortFileSize(context, used), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            }
-            if (total > 0) {
-                val usedByOthers = (total - free - used).coerceAtLeast(0)
-                Row(Modifier.padding(vertical = 8.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    if (used > 0) Box(Modifier.weight(maxOf(used.toFloat() / total, 0.005f)).fillMaxSize().background(MaterialTheme.colorScheme.primary))
-                    if (usedByOthers > 0) Box(Modifier.weight(usedByOthers.toFloat() / total).fillMaxSize().background(MaterialTheme.colorScheme.outline))
-                    if (free > 0) Spacer(Modifier.weight(free.toFloat() / total))
+    val free = remember(state) { runCatching { StatFs(OfflineMaps.dir().path).availableBytes }.getOrNull() } ?: 0L
+    val usedText = Formatter.formatShortFileSize(context, used)
+    val freeText = Formatter.formatShortFileSize(context, free)
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = context.getString(R.string.offline_storage_description, usedText, freeText)
+        },
+    ) {
+        BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()) {
+            val minShare = (72.dp / maxWidth).coerceAtMost(0.5f)
+            val share = if (used + free > 0) (used.toFloat() / (used + free)).coerceIn(minShare, 1f - minShare) else minShare
+            Column {
+                Row {
+                    Text(usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, modifier = Modifier.weight(share))
+                    Text(freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.weight(1f - share))
+                }
+                Row(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+                    Box(Modifier.weight(share).fillMaxSize().background(MaterialTheme.colorScheme.primary))
+                    Spacer(Modifier.weight(1f - share))
                 }
             }
-            Text(
-                stringResource(R.string.offline_free, Formatter.formatShortFileSize(context, free)),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
@@ -441,17 +450,20 @@ private fun ModifyLayers(state: OfflineMaps.State, region: OfflineMaps.Region, o
                 Text(Formatter.formatShortFileSize(context, region.pack(layer)!!.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        if (add.isNotEmpty()) {
-            Row(Modifier.padding(top = 6.dp)) {
-                Text(stringResource(R.string.offline_needs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.weight(1f))
-                Text(
-                    Formatter.formatShortFileSize(context, need) + " · " + Formatter.formatShortFileSize(context, free),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (need > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                )
-            }
+        // What the change costs or gives back; free space is on the bar at the top.
+        val freed = remove.sumOf { l -> state.packs(region.id).filter { it.layer == l && it.progress == null }.sumOf { it.bytes } }
+        if (add.isNotEmpty() || remove.isNotEmpty()) {
+            Text(
+                listOfNotNull(
+                    if (add.isNotEmpty()) stringResource(R.string.offline_modify_needs, Formatter.formatShortFileSize(context, need)) else null,
+                    if (remove.isNotEmpty()) stringResource(R.string.offline_modify_frees, Formatter.formatShortFileSize(context, freed)) else null,
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (need > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
         }
         FilledTonalButton(
             enabled = (add.isNotEmpty() || remove.isNotEmpty()) && chosen.isNotEmpty() && need <= free && (add.isEmpty() || !Stealth.blocksNetwork),
