@@ -159,7 +159,13 @@ private fun WindAndAzimuthDial(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val withPermission = rememberWithLocationPermission()
-    var status by remember { mutableStateOf<String?>(null) }
+    // Compass results are short-lived, so they show as toasts; only warnings stay under the buttons.
+    // A new one replaces the last, so the result does not wait behind "Reading…".
+    val lastToast = remember { arrayOfNulls<Toast>(1) }
+    fun status(text: String) {
+        lastToast[0]?.cancel()
+        lastToast[0] = Toast.makeText(context, text, Toast.LENGTH_LONG).also { it.show() }
+    }
     var warning by remember { mutableStateOf<String?>(null) }
     var forecast by remember { mutableStateOf(false) }
 
@@ -226,7 +232,6 @@ private fun WindAndAzimuthDial(
                     warning = null
                     if (ui.compassSource == CompassSource.GARMIN) {
                         // The watch compass, set to true north on the watch; its pressure comes along when the watch is the source.
-                        status = null
                         when (val r = WatchCompass.read(context)) {
                             is WatchCompass.Reading.Heading -> {
                                 update { c ->
@@ -235,20 +240,22 @@ private fun WindAndAzimuthDial(
                                 }
                                 // The watch heading is true and used as is; the declination here is shown for reference.
                                 val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
-                                status = if (declination != null) {
-                                    context.getString(R.string.compass_true, deg(r.degrees), String.format(Locale.US, "%+.1f", declination))
-                                } else {
-                                    context.getString(R.string.watch_compass_result, deg(r.degrees))
-                                }
+                                status(
+                                    if (declination != null) {
+                                        context.getString(R.string.compass_true, deg(r.degrees), String.format(Locale.US, "%+.1f", declination))
+                                    } else {
+                                        context.getString(R.string.watch_compass_result, deg(r.degrees))
+                                    },
+                                )
                             }
                             is WatchCompass.Reading.Failed -> warning = r.message
                         }
                         return@launch
                     }
-                    status = context.getString(R.string.compass_reading)
+                    status(context.getString(R.string.compass_reading))
                     val reading = DeviceSensors.magneticHeading(context)
                     if (reading == null) {
-                        status = context.getString(R.string.compass_unavailable)
+                        status(context.getString(R.string.compass_unavailable))
                         return@launch
                     }
                     val location = DeviceSensors.lastKnown(context)
@@ -260,10 +267,10 @@ private fun WindAndAzimuthDial(
                             val lat = String.format(Locale.US, "%.2f", location.latitude)
                             c.copy(azimuthDeg = deg(heading)).let { if (ui.locationSetsLatitude) it.copy(latitudeDeg = lat) else it }
                         }
-                        status = context.getString(R.string.compass_true, deg(heading), String.format(Locale.US, "%+.1f", declination))
+                        status(context.getString(R.string.compass_true, deg(heading), String.format(Locale.US, "%+.1f", declination)))
                     } else {
                         update { it.copy(azimuthDeg = deg(magnetic)) }
-                        status = context.getString(R.string.compass_magnetic, deg(magnetic))
+                        status(context.getString(R.string.compass_magnetic, deg(magnetic)))
                     }
                     val expected = location?.let { DeviceSensors.expectedFieldMicroTesla(it) }
                     warning = when (reading.problem(expected)) {
@@ -282,7 +289,6 @@ private fun WindAndAzimuthDial(
         }
         TileButton(R.drawable.ic_map, stringResource(R.string.action_map_short), Modifier.weight(1f)) { withPermission { onOpenMap() } }
     }
-    status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     warning?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     if (forecast) ForecastDialog(i, ui, update, onUi) { forecast = false }
 }
