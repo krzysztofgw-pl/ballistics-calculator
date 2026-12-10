@@ -80,8 +80,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -90,8 +88,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.font.FontWeight
@@ -231,8 +227,8 @@ private fun Hint(text: String) {
 
 /**
  * The phone's whole storage as one bar: other data in grey, then the maps as a highlighted mark
- * at the end of the used part with their size above it, then the free part, empty, with its size
- * centred above it.
+ * at the end of the used part, then the free part, empty. Above it: the maps' size on the left in
+ * the mark's colour, the free space on the right.
  */
 @Composable
 private fun StorageCard(state: OfflineMaps.State) {
@@ -245,9 +241,6 @@ private fun StorageCard(state: OfflineMaps.State) {
     val freeText = Formatter.formatShortFileSize(context, free)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.semantics(mergeDescendants = true) {
-            contentDescription = context.getString(R.string.offline_storage_description, usedText, freeText)
-        },
     ) {
         BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()) {
             // Usually a sliver of the phone: never thinner than a visible mark.
@@ -255,35 +248,10 @@ private fun StorageCard(state: OfflineMaps.State) {
             val freeShare = (free.toFloat() / total).coerceAtMost(1f - mapsShare)
             val otherShare = (1f - mapsShare - freeShare).coerceAtLeast(0f)
             Column {
-                // Each size centred over its part of the bar; when they would touch, the maps size
-                // moves left and the free size right, both kept inside the card.
-                val gap = with(LocalDensity.current) { 12.dp.roundToPx() }
-                Layout(
-                    content = {
-                        Text(usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
-                        Text(freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { measurables, constraints ->
-                    val loose = constraints.copy(minWidth = 0)
-                    val maps = measurables[0].measure(loose)
-                    val freeLabel = measurables[1].measure(loose)
-                    val width = constraints.maxWidth
-                    var mapsX = (width * (otherShare + mapsShare / 2f) - maps.width / 2f).toInt()
-                    var freeX = (width * (1f - freeShare / 2f) - freeLabel.width / 2f).toInt()
-                    freeX = freeX.coerceIn(0, (width - freeLabel.width).coerceAtLeast(0))
-                    val overlap = mapsX + maps.width + gap - freeX
-                    if (overlap > 0) {
-                        val room = width - freeLabel.width - freeX
-                        val right = minOf(room, overlap / 2)
-                        freeX += right
-                        mapsX -= overlap - right
-                    }
-                    mapsX = mapsX.coerceIn(0, (width - maps.width).coerceAtLeast(0))
-                    layout(width, maxOf(maps.height, freeLabel.height)) {
-                        maps.place(mapsX, 0)
-                        if (freeShare > 0f) freeLabel.place(freeX, 0)
-                    }
+                Row {
+                    Text(stringResource(R.string.offline_storage_used, usedText), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1)
+                    Spacer(Modifier.weight(1f))
+                    Text(stringResource(R.string.offline_storage_free, freeText), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
                 Row(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                     if (otherShare > 0f) Box(Modifier.weight(otherShare).fillMaxSize().background(MaterialTheme.colorScheme.outline))

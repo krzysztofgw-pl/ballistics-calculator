@@ -692,7 +692,8 @@
     <string name="offline_maps">Offline maps</string>
     <string name="offline_region">Region</string>
     <string name="offline_add_title">Add region</string>
-    <string name="offline_storage_description">Maps %1$s, free %2$s</string>
+    <string name="offline_storage_used">Used: %1$s</string>
+    <string name="offline_storage_free">Free: %1$s</string>
     <string name="offline_layer_map">Map</string>
     <string name="offline_layer_photo">Photo</string>
     <string name="offline_layer_terrain">Terrain</string>
