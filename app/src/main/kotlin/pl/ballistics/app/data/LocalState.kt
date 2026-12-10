@@ -6,9 +6,11 @@ import android.content.Context
 class LocalState(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /** Rifle 0, Conditions 1, Target 2, DOPE 3. Before DOPE moved to the end it was saved under [LAST_TAB_OLD] (DOPE 2, Target 3). */
     var lastTab: Int
-        get() = prefs.getInt(LAST_TAB, -1)
-        set(value) = prefs.edit().putInt(LAST_TAB, value).apply()
+        get() = prefs.getInt(LAST_TAB, -1).takeIf { it >= 0 }
+            ?: when (val old = prefs.getInt(LAST_TAB_OLD, -1)) { 2 -> 3; 3 -> 2; else -> old }
+        set(value) = prefs.edit().putInt(LAST_TAB, value).remove(LAST_TAB_OLD).apply()
 
     /** Wall-clock time of the last refresh that filled anything; 0 if never. */
     var lastRefreshMs: Long
@@ -36,7 +38,8 @@ class LocalState(context: Context) {
 
     private companion object {
         const val PREFS = "local_state"
-        const val LAST_TAB = "last_tab"
+        const val LAST_TAB_OLD = "last_tab"
+        const val LAST_TAB = "main_tab"
         const val LAST_REFRESH = "last_refresh"
         const val MAP_SHOOTER = "map_shooter"
         const val MAP_TARGET = "map_target"

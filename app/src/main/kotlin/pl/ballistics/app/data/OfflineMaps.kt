@@ -168,6 +168,21 @@ object OfflineMaps {
         refresh()
     }
 
+    /** Removes some layers of a region and keeps the rest; removing every layer is [delete]. */
+    fun delete(regionId: String, layers: Set<Layer>) {
+        if (layers.isEmpty()) return
+        if (Layer.entries.all { it in layers || !file(regionId, it).exists() }) return delete(regionId)
+        val p = prefs().edit()
+        for (layer in layers) {
+            val f = file(regionId, layer)
+            f.delete()
+            p.remove("updated:${f.name}")
+        }
+        p.apply()
+        if (Layer.TERRAIN in layers) OfflineTerrain.forget()
+        refresh()
+    }
+
     /** The map was shown over this region: its "used" date. */
     fun markUsed(latitude: Double, longitude: Double) {
         val s = state.value
