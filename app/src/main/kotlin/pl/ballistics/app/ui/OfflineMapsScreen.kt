@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -228,14 +229,17 @@ private fun Hint(text: String) {
 }
 
 /**
- * Space used by the maps against what is free: one bar, the maps' share highlighted (never
- * narrower than its label) with their size above it, the free space above the empty rest.
+ * The phone's whole storage as one bar: the maps highlighted (at least a small mark) with their
+ * size above that mark, the rest of what is used in grey, and the free part empty with its size
+ * centred above it.
  */
 @Composable
 private fun StorageCard(state: OfflineMaps.State) {
     val context = LocalContext.current
     val used = state.packs.filter { it.progress == null }.sumOf { it.bytes }
-    val free = remember(state) { runCatching { StatFs(OfflineMaps.dir().path).availableBytes }.getOrNull() } ?: 0L
+    val stat = remember(state) { runCatching { StatFs(OfflineMaps.dir().path) }.getOrNull() }
+    val free = stat?.availableBytes ?: 0L
+    val total = (stat?.totalBytes ?: 0L).coerceAtLeast(used + free).coerceAtLeast(1L)
     val usedText = Formatter.formatShortFileSize(context, used)
     val freeText = Formatter.formatShortFileSize(context, free)
     Card(
@@ -245,20 +249,40 @@ private fun StorageCard(state: OfflineMaps.State) {
         },
     ) {
         BoxWithConstraints(Modifier.padding(horizontal = 12.dp, vertical = 10.dp).fillMaxWidth()) {
-            val minShare = (72.dp / maxWidth).coerceAtMost(0.5f)
-            val share = if (used + free > 0) (used.toFloat() / (used + free)).coerceIn(minShare, 1f - minShare) else minShare
+            // Usually a sliver of the phone: never thinner than a visible mark.
+            val mapsShare = maxOf(used.toFloat() / total, (6.dp / maxWidth).coerceAtMost(0.4f))
+            val freeShare = (free.toFloat() / total).coerceAtMost(1f - mapsShare)
+            val otherShare = (1f - mapsShare - freeShare).coerceAtLeast(0f)
             Column {
-                Row {
-                    Text(usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, modifier = Modifier.weight(share))
-                    Text(freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.weight(1f - share))
+                Box(Modifier.fillMaxWidth()) {
+                    // Each size centred over its part of the bar, kept inside the card at the ends.
+                    Text(
+                        usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false,
+                        modifier = Modifier.centredOver(mapsShare / 2f),
+                    )
+                    if (freeShare > 0f) {
+                        Text(
+                            freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
+                            modifier = Modifier.centredOver(1f - freeShare / 2f),
+                        )
+                    }
                 }
                 Row(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    Box(Modifier.weight(share).fillMaxSize().background(MaterialTheme.colorScheme.primary))
-                    Spacer(Modifier.weight(1f - share))
+                    Box(Modifier.weight(mapsShare).fillMaxSize().background(MaterialTheme.colorScheme.primary))
+                    if (otherShare > 0f) Box(Modifier.weight(otherShare).fillMaxSize().background(MaterialTheme.colorScheme.outline))
+                    if (freeShare > 0f) Spacer(Modifier.weight(freeShare))
                 }
             }
         }
     }
+}
+
+/** Places the content centred at [fraction] of the available width, clamped to its edges. */
+private fun Modifier.centredOver(fraction: Float) = layout { measurable, constraints ->
+    val p = measurable.measure(constraints.copy(minWidth = 0))
+    val width = constraints.maxWidth
+    val x = (width * fraction - p.width / 2f).toInt().coerceIn(0, (width - p.width).coerceAtLeast(0))
+    layout(width, p.height) { p.place(x, 0) }
 }
 
 /**
