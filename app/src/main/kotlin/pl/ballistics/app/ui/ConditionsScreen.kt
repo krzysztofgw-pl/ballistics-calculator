@@ -233,7 +233,13 @@ private fun WindAndAzimuthDial(
                                     val next = c.copy(azimuthDeg = deg(r.degrees))
                                     if (ui.pressureSource == PressureSource.GARMIN) next.copy(pressureHpa = one(r.hPa), pressureIsQnh = false) else next
                                 }
-                                status = context.getString(R.string.watch_compass_result, deg(r.degrees))
+                                // The watch heading is true and used as is; the declination here is shown for reference.
+                                val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                                status = if (declination != null) {
+                                    context.getString(R.string.compass_true, deg(r.degrees), String.format(Locale.US, "%+.1f", declination))
+                                } else {
+                                    context.getString(R.string.watch_compass_result, deg(r.degrees))
+                                }
                             }
                             is WatchCompass.Reading.Failed -> warning = r.message
                         }
