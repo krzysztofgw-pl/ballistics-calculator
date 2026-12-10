@@ -48,6 +48,8 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.widthIn
 import pl.ballistics.app.R
 import pl.ballistics.app.toNumber
 
@@ -195,6 +197,10 @@ fun <T> Choice(
     icon: ImageVector? = null,
     /** Given, each option shows a small preview: the option's colour on a page of the first colour. */
     swatch: ((T) -> Pair<Color, Color>)? = null,
+    /** Every option's button is at least this wide, so it stays put whichever option is shown. */
+    minButtonWidth: Dp = Dp.Unspecified,
+    /** Shown left of the button, e.g. a round Test button for the selected option. */
+    leading: (@Composable () -> Unit)? = null,
     onSelect: (T) -> Unit,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -202,7 +208,10 @@ fun <T> Choice(
         if (icon != null) Icon(icon, label, Modifier.padding(end = 12.dp))
         else Text(label, Modifier.padding(end = 12.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            ChoiceButton(selected, options, name, swatch, onSelect)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                leading?.invoke()
+                ChoiceButton(selected, options, name, swatch, Modifier.widthIn(min = minButtonWidth), onSelect)
+            }
         }
     }
 }
@@ -214,12 +223,13 @@ fun <T> ChoiceButton(
     options: List<T>,
     name: @Composable (T) -> String,
     swatch: ((T) -> Pair<Color, Color>)? = null,
+    modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     // The menu shares a box with the button only, so it drops down from the button.
     Box {
-        FilledTonalButton(onClick = { open = true }) {
+        FilledTonalButton(onClick = { open = true }, modifier = modifier) {
             if (swatch != null) {
                 Swatch(swatch(selected))
                 Spacer(Modifier.width(8.dp))
