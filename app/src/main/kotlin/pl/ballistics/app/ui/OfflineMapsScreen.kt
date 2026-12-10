@@ -474,23 +474,22 @@ private fun ModifyLayers(state: OfflineMaps.State, region: OfflineMaps.Region, o
                 Text(Formatter.formatShortFileSize(context, region.pack(layer)!!.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        // What the change costs or gives back; free space is on the bar at the top.
+        // Only the net change counts (removals happen first); free space is on the bar at the top.
         val freed = remove.sumOf { l -> state.packs(region.id).filter { it.layer == l && it.progress == null }.sumOf { it.bytes } }
+        val net = need - freed
         if (add.isNotEmpty() || remove.isNotEmpty()) {
             Text(
-                listOfNotNull(
-                    if (add.isNotEmpty()) stringResource(R.string.offline_modify_needs, Formatter.formatShortFileSize(context, need)) else null,
-                    if (remove.isNotEmpty()) stringResource(R.string.offline_modify_frees, Formatter.formatShortFileSize(context, freed)) else null,
-                ).joinToString(" · "),
+                if (net > 0) stringResource(R.string.offline_modify_needs, Formatter.formatShortFileSize(context, net))
+                else stringResource(R.string.offline_modify_frees, Formatter.formatShortFileSize(context, -net)),
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.SemiBold,
-                color = if (need > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (net > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.End,
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
             )
         }
         FilledTonalButton(
-            enabled = (add.isNotEmpty() || remove.isNotEmpty()) && chosen.isNotEmpty() && need <= free && (add.isEmpty() || !Stealth.blocksNetwork),
+            enabled = (add.isNotEmpty() || remove.isNotEmpty()) && chosen.isNotEmpty() && net <= free && (add.isEmpty() || !Stealth.blocksNetwork),
             onClick = {
                 OfflineMaps.delete(region.id, remove)
                 if (add.isNotEmpty()) update(context, region, add)
