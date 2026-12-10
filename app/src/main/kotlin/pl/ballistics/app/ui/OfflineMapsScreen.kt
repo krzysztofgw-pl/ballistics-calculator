@@ -255,8 +255,8 @@ private fun StorageCard(state: OfflineMaps.State) {
 /**
  * A region on the phone. ⋮ slides an action strip in from the right over the small text:
  * Modify (the tile opens downward with the layers to keep, add or remove), Update and Delete.
- * Delete asks again in the same spot: the button turns red and only arms after a moment,
- * so a double tap cannot delete by accident.
+ * Delete asks again: Cancel takes its place and the red confirm takes Update's, so a double
+ * tap on Delete cancels instead of deleting.
  */
 @Composable
 private fun InstalledRegion(state: OfflineMaps.State, id: String, open: Boolean, onOpen: (Boolean) -> Unit) {
@@ -322,17 +322,13 @@ private fun InstalledRegion(state: OfflineMaps.State, id: String, open: Boolean,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             if (confirmDelete) {
-                                StripButton(Icons.Filled.Close, stringResource(R.string.action_cancel), Modifier.weight(2f)) { confirmDelete = false }
-                                // Armed after a moment, so the second tap of a double tap does nothing.
-                                var armed by remember { mutableStateOf(false) }
-                                LaunchedEffect(Unit) { delay(500); armed = true }
+                                // Confirm where Update was, Cancel where Delete was: tapping Delete twice cancels.
+                                StripButton(Icons.Filled.Edit, stringResource(R.string.offline_modify), Modifier.weight(1f), enabled = false) {}
                                 StripButton(
-                                    Icons.Filled.Delete, stringResource(R.string.action_delete), Modifier.weight(1f), enabled = armed,
-                                    colors = ButtonDefaults.filledTonalButtonColors(
-                                        containerColor = Color(0xFFD32F2F), contentColor = Color.White,
-                                        disabledContainerColor = Color(0xFFD32F2F).copy(alpha = 0.45f), disabledContentColor = Color.White.copy(alpha = 0.6f),
-                                    ),
+                                    Icons.Filled.Delete, stringResource(R.string.action_delete), Modifier.weight(1f),
+                                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = Color(0xFFD32F2F), contentColor = Color.White),
                                 ) { onOpen(false); OfflineMaps.delete(id) }
+                                StripButton(Icons.Filled.Close, stringResource(R.string.action_cancel), Modifier.weight(1f)) { confirmDelete = false }
                             } else {
                                 StripButton(
                                     Icons.Filled.Edit, stringResource(R.string.offline_modify), Modifier.weight(1f),
