@@ -249,7 +249,7 @@
     <string name="label_coriolis">Coriolis and Eötvös effects</string>
     <string name="label_latitude">Latitude</string>
     <string name="compass_reading">Reading the compass: hold the phone along the line of fire, flat or upright with the camera to the target.</string>
-    <string name="compass_true">%1$s° (declination %2$s°)</string>
+    <string name="compass_true">%1$s° true (declination %2$s°)</string>
     <string name="compass_magnetic">%1$s° magnetic (no location, no declination)</string>
     <string name="compass_unavailable">This phone has no compass sensor.</string>
     <string name="location_accuracy">±%1$d m</string>
