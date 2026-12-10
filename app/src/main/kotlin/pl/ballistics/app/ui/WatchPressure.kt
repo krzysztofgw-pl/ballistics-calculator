@@ -13,6 +13,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
@@ -75,7 +76,13 @@ private fun answerRating(context: Context, later: Boolean) {
  * the watch is switched on in Settings; without Garmin Connect it reports that as its failure.
  */
 @Composable
-fun WatchPressureButton(update: ((Conditions) -> Conditions) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+fun WatchPressureButton(
+    update: ((Conditions) -> Conditions) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    /** A round icon-only button (Settings' Test beside the source); [label] becomes its description. */
+    round: Boolean = false,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<WatchError?>(null) }
@@ -87,50 +94,60 @@ fun WatchPressureButton(update: ((Conditions) -> Conditions) -> Unit, modifier: 
     // As wide as the pressure field above it. Progress and the reading show as toasts; a failure leaves a
     // warning icon whose dialog keeps Garmin Connect's status, the only diagnostic in the field. When the
     // failure is a missing piece (Garmin Connect, or Station Pressure on the watch), the dialog offers it.
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        FilledTonalButton(
-            enabled = job == null,
-            modifier = Modifier.weight(1f),
-            onClick = {
-                job = scope.launch {
-                    error = null
-                    toast(context.getString(R.string.watch_pressure_connecting))
-                    val result = GarminPressure.read(context) { toast(context.getString(R.string.watch_pressure_confirm)) }
-                    error = when (result) {
-                        is GarminPressure.Result.Pressure -> {
-                            val hPa = String.format(Locale.US, "%.1f", result.hPa)
-                            update { it.copy(pressureHpa = hPa, pressureIsQnh = false) }
-                            toast(context.getString(R.string.watch_pressure_result, hPa))
-                            askRating = countReadingAndCheckRating(context)
-                            null
-                        }
-                        GarminPressure.Result.NoGarminConnect -> WatchError(
-                            context.getString(R.string.watch_pressure_no_connect),
-                            WatchFix.InstallGarminConnect.takeUnless { GarminPressure.garminConnectInstalled(context) },
-                        )
-                        GarminPressure.Result.NoWatch -> WatchError(context.getString(R.string.watch_pressure_no_watch))
-                        GarminPressure.Result.Blocked -> WatchError(context.getString(R.string.stealth_watch_blocked))
-                        GarminPressure.Result.AppNotInstalled ->
-                            WatchError(context.getString(R.string.watch_pressure_not_installed), WatchFix.InstallWatchApp)
-                        is GarminPressure.Result.NoAnswer -> WatchError(context.getString(R.string.watch_pressure_no_answer, result.details))
-                        GarminPressure.Result.NoHeading -> WatchError(context.getString(R.string.watch_compass_old_app), WatchFix.InstallWatchApp)
-                    }
-                    job = null
-                }
-            },
-        ) {
-            if (job != null) {
-                CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-            } else {
-                Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            }
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(label ?: stringResource(R.string.action_watch_pressure_short), maxLines = 1)
-        }
+    val warning = @Composable {
         if (error != null) {
             IconButton(onClick = { showError = true }) {
                 Icon(Icons.Filled.Warning, stringResource(R.string.watch_pressure_problem), tint = MaterialTheme.colorScheme.error)
             }
+        }
+    }
+    val read = {
+        job = scope.launch {
+            error = null
+            toast(context.getString(R.string.watch_pressure_connecting))
+            val result = GarminPressure.read(context) { toast(context.getString(R.string.watch_pressure_confirm)) }
+            error = when (result) {
+                is GarminPressure.Result.Pressure -> {
+                    val hPa = String.format(Locale.US, "%.1f", result.hPa)
+                    update { it.copy(pressureHpa = hPa, pressureIsQnh = false) }
+                    toast(context.getString(R.string.watch_pressure_result, hPa))
+                    askRating = countReadingAndCheckRating(context)
+                    null
+                }
+                GarminPressure.Result.NoGarminConnect -> WatchError(
+                    context.getString(R.string.watch_pressure_no_connect),
+                    WatchFix.InstallGarminConnect.takeUnless { GarminPressure.garminConnectInstalled(context) },
+                )
+                GarminPressure.Result.NoWatch -> WatchError(context.getString(R.string.watch_pressure_no_watch))
+                GarminPressure.Result.Blocked -> WatchError(context.getString(R.string.stealth_watch_blocked))
+                GarminPressure.Result.AppNotInstalled ->
+                    WatchError(context.getString(R.string.watch_pressure_not_installed), WatchFix.InstallWatchApp)
+                is GarminPressure.Result.NoAnswer -> WatchError(context.getString(R.string.watch_pressure_no_answer, result.details))
+                GarminPressure.Result.NoHeading -> WatchError(context.getString(R.string.watch_compass_old_app), WatchFix.InstallWatchApp)
+            }
+            job = null
+        }
+    }
+    val text = label ?: stringResource(R.string.action_watch_pressure_short)
+    // The round button keeps its warning on its left, so whatever stands right of it does not move.
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (round) {
+            warning()
+            FilledTonalIconButton(enabled = job == null, onClick = read) {
+                if (job != null) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+                else Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = text, modifier = Modifier.size(ButtonDefaults.IconSize))
+            }
+        } else {
+            FilledTonalButton(enabled = job == null, modifier = Modifier.weight(1f), onClick = read) {
+                if (job != null) {
+                    CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+                } else {
+                    Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                }
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(text, maxLines = 1)
+            }
+            warning()
         }
     }
     if (showError) {
@@ -200,23 +217,37 @@ fun WatchPressureButton(update: ((Conditions) -> Conditions) -> Unit, modifier: 
 
 /** Fills in the station pressure from the phone's own barometer; [label] replaces the button's text (Test in Settings). */
 @Composable
-fun PhonePressureButton(update: ((Conditions) -> Conditions) -> Unit, modifier: Modifier = Modifier, label: String? = null) {
+fun PhonePressureButton(
+    update: ((Conditions) -> Conditions) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    /** A round icon-only button (Settings' Test beside the source); [label] becomes its description. */
+    round: Boolean = false,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var job by remember { mutableStateOf<Job?>(null) }
-    FilledTonalButton(
-        enabled = job == null,
-        modifier = modifier,
-        onClick = {
-            job = scope.launch {
-                val hPa = DeviceSensors.barometerHpa(context)?.let { String.format(Locale.US, "%.1f", it) }
-                if (hPa != null) update { it.copy(pressureHpa = hPa, pressureIsQnh = false) }
-                val text = if (hPa != null) context.getString(R.string.phone_pressure_result, hPa) else context.getString(R.string.phone_pressure_none)
-                Toast.makeText(context, text, Toast.LENGTH_LONG).show()
-                job = null
-            }
-        },
-    ) {
+    val read = {
+        job = scope.launch {
+            val hPa = DeviceSensors.barometerHpa(context)?.let { String.format(Locale.US, "%.1f", it) }
+            if (hPa != null) update { it.copy(pressureHpa = hPa, pressureIsQnh = false) }
+            val text = if (hPa != null) context.getString(R.string.phone_pressure_result, hPa) else context.getString(R.string.phone_pressure_none)
+            Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+            job = null
+        }
+    }
+    if (round) {
+        FilledTonalIconButton(enabled = job == null, modifier = modifier, onClick = read) {
+            if (job != null) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
+            else Icon(
+                ImageVector.vectorResource(R.drawable.ic_phone),
+                contentDescription = label ?: stringResource(R.string.action_phone_pressure_short),
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+        }
+        return
+    }
+    FilledTonalButton(enabled = job == null, modifier = modifier, onClick = read) {
         if (job != null) {
             CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
         } else {

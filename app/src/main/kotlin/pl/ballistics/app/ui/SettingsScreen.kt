@@ -36,6 +36,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedIconButton
@@ -167,24 +168,31 @@ fun SettingsScreen(
                     stringResource(R.string.option_qnh), stringResource(R.string.option_station),
                     pressureIsQnh, onPressureIsQnh,
                 )
-                // Pressure source with a Test button that reads it without touching the conditions.
+                // Pressure source and compass: the chosen source gets a round Test button left of its button, which
+                // reads it without touching the conditions. The buttons share one width, so nothing moves when it shows.
                 val sources = PressureSource.entries.filter { it != PressureSource.PHONE || hasBarometer || ui.pressureSource == it }
                 Choice(
                     stringResource(R.string.label_pressure_source), ui.pressureSource, sources,
                     name = { stringResource(it.label) },
+                    minButtonWidth = SOURCE_BUTTON_WIDTH,
+                    leading = {
+                        when (ui.pressureSource) {
+                            PressureSource.GARMIN -> WatchPressureButton({ }, label = stringResource(R.string.action_test_pressure), round = true)
+                            PressureSource.PHONE -> PhonePressureButton({ }, label = stringResource(R.string.action_test_pressure), round = true)
+                            PressureSource.NONE -> Unit
+                        }
+                    },
                 ) { source -> onUi { it.copy(pressureSource = source) } }
-                when (ui.pressureSource) {
-                    PressureSource.GARMIN -> WatchPressureButton({ }, Modifier.fillMaxWidth(), stringResource(R.string.action_test_pressure))
-                    PressureSource.PHONE -> PhonePressureButton({ }, Modifier.fillMaxWidth(), stringResource(R.string.action_test_pressure))
-                    PressureSource.NONE -> Unit
-                }
-                // Compass: the phone's, or the Garmin watch's; Test shows the watch heading beside the declination here,
-                // so flipping the watch between true and magnetic north shows which one it sends.
+                // The compass Test shows the watch heading beside the declination here, so flipping the watch
+                // between true and magnetic north shows which one it sends.
+                var compassTest by remember { mutableStateOf<String?>(null) }
                 Choice(
                     stringResource(R.string.label_compass_source), ui.compassSource, CompassSource.entries,
                     name = { stringResource(it.label) },
-                ) { source -> onUi { it.copy(compassSource = source) } }
-                if (ui.compassSource == CompassSource.GARMIN) WatchCompassTest()
+                    minButtonWidth = SOURCE_BUTTON_WIDTH,
+                    leading = { if (ui.compassSource == CompassSource.GARMIN) WatchCompassTest { compassTest = it } },
+                ) { source -> compassTest = null; onUi { it.copy(compassSource = source) } }
+                if (ui.compassSource == CompassSource.GARMIN) compassTest?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 Choice(
                     stringResource(R.string.label_altitude_source), ui.altitudeSource, AltitudeSource.entries,
                     name = { stringResource(it.label) },
@@ -389,38 +397,43 @@ fun SettingsScreen(
 
 private val CHIP_WIDTH = 80.dp
 
+/** Pressure measurement and Compass buttons: wide enough for any source, so a Test button beside them moves nothing. */
+private val SOURCE_BUTTON_WIDTH = 112.dp
+
 private const val PRIVACY_POLICY_URL = "https://krzysztofgw-pl.github.io/ballistics-calculator/privacy.html"
 
-/** Reads the watch compass without touching the conditions, and shows it with the magnetic declination here. */
+/** Round button that reads the watch compass without touching the conditions; [onResult] gets the heading with the declination here. */
 @Composable
-private fun WatchCompassTest() {
+private fun WatchCompassTest(onResult: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var running by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<String?>(null) }
-    FilledTonalButton(enabled = !running, modifier = Modifier.fillMaxWidth(), onClick = {
+    FilledTonalIconButton(enabled = !running, onClick = {
         running = true
         scope.launch {
-            result = when (val r = WatchCompass.read(context)) {
-                is WatchCompass.Reading.Heading -> {
-                    val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
-                    context.getString(
-                        R.string.watch_compass_test,
-                        r.degrees.roundToInt().toString(),
-                        declination?.let { String.format(Locale.US, "%+.1f", it) } ?: "?",
-                    )
-                }
-                is WatchCompass.Reading.Failed -> r.message
-            }
+            onResult(
+                when (val r = WatchCompass.read(context)) {
+                    is WatchCompass.Reading.Heading -> {
+                        val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                        context.getString(
+                            R.string.watch_compass_test,
+                            r.degrees.roundToInt().toString(),
+                            declination?.let { String.format(Locale.US, "%+.1f", it) } ?: "?",
+                        )
+                    }
+                    is WatchCompass.Reading.Failed -> r.message
+                },
+            )
             running = false
         }
     }) {
         if (running) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
-        else Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.action_test_compass), maxLines = 1)
+        else Icon(
+            ImageVector.vectorResource(R.drawable.ic_watch),
+            contentDescription = stringResource(R.string.action_test_compass),
+            modifier = Modifier.size(ButtonDefaults.IconSize),
+        )
     }
-    result?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
 }
 
 private fun Context.openUrl(url: String) {
