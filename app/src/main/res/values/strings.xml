@@ -249,7 +249,7 @@
     <string name="label_coriolis">Coriolis and Eötvös effects</string>
     <string name="label_latitude">Latitude</string>
     <string name="compass_reading">Reading the compass: hold the phone along the line of fire, flat or upright with the camera to the target.</string>
-    <string name="compass_true">%1$s° true (declination %2$s°)</string>
+    <string name="compass_true">%1$s° (declination %2$s°)</string>
     <string name="compass_magnetic">%1$s° magnetic (no location, no declination)</string>
     <string name="compass_unavailable">This phone has no compass sensor.</string>
     <string name="location_accuracy">±%1$d m</string>
@@ -665,7 +665,7 @@
     <string name="compass_source_garmin">Garmin</string>
     <string name="watch_compass_aim">Point 12 o\'clock on the watch at the target and press START.</string>
     <string name="watch_compass_result">Azimuth %1$s° from the watch</string>
-    <string name="watch_compass_test">Watch: %1$s°, used as is. Declination %2$s° (for reference).</string>
+    <string name="watch_compass_test">%1$s° (declination %2$s°)</string>
     <string name="watch_compass_old_app">Update Station Pressure on the watch: this version sends no compass heading.</string>
     <string name="watch_compass_none">No compass heading from the watch.</string>
     <string name="action_test_compass">Test</string>
