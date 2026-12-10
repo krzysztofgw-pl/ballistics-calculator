@@ -23,6 +23,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -112,10 +117,13 @@ private fun Table(
         }
         // The range column stays put while the other columns scroll sideways under one shared scroll state.
         val sideways = rememberScrollState()
+        // Sideways scrolling that runs into the table's edge stops there instead of carrying on into the next tab:
+        // the tabs swipe from the range column and the header, not from the scrolling columns.
+        val keepSideways = Modifier.nestedScroll(KeepSidewaysScroll)
         val (rangeColumn, rest) = columns.first() to columns.drop(1)
         Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
             Cell(stringResource(rangeColumn.first), rangeColumn.second, bold = true)
-            Row(Modifier.horizontalScroll(sideways)) {
+            Row(keepSideways.horizontalScroll(sideways)) {
                 rest.forEach { (title, w) -> Cell(stringResource(title), w, bold = true, highlight = title == R.string.col_clicks) }
             }
         }
@@ -124,7 +132,7 @@ private fun Table(
                 Column(Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))) {
                     s.points.forEach { p -> Cell(p.rangeM.roundToInt().toString(), rangeColumn.second, bold = true) }
                 }
-                Column(Modifier.horizontalScroll(sideways)) {
+                Column(keepSideways.horizontalScroll(sideways)) {
                     s.points.forEach { p -> PointRow(p, result.elevationTurret, result.windageTurret) }
                 }
             }
@@ -132,6 +140,12 @@ private fun Table(
             conditions?.let { Column(Modifier.padding(12.dp)) { TableExtent(it, update) } }
         }
     }
+}
+
+/** Takes whatever sideways scroll or fling the table's columns leave over, so it never reaches the tab pager. */
+private object KeepSidewaysScroll : NestedScrollConnection {
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) = Offset(available.x, 0f)
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity) = Velocity(available.x, 0f)
 }
 
 @Composable
