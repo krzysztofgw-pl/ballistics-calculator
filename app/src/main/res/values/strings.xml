@@ -717,7 +717,10 @@
     <string name="offline_layer_update">Downloaded, newer pack available</string>
     <string name="offline_cancel">Cancel download</string>
     <string name="offline_more">More</string>
-    <string name="offline_delete_prompt">Delete %1$s from this phone?</string>
+    <string name="offline_modify">Modify</string>
+    <string name="offline_apply">Apply</string>
+    <string name="offline_layer_add">Will be downloaded</string>
+    <string name="offline_layer_remove">Will be removed</string>
     <string name="offline_search">Search region</string>
     <string name="offline_area">%1$s km²</string>
     <string name="offline_needs">Needs · free on phone</string>

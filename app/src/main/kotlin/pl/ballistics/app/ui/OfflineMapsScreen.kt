@@ -4,6 +4,23 @@ import android.os.StatFs
 import android.widget.Toast
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,8 +56,6 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
@@ -184,6 +199,9 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
         },
     ) { padding ->
         val regionIds = state.packs.map { it.regionId }.distinct()
+        // One tile at a time shows its actions.
+        var openId by remember { mutableStateOf<String?>(null) }
+        BackHandler(openId != null) { openId = null }
         LazyColumn(
             Modifier.padding(padding).fillMaxSize(),
             contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 88.dp),
@@ -192,7 +210,7 @@ fun OfflineMapsScreen(propose: String? = null, onClose: () -> Unit) {
             item { StorageCard(state) }
             if (Stealth.blocksNetwork) item { Hint(stringResource(R.string.offline_stealth)) }
             if (regionIds.isEmpty()) item { Hint(stringResource(R.string.offline_empty)) }
-            items(regionIds, key = { it }) { id -> InstalledRegion(state, id) }
+            items(regionIds, key = { it }) { id -> InstalledRegion(state, id, open = openId == id, onOpen = { openId = if (it) id else null }) }
         }
     }
 }
@@ -234,89 +252,216 @@ private fun StorageCard(state: OfflineMaps.State) {
     }
 }
 
+/**
+ * A region on the phone. ⋮ slides an action strip in from the right over the small text:
+ * Modify (the tile opens downward with the layers to keep, add or remove), Update and Delete.
+ * Delete asks again in the same spot: the button turns red and only arms after a moment,
+ * so a double tap cannot delete by accident.
+ */
 @Composable
-private fun InstalledRegion(state: OfflineMaps.State, id: String) {
+private fun InstalledRegion(state: OfflineMaps.State, id: String, open: Boolean, onOpen: (Boolean) -> Unit) {
     val context = LocalContext.current
     val region = state.index?.regions?.firstOrNull { it.id == id }
     val packs = state.packs(id)
     val running = packs.filter { it.progress != null }
     val done = packs.filter { it.progress == null }
-    var menu by remember { mutableStateOf(false) }
+    var modifying by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(open) { if (!open) { modifying = false; confirmDelete = false } }
     val name = region?.name ?: id
+    val canDownload = region != null && !Stealth.blocksNetwork
+    val detailsAlpha by animateFloatAsState(if (open) 0f else 1f, label = "details")
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             RegionThumbnail(state, id, Modifier.size(64.dp))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleSmall)
-                Text(
-                    Layer.entries.filter { l -> packs.any { it.layer == l } }.joinToString(" · ") { context.getString(it.shortLabel()) },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (running.isNotEmpty()) {
-                    val failed = running.any { it.failed }
-                    val total = running.sumOf { it.bytes }
-                    val got = running.sumOf { (it.bytes * (it.progress ?: 0f)).toLong() }
-                    val pct = if (total > 0) (got * 100 / total).toInt() else 0
-                    Text(
-                        if (failed) stringResource(R.string.offline_failed)
-                        else stringResource(R.string.offline_downloading, pct, Formatter.formatShortFileSize(context, got), Formatter.formatShortFileSize(context, total)),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (!failed) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                } else if (done.isNotEmpty()) {
-                    val used = OfflineMaps.usedMs(id)
-                    Text(
-                        stringResource(R.string.offline_downloaded, day(context, done.maxOf { it.downloadedMs })) +
-                            if (used > 0) " · " + stringResource(R.string.offline_used, day(context, used)) else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (running.isEmpty() && state.hasUpdate(id)) {
-                    Text(
-                        "↻ " + stringResource(R.string.offline_update),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFFCC80),
-                        modifier = Modifier.padding(top = 4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF3A2F12))
-                            .clickable { region?.let { r -> update(context, r, done.map { it.layer }.toSet()) } }
-                            .padding(horizontal = 7.dp, vertical = 1.dp),
-                    )
+                // Room for the strip on two-line tiles too.
+                Box(Modifier.fillMaxWidth().animateContentSize().heightIn(min = if (open) 56.dp else 0.dp).clipToBounds()) {
+                    Column(Modifier.alpha(detailsAlpha)) {
+                        Text(
+                            Layer.entries.filter { l -> packs.any { it.layer == l } }.joinToString(" · ") { context.getString(it.shortLabel()) },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (running.isNotEmpty()) {
+                            val failed = running.any { it.failed }
+                            val total = running.sumOf { it.bytes }
+                            val got = running.sumOf { (it.bytes * (it.progress ?: 0f)).toLong() }
+                            val pct = if (total > 0) (got * 100 / total).toInt() else 0
+                            Text(
+                                if (failed) stringResource(R.string.offline_failed)
+                                else stringResource(R.string.offline_downloading, pct, Formatter.formatShortFileSize(context, got), Formatter.formatShortFileSize(context, total)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (!failed) LinearProgressIndicator(progress = { pct / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
+                        } else if (done.isNotEmpty()) {
+                            val used = OfflineMaps.usedMs(id)
+                            Text(
+                                stringResource(R.string.offline_downloaded, day(context, done.maxOf { it.downloadedMs })) +
+                                    if (used > 0) " · " + stringResource(R.string.offline_used, day(context, used)) else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (running.isEmpty() && state.hasUpdate(id)) {
+                            StatusBadge("↻ " + stringResource(R.string.offline_update), Color(0xFFFFCC80), Color(0xFF3A2F12))
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = open,
+                        modifier = Modifier.matchParentSize(),
+                        enter = slideInHorizontally(tween(220)) { it } + fadeIn(tween(220)),
+                        exit = slideOutHorizontally(tween(180)) { it } + fadeOut(tween(180)),
+                    ) {
+                        Row(
+                            Modifier.fillMaxSize().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (confirmDelete) {
+                                StripButton(Icons.Filled.Close, stringResource(R.string.action_cancel), Modifier.weight(2f)) { confirmDelete = false }
+                                // Armed after a moment, so the second tap of a double tap does nothing.
+                                var armed by remember { mutableStateOf(false) }
+                                LaunchedEffect(Unit) { delay(500); armed = true }
+                                StripButton(
+                                    Icons.Filled.Delete, stringResource(R.string.action_delete), Modifier.weight(1f), enabled = armed,
+                                    colors = ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = Color(0xFFD32F2F), contentColor = Color.White,
+                                        disabledContainerColor = Color(0xFFD32F2F).copy(alpha = 0.45f), disabledContentColor = Color.White.copy(alpha = 0.6f),
+                                    ),
+                                ) { onOpen(false); OfflineMaps.delete(id) }
+                            } else {
+                                StripButton(
+                                    Icons.Filled.Edit, stringResource(R.string.offline_modify), Modifier.weight(1f),
+                                    colors = if (modifying) ButtonDefaults.filledTonalButtonColors(
+                                        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                                    ) else ButtonDefaults.filledTonalButtonColors(),
+                                ) { modifying = !modifying }
+                                StripButton(
+                                    Icons.Filled.Refresh, stringResource(R.string.offline_update), Modifier.weight(1f),
+                                    enabled = canDownload && state.hasUpdate(id),
+                                ) {
+                                    region?.let { r -> update(context, r, done.map { it.layer }.toSet()) }
+                                    onOpen(false)
+                                }
+                                StripButton(Icons.Filled.Delete, stringResource(R.string.action_delete), Modifier.weight(1f)) {
+                                    modifying = false; confirmDelete = true
+                                }
+                            }
+                        }
+                    }
                 }
             }
             Column(horizontalAlignment = Alignment.End) {
                 if (running.isEmpty()) {
-                    Text(Formatter.formatShortFileSize(context, done.sumOf { it.bytes }), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        Formatter.formatShortFileSize(context, done.sumOf { it.bytes }),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.alpha(detailsAlpha),
+                    )
                 }
-                Box {
-                    if (running.any { !it.failed }) {
+                when {
+                    running.any { !it.failed } ->
                         IconButton(onClick = { OfflineMaps.cancel(id) }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.offline_cancel)) }
-                    } else {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.offline_more)) }
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        if (region != null && !Stealth.blocksNetwork) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.offline_update)) },
-                                onClick = { menu = false; update(context, region, done.map { it.layer }.toSet().ifEmpty { running.map { it.layer }.toSet() }) },
-                            )
-                        }
-                        DropdownMenuItem(text = { Text(stringResource(R.string.action_delete)) }, onClick = { menu = false; confirmDelete = true })
-                    }
+                    open -> IconButton(onClick = { onOpen(false) }) { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close)) }
+                    else -> IconButton(onClick = { onOpen(true) }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.offline_more)) }
                 }
             }
         }
+        AnimatedVisibility(visible = open && modifying && region != null, enter = expandVertically(), exit = shrinkVertically()) {
+            if (region != null) ModifyLayers(state, region, onDone = { onOpen(false) })
+        }
     }
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            title = { Text(stringResource(R.string.offline_delete_prompt, name)) },
-            confirmButton = { FilledTonalButton(onClick = { confirmDelete = false; OfflineMaps.delete(id) }) { Text(stringResource(R.string.action_delete)) } },
-            dismissButton = { FilledTonalButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
-        )
+}
+
+/** A button of the action strip: icon over a short label, so three fit beside the thumbnail. */
+@Composable
+private fun StripButton(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier,
+    enabled: Boolean = true,
+    colors: androidx.compose.material3.ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    onClick: () -> Unit,
+) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        colors = colors,
+        shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+        modifier = modifier.height(52.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * Modify: every layer the region offers, ticked when on the phone. Ticking adds (downloads),
+ * unticking removes; Apply does both. Unticking everything is Delete, which has its own button.
+ */
+@Composable
+private fun ModifyLayers(state: OfflineMaps.State, region: OfflineMaps.Region, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val available = Layer.entries.filter { region.pack(it) != null }
+    val have = available.filter { state.installed(region.id, it) }.toSet()
+    var chosen by remember(region.id, have) { mutableStateOf(have) }
+    val add = chosen - have
+    val remove = have - chosen
+    val need = add.sumOf { region.pack(it)!!.size }
+    val free = remember { runCatching { StatFs(OfflineMaps.dir().path).availableBytes }.getOrDefault(0L) }
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+        HorizontalDivider(Modifier.padding(bottom = 4.dp))
+        available.forEach { layer ->
+            Row(
+                Modifier.fillMaxWidth().clickable { chosen = if (layer in chosen) chosen - layer else chosen + layer },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(checked = layer in chosen, onCheckedChange = { chosen = if (it) chosen + layer else chosen - layer })
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(layer.longLabel()), style = MaterialTheme.typography.bodyMedium)
+                    when {
+                        layer in remove -> Text(stringResource(R.string.offline_layer_remove), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        layer in add -> Text(stringResource(R.string.offline_layer_add), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        state.hasUpdate(region.id, layer) -> Text(stringResource(R.string.offline_layer_update), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFB74D))
+                        layer in have -> Text(stringResource(R.string.offline_layer_on_phone), style = MaterialTheme.typography.bodySmall, color = Color(0xFF4CAF50))
+                    }
+                }
+                Text(Formatter.formatShortFileSize(context, region.pack(layer)!!.size), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        if (add.isNotEmpty()) {
+            Row(Modifier.padding(top = 6.dp)) {
+                Text(stringResource(R.string.offline_needs), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    Formatter.formatShortFileSize(context, need) + " · " + Formatter.formatShortFileSize(context, free),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (need > free) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+        FilledTonalButton(
+            enabled = (add.isNotEmpty() || remove.isNotEmpty()) && chosen.isNotEmpty() && need <= free && (add.isEmpty() || !Stealth.blocksNetwork),
+            onClick = {
+                OfflineMaps.delete(region.id, remove)
+                if (add.isNotEmpty()) update(context, region, add)
+                onDone()
+            },
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        ) {
+            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.offline_apply))
+        }
     }
 }
 
