@@ -80,7 +80,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -229,8 +230,8 @@ private fun Hint(text: String) {
 }
 
 /**
- * The phone's whole storage as one bar: the maps highlighted (at least a small mark) with their
- * size above that mark, the rest of what is used in grey, and the free part empty with its size
+ * The phone's whole storage as one bar: other data in grey, then the maps as a highlighted mark
+ * at the end of the used part with their size above it, then the free part, empty, with its size
  * centred above it.
  */
 @Composable
@@ -254,35 +255,44 @@ private fun StorageCard(state: OfflineMaps.State) {
             val freeShare = (free.toFloat() / total).coerceAtMost(1f - mapsShare)
             val otherShare = (1f - mapsShare - freeShare).coerceAtLeast(0f)
             Column {
-                Box(Modifier.fillMaxWidth()) {
-                    // Each size centred over its part of the bar, kept inside the card at the ends.
-                    Text(
-                        usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false,
-                        modifier = Modifier.centredOver(mapsShare / 2f),
-                    )
-                    if (freeShare > 0f) {
-                        Text(
-                            freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false,
-                            modifier = Modifier.centredOver(1f - freeShare / 2f),
-                        )
+                // Each size centred over its part of the bar; when they would touch, the maps size
+                // moves left and the free size right, both kept inside the card.
+                val gap = with(LocalDensity.current) { 12.dp.roundToPx() }
+                Layout(
+                    content = {
+                        Text(usedText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+                        Text(freeText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, softWrap = false)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { measurables, constraints ->
+                    val loose = constraints.copy(minWidth = 0)
+                    val maps = measurables[0].measure(loose)
+                    val freeLabel = measurables[1].measure(loose)
+                    val width = constraints.maxWidth
+                    var mapsX = (width * (otherShare + mapsShare / 2f) - maps.width / 2f).toInt()
+                    var freeX = (width * (1f - freeShare / 2f) - freeLabel.width / 2f).toInt()
+                    freeX = freeX.coerceIn(0, (width - freeLabel.width).coerceAtLeast(0))
+                    val overlap = mapsX + maps.width + gap - freeX
+                    if (overlap > 0) {
+                        val room = width - freeLabel.width - freeX
+                        val right = minOf(room, overlap / 2)
+                        freeX += right
+                        mapsX -= overlap - right
+                    }
+                    mapsX = mapsX.coerceIn(0, (width - maps.width).coerceAtLeast(0))
+                    layout(width, maxOf(maps.height, freeLabel.height)) {
+                        maps.place(mapsX, 0)
+                        if (freeShare > 0f) freeLabel.place(freeX, 0)
                     }
                 }
                 Row(Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                    Box(Modifier.weight(mapsShare).fillMaxSize().background(MaterialTheme.colorScheme.primary))
                     if (otherShare > 0f) Box(Modifier.weight(otherShare).fillMaxSize().background(MaterialTheme.colorScheme.outline))
+                    Box(Modifier.weight(mapsShare).fillMaxSize().background(MaterialTheme.colorScheme.primary))
                     if (freeShare > 0f) Spacer(Modifier.weight(freeShare))
                 }
             }
         }
     }
-}
-
-/** Places the content centred at [fraction] of the available width, clamped to its edges. */
-private fun Modifier.centredOver(fraction: Float) = layout { measurable, constraints ->
-    val p = measurable.measure(constraints.copy(minWidth = 0))
-    val width = constraints.maxWidth
-    val x = (width * fraction - p.width / 2f).toInt().coerceIn(0, (width - p.width).coerceAtLeast(0))
-    layout(width, p.height) { p.place(x, 0) }
 }
 
 /**
