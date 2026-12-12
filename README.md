@@ -7,7 +7,7 @@ models: standard drag functions, Doppler-derived drag curves, a humid-air atmosp
 aerodynamic jump. It keeps rifle and load profiles, gives a DOPE chart with turret clicks, draws the holds and
 the turrets around your scope's reticle, and syncs everything to the cloud.
 
-Current version: **1.2.0**, on [Google Play](https://play.google.com/store/apps/details?id=com.kgwlabs.ballistics)
+Current version: **1.3.0**, on [Google Play](https://play.google.com/store/apps/details?id=com.kgwlabs.ballistics)
 as "Ballistics by KGW Labs", and as an APK from the [latest release](#installing).
 
 | | | | |
@@ -284,3 +284,34 @@ service cloud.firestore {
   }
 }
 ```
+
+## License
+
+Copyright (C) 2026 KGW Labs.
+
+The source code in this repository (the Android app, the `core` solver, the web version, the Garmin
+watch app and the tools) is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License](LICENSE) as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version. In short, you may use, study, change and share it, also
+commercially, but any app you distribute that is based on this code must be released under the same licence
+together with its source code.
+
+It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the safety note at the top: always
+confirm the results with live fire.
+
+Not covered by the GPL:
+
+- The **KGW Labs** name and logo and the **Ballistics by KGW Labs** app name. Forks must use their own name,
+  icon and application id.
+- **Third-party components** keep their own licences: MapLibre Native (BSD-2-Clause), Firebase and AndroidX
+  libraries (Apache-2.0), Noto Sans glyphs in `app/src/main/assets/glyphs/` (SIL Open Font License 1.1), and
+  the chronograph test files from [xeroconv](https://github.com/useyournose/xeroconv) (MIT).
+- **Offline map packs** published in the `maps` release: street maps are © OpenStreetMap contributors under
+  the [ODbL 1.0](https://www.openstreetmap.org/copyright); satellite imagery is
+  [Sentinel-2 cloudless](https://s2maps.eu) by EOX IT Services GmbH (contains modified Copernicus Sentinel
+  data) under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), which does not allow
+  commercial use.
+- The **bullet library** comes from [ballistics-bullets](https://github.com/krzysztofgw-pl/ballistics-bullets)
+  under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- The standard drag tables (G1 to G8, GI, GS, RA4) are public reference data from BRL ballistic research.
