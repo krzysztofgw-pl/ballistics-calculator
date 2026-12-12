@@ -4,6 +4,12 @@ import android.graphics.PointF
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -239,11 +245,29 @@ fun MapTargetScreen(
                         onClick = { attributions = mapAttributions(map) },
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
                     )
-                    FilledTonalIconButton(
-                        onClick = { locate(move = true) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp),
+                    Column(
+                        Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
+                        FilledTonalIconButton(onClick = { locate(move = true) }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
+                        }
+                        // EOX asks for the credit in the lower right corner, with a link back to them.
+                        if (ui.mapLayer != MapLayer.MAP) {
+                            val uri = LocalUriHandler.current
+                            Text(
+                                stringResource(R.string.map_attribution_eox),
+                                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
+                                color = Color.White,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier
+                                    .widthIn(max = 260.dp)
+                                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                                    .clickable { uri.openUri(EOX_MAPS_URL) }
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
                     }
                 }
 
@@ -451,3 +475,6 @@ private fun networkUp(context: android.content.Context): Boolean {
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
     return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
+
+/** Where the EOX credit on the map links to, as EOX asks. */
+private const val EOX_MAPS_URL = "https://maps.eox.at"
