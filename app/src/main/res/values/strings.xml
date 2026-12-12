@@ -685,6 +685,9 @@
     <string name="map_shot_angle">Shot angle</string>
     <string name="map_save_target">New target</string>
     <string name="map_use">Use</string>
+    <string name="map_credit_online">Online</string>
+    <string name="map_credit_offline">Offline</string>
+    <string name="map_attribution_eox">© EOX::Maps</string>
     <string name="map_attribution">Map data</string>
     <string name="map_attribution_engine"><![CDATA[Map rendering: <a href="https://maplibre.org">MapLibre Native</a>]]></string>
     <string name="map_target_name">%1$d m %2$d°</string>

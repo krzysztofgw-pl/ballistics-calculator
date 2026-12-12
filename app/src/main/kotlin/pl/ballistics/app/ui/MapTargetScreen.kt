@@ -4,6 +4,9 @@ import android.graphics.PointF
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -132,7 +135,7 @@ fun MapTargetScreen(
     val online = remember { !Stealth.blocksNetwork && networkUp(context) }
     var viewCovered by remember { mutableStateOf(false) }
     var viewRegion by remember { mutableStateOf<String?>(null) }
-    var attributions by remember { mutableStateOf<List<String>?>(null) }
+    var attributions by remember { mutableStateOf<List<MapCredit>?>(null) }
     LaunchedEffect(Unit) { OfflineMaps.refresh() }
 
     fun putShooter(p: GeoPoint, from: ShooterFrom) {
@@ -239,11 +242,29 @@ fun MapTargetScreen(
                         onClick = { attributions = mapAttributions(map) },
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
                     )
-                    FilledTonalIconButton(
-                        onClick = { locate(move = true) },
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp),
+                    // The credit sits left of the GPS button, so the button never moves between layers.
+                    Row(
+                        Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
+                        // EOX asks for a credit in the lower right corner linking back to EOX::Maps; the full
+                        // attribution with its links is behind the (i).
+                        if (ui.mapLayer != MapLayer.MAP) {
+                            val uri = LocalUriHandler.current
+                            Text(
+                                stringResource(R.string.map_attribution_eox),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier
+                                    .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
+                                    .clickable { uri.openUri(EOX_MAPS_URL) }
+                                    .padding(horizontal = 5.dp, vertical = 1.dp),
+                            )
+                        }
+                        FilledTonalIconButton(onClick = { locate(move = true) }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
+                        }
                     }
                 }
 
@@ -451,3 +472,6 @@ private fun networkUp(context: android.content.Context): Boolean {
     val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
     return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
+
+/** Where the EOX credit on the map links to, as EOX asks. */
+private const val EOX_MAPS_URL = "https://maps.eox.at"

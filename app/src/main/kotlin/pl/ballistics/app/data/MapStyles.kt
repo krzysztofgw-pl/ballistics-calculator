@@ -34,12 +34,12 @@ object MapStyles {
     private const val GEOPORTAL_ORTHO = "https://mapy.geoportal.gov.pl/wss/service/PZGIK/ORTO/WMS/StandardResolution" +
         "?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=Raster&STYLES=&FORMAT=image/png&TRANSPARENT=TRUE" +
         "&SRS=EPSG:3857&WIDTH=512&HEIGHT=512&BBOX={bbox-epsg-3857}"
-    private const val SENTINEL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg"
+    private const val SENTINEL = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg"
 
     // Attributions are HTML: the links open from the app's own attribution dialog (MapAttribution).
     private const val ATTR_GEOPORTAL = "Ortofotomapa © <a href=\"https://www.geoportal.gov.pl\">GUGiK (geoportal.gov.pl)</a>"
-    private const val ATTR_SENTINEL = "<a href=\"https://s2maps.eu\">Sentinel-2 cloudless 2024 by EOX IT Services GmbH</a>, " +
-        "contains modified Copernicus Sentinel data 2024"
+    private const val ATTR_SENTINEL = "<a href=\"https://s2maps.eu\">Sentinel-2 cloudless 2025 by EOX IT Services GmbH</a>, " +
+        "contains modified Copernicus Sentinel data 2025"
     private const val ATTR_OSM = "<a href=\"https://www.openstreetmap.org/copyright\">© OpenStreetMap contributors</a> · " +
         "<a href=\"https://openfreemap.org\">OpenFreeMap</a> · <a href=\"https://www.openmaptiles.org\">© OpenMapTiles</a>"
 

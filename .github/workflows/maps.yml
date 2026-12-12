@@ -37,7 +37,7 @@ env:
   NATURAL_EARTH: https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson
   PILOT: pl-ma,ua-23,ru-kgd
   # The EOX mosaic year; changing it rebuilds every photo pack.
-  EOX_LAYER: s2cloudless-2024_3857
+  EOX_LAYER: s2cloudless-2025_3857
 
 jobs:
   packs:
@@ -140,11 +140,12 @@ jobs:
         env:
           REBUILD: ${{ inputs.rebuild }}
         run: |
-          # The photo packs record their mosaic year in photo-layer.txt on the release;
-          # a new EOX_LAYER rebuilds all of them.
-          OLD=$(gh release download maps --pattern photo-layer.txt --output - 2>/dev/null || true)
+          # Each photo pack records the EOX layer it was built from in its metadata; a pack
+          # from another mosaic year is rebuilt, a current one kept.
+          BASE="https://github.com/$GITHUB_REPOSITORY/releases/download/maps"
           for id in $(cat ids.txt); do
-            if [ "$REBUILD" != "true" ] && [ "$OLD" = "$EOX_LAYER" ] && grep -qx "$id-photo.pmtiles" have.txt; then continue; fi
+            HAVE=$(python tools/maps/packmeta.py "$BASE/$id-photo.pmtiles" layer)
+            if [ "$REBUILD" != "true" ] && [ "$HAVE" = "$EOX_LAYER" ]; then continue; fi
             python tools/maps/photo.py "regions/$id.geojson" "$id-photo.pmtiles" --layer "$EOX_LAYER"
             gh release upload maps "$id-photo.pmtiles" --clobber
             rm "$id-photo.pmtiles"
@@ -164,8 +165,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: index.json
-        env:
-          PACKS: ${{ needs.packs.result }}
         run: |
           pip install --quiet -r tools/maps/requirements.txt
           curl -sSfL "$NATURAL_EARTH" -o ne.geojson
@@ -173,8 +172,3 @@ jobs:
           gh release view maps --json assets > assets.json
           python tools/maps/index.py regions/regions.json assets.json index.json
           gh release upload maps index.json --clobber
-          # Only a complete run may say that every photo pack is from this mosaic year.
-          if [ "$PACKS" = success ]; then
-            echo "$EOX_LAYER" > photo-layer.txt
-            gh release upload maps photo-layer.txt --clobber
-          fi
