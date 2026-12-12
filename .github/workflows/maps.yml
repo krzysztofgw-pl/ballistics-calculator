@@ -166,6 +166,8 @@ jobs:
       - name: index.json
         env:
           PACKS: ${{ needs.packs.result }}
+          EVENT: ${{ github.event_name }}
+          INPUT: ${{ inputs.regions }}
         run: |
           pip install --quiet -r tools/maps/requirements.txt
           curl -sSfL "$NATURAL_EARTH" -o ne.geojson
@@ -174,7 +176,8 @@ jobs:
           python tools/maps/index.py regions/regions.json assets.json index.json
           gh release upload maps index.json --clobber
           # Only a complete run may say that every photo pack is from this mosaic year.
-          if [ "$PACKS" = success ]; then
+          # A pilot or a run for some regions leaves the others on the old mosaic.
+          if [ "$PACKS" = success ] && [ "$EVENT" != pull_request ] && [ -z "$INPUT" ]; then
             echo "$EOX_LAYER" > photo-layer.txt
             gh release upload maps photo-layer.txt --clobber
           fi
