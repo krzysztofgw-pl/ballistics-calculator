@@ -37,7 +37,7 @@ env:
   NATURAL_EARTH: https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson
   PILOT: pl-ma,ua-23,ru-kgd
   # The EOX mosaic year; changing it rebuilds every photo pack.
-  EOX_LAYER: s2cloudless-2024_3857
+  EOX_LAYER: s2cloudless-2025_3857
 
 jobs:
   packs:

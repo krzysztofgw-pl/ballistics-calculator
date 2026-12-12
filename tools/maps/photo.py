@@ -10,7 +10,7 @@ by EOX IT Services GmbH (Contains modified Copernicus Sentinel data <year>)". No
 fine while the app is free and has no ads. ShareAlike: the packs are published under the
 same licence (see the release notes the workflow writes).
 
-    python photo.py REGION.geojson OUT.pmtiles [--layer s2cloudless-2024_3857] [--max-zoom 13]
+    python photo.py REGION.geojson OUT.pmtiles [--layer s2cloudless-2025_3857] [--max-zoom 13]
 """
 
 import argparse
@@ -63,7 +63,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("region")
     ap.add_argument("out")
-    ap.add_argument("--layer", default="s2cloudless-2024_3857")
+    ap.add_argument("--layer", default="s2cloudless-2025_3857")
     ap.add_argument("--url", default=URL, help="tile URL template (for tests)")
     ap.add_argument("--min-zoom", type=int, default=5)
     ap.add_argument("--max-zoom", type=int, default=13)
@@ -96,6 +96,9 @@ def main():
     # A few holes are tolerable (the online imagery fills them when there is signal); many are not.
     if failed > len(wanted) // 100:
         sys.exit(f"{failed} of {len(wanted)} tiles failed")
+    # A wrong layer name answers 404 everywhere: an empty pack must not replace a good one.
+    if len(tiles) < len(wanted) // 2:
+        sys.exit(f"only {len(tiles)} of {len(wanted)} tiles exist; is --layer {a.layer} right?")
     year = a.layer.split("-")[1].split("_")[0] if "-" in a.layer else ""
     write_pmtiles(
         a.out, tiles, TileType.WEBP, region.bounds, a.min_zoom, a.max_zoom,
