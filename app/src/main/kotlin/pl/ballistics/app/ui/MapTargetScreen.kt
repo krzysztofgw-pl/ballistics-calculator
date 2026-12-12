@@ -5,9 +5,6 @@ import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -253,16 +250,15 @@ fun MapTargetScreen(
                         FilledTonalIconButton(onClick = { locate(move = true) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
                         }
-                        // EOX asks for the credit in the lower right corner, with a link back to them.
+                        // EOX asks for a credit in the lower right corner linking back to EOX::Maps; the full
+                        // attribution with its links is behind the (i).
                         if (ui.mapLayer != MapLayer.MAP) {
                             val uri = LocalUriHandler.current
                             Text(
                                 stringResource(R.string.map_attribution_eox),
-                                style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
-                                textAlign = TextAlign.End,
                                 modifier = Modifier
-                                    .widthIn(max = 260.dp)
                                     .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(4.dp))
                                     .clickable { uri.openUri(EOX_MAPS_URL) }
                                     .padding(horizontal = 5.dp, vertical = 1.dp),
