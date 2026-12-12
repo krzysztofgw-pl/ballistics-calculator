@@ -49,16 +49,24 @@ fun MapAttributionButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** The attributions of the style's sources as shown now (HTML), without repeats. */
-fun mapAttributions(map: MapLibreMap?): List<String> {
+/** One credit (HTML) and whether it belongs to a downloaded pack rather than the online tiles. */
+data class MapCredit(val html: String, val offline: Boolean)
+
+/** The attributions of the style's sources as shown now, without repeats; online ones first. */
+fun mapAttributions(map: MapLibreMap?): List<MapCredit> {
     val found = map?.style?.sources.orEmpty()
-        .mapNotNull { runCatching { it.attribution }.getOrNull()?.trim()?.takeIf(String::isNotEmpty) }
+        .mapNotNull { source ->
+            val html = runCatching { source.attribution }.getOrNull()?.trim()?.takeIf(String::isNotEmpty) ?: return@mapNotNull null
+            // Downloaded packs are the sources MapStyles names "photo-<region>" and "map-<region>".
+            MapCredit(html, source.id.startsWith("photo-") || source.id.startsWith("map-"))
+        }
         .distinct()
-    return found.ifEmpty { MapStyles.FALLBACK_ATTRIBUTION }
+        .sortedBy { it.offline }
+    return found.ifEmpty { MapStyles.FALLBACK_ATTRIBUTION.map { MapCredit(it, offline = false) } }
 }
 
 @Composable
-fun MapAttributionDialog(attributions: List<String>, onDismiss: () -> Unit) {
+fun MapAttributionDialog(attributions: List<MapCredit>, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.map_attribution)) },
@@ -69,11 +77,22 @@ fun MapAttributionDialog(attributions: List<String>, onDismiss: () -> Unit) {
 
 /** The credits, links underlined in the text colour (no accent hue), then the map engine. */
 @Composable
-fun MapAttributionList(attributions: List<String>) {
+fun MapAttributionList(attributions: List<MapCredit>) {
     val links = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.onSurface, textDecoration = TextDecoration.Underline))
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        attributions.forEach { html ->
-            Text(AnnotatedString.fromHtml(html, linkStyles = links), style = MaterialTheme.typography.bodyMedium)
+        // A small "online" / "offline" over each credit when both kinds are on the map.
+        val tagged = attributions.any { it.offline }
+        attributions.forEach { credit ->
+            Column {
+                if (tagged) {
+                    Text(
+                        stringResource(if (credit.offline) R.string.map_credit_offline else R.string.map_credit_online),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(AnnotatedString.fromHtml(credit.html, linkStyles = links), style = MaterialTheme.typography.bodyMedium)
+            }
         }
         HorizontalDivider()
         Text(

@@ -135,7 +135,7 @@ fun MapTargetScreen(
     val online = remember { !Stealth.blocksNetwork && networkUp(context) }
     var viewCovered by remember { mutableStateOf(false) }
     var viewRegion by remember { mutableStateOf<String?>(null) }
-    var attributions by remember { mutableStateOf<List<String>?>(null) }
+    var attributions by remember { mutableStateOf<List<MapCredit>?>(null) }
     LaunchedEffect(Unit) { OfflineMaps.refresh() }
 
     fun putShooter(p: GeoPoint, from: ShooterFrom) {
