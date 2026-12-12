@@ -242,14 +242,12 @@ fun MapTargetScreen(
                         onClick = { attributions = mapAttributions(map) },
                         modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
                     )
-                    Column(
+                    // The credit sits left of the GPS button, so the button never moves between layers.
+                    Row(
                         Modifier.align(Alignment.BottomEnd).padding(12.dp),
-                        horizontalAlignment = Alignment.End,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        FilledTonalIconButton(onClick = { locate(move = true) }, modifier = Modifier.size(48.dp)) {
-                            Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
-                        }
                         // EOX asks for a credit in the lower right corner linking back to EOX::Maps; the full
                         // attribution with its links is behind the (i).
                         if (ui.mapLayer != MapLayer.MAP) {
@@ -263,6 +261,9 @@ fun MapTargetScreen(
                                     .clickable { uri.openUri(EOX_MAPS_URL) }
                                     .padding(horizontal = 5.dp, vertical = 1.dp),
                             )
+                        }
+                        FilledTonalIconButton(onClick = { locate(move = true) }, modifier = Modifier.size(48.dp)) {
+                            Icon(Icons.Filled.LocationOn, contentDescription = stringResource(R.string.map_shooter_gps))
                         }
                     }
                 }
