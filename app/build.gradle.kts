@@ -122,7 +122,7 @@ dependencies {
     // 4,100 phones, tablets, TVs and Chromebooks (build 565). OpenGL ES runs everywhere and is ~2 MB smaller.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
