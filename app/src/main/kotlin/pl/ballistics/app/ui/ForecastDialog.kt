@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -219,6 +220,7 @@ fun ForecastDialog(
         },
         confirmButton = {
             FilledTonalButton(
+                shapes = ButtonDefaults.shapes(),
                 enabled = summary != null,
                 onClick = {
                     val s = summary ?: return@FilledTonalButton
@@ -235,7 +237,7 @@ fun ForecastDialog(
                 },
             ) { Text(stringResource(R.string.action_use)) }
         },
-        dismissButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 
     if (help) {
@@ -243,7 +245,7 @@ fun ForecastDialog(
             onDismissRequest = { help = false },
             title = { Text(stringResource(R.string.title_forecast)) },
             text = { Text(stringResource(R.string.forecast_help), Modifier.verticalScroll(rememberScrollState())) },
-            confirmButton = { FilledTonalButton(onClick = { help = false }) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { help = false }) { Text(stringResource(R.string.action_ok)) } },
         )
     }
     if (unsteadyInfo) {
@@ -251,7 +253,7 @@ fun ForecastDialog(
             onDismissRequest = { unsteadyInfo = false },
             icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
             text = { Text(stringResource(R.string.forecast_unsteady)) },
-            confirmButton = { FilledTonalButton(onClick = { unsteadyInfo = false }) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { unsteadyInfo = false }) { Text(stringResource(R.string.action_ok)) } },
         )
     }
 }
@@ -544,6 +546,6 @@ private fun AtmosphereSwitch(s: WindSummary, checked: Boolean, qnh: Boolean, onC
                 Text(values, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Switch(checked = checked, onCheckedChange = onChange)
+        AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }

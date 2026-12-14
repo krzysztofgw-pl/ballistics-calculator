@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,7 +46,7 @@ fun SuggestBulletDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.suggest_title)) },
             text = { Text(stringResource(R.string.suggest_sign_in)) },
-            confirmButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
         )
         return
     }
@@ -85,7 +86,7 @@ fun SuggestBulletDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.suggest_title)) },
             text = { Text(stringResource(R.string.suggest_sent)) },
-            confirmButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_ok)) } },
         )
         return
     }
@@ -138,6 +139,7 @@ fun SuggestBulletDialog(
         },
         confirmButton = {
             FilledTonalButton(
+                shapes = ButtonDefaults.shapes(),
                 enabled = problems.isEmpty() && !sending,
                 onClick = {
                     sending = true
@@ -150,7 +152,7 @@ fun SuggestBulletDialog(
                 },
             ) { Text(stringResource(if (sending) R.string.suggest_sending else R.string.suggest_send)) }
         },
-        dismissButton = { FilledTonalButton(onClick = onDismiss, enabled = !sending) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss, enabled = !sending) { Text(stringResource(R.string.action_cancel)) } },
     )
 }
 

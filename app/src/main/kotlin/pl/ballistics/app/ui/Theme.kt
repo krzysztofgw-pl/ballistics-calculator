@@ -6,7 +6,10 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.CardColors
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -16,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.CardShade
 import pl.ballistics.app.data.ThemeMode
 import pl.ballistics.app.data.UiSettings
@@ -28,10 +32,23 @@ fun BallisticsTheme(ui: UiSettings = UiSettings(), content: @Composable () -> Un
     val dark = isDarkTheme(ui.theme)
     val colors = colorScheme(LocalContext.current, dark)
     val shade = if (dark) ui.cardShadeDark else ui.cardShadeLight
-    MaterialTheme(colorScheme = colors) {
+    MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = AppShapes) {
         CompositionLocalProvider(LocalSectionColor provides shade.color(colors), content = content)
     }
 }
+
+/**
+ * Material 3 Expressive corners: rounder than the M3 defaults. Small things (text fields, chips) keep
+ * theirs; cards, sheets and dialogs get softer. Section cards use [SectionCardShape].
+ */
+val AppShapes = Shapes(
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
+
+/** The top-level section cards: as round as M3 Expressive's large-increased containers. */
+val SectionCardShape = RoundedCornerShape(24.dp)
 
 /** The app's colours: the wallpaper's on Android 12 and later, Material's defaults before. */
 fun colorScheme(context: Context, dark: Boolean): ColorScheme = when {

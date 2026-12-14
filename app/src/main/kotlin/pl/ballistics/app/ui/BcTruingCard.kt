@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -133,7 +134,7 @@ fun BcTruingCard(
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.titleMedium,
                 )
-                FilledTonalButton(onClick = { asking = true }) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { asking = true }) {
                     Icon(Icons.Filled.Check, contentDescription = null)
                     Text(stringResource(R.string.action_apply_to_load))
                 }
@@ -196,7 +197,7 @@ private fun SaveBcDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(onClick = {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                 onSaveAmmo(ammo.copy(bc = newBc))
                 Toast.makeText(context, context.getString(R.string.toast_bc_saved, newBc, ammo.name), Toast.LENGTH_SHORT).show()
                 onDismiss()
@@ -204,8 +205,8 @@ private fun SaveBcDialog(
         },
         dismissButton = {
             Row {
-                FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                FilledTonalButton(onClick = {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                     onAddAmmoCopy(ammo, ammo.copy(id = newId(), name = copyName, bc = newBc))
                     Toast.makeText(context, context.getString(R.string.toast_bc_copy_saved, copyName), Toast.LENGTH_SHORT).show()
                     onDismiss()

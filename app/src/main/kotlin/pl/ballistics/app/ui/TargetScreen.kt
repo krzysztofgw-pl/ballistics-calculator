@@ -3,6 +3,7 @@ package pl.ballistics.app.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxSize
@@ -581,10 +582,10 @@ private fun AdviceText(text: String, color: Color = Color.Unspecified, align: Te
 private fun ReticleChip(selected: Reticle, onSelect: (Reticle) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        FilledTonalButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { open = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
             Text(stringResource(selected.family) + " ▾", style = MaterialTheme.typography.labelLarge)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
             Reticles.families(selected.unit).flatMap { Reticles.variants(it) }.distinctBy { it.id }.forEach { r ->
                 val both = Reticles.variants(r).size > 1
                 DropdownMenuItem(

@@ -404,10 +404,10 @@ private fun StripButton(
     onClick: () -> Unit,
 ) {
     FilledTonalButton(
+        shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(12.dp), pressedShape = RoundedCornerShape(8.dp)),
         onClick = onClick,
         enabled = enabled,
         colors = colors,
-        shape = RoundedCornerShape(12.dp),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
         modifier = modifier.height(52.dp),
     ) {
@@ -467,6 +467,7 @@ private fun ModifyLayers(state: OfflineMaps.State, region: OfflineMaps.Region, o
             )
         }
         FilledTonalButton(
+            shapes = ButtonDefaults.shapes(),
             enabled = (add.isNotEmpty() || remove.isNotEmpty()) && chosen.isNotEmpty() && net <= free && (add.isEmpty() || !Stealth.blocksNetwork),
             onClick = {
                 OfflineMaps.delete(region.id, remove)
@@ -713,6 +714,7 @@ private fun AddRegionCard(state: OfflineMaps.State, region: OfflineMaps.Region, 
                     )
                 }
                 FilledTonalButton(
+                    shapes = ButtonDefaults.shapes(),
                     enabled = chosen.isNotEmpty() && need <= free && !Stealth.blocksNetwork && !downloading,
                     onClick = { onDownload(chosen) },
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),

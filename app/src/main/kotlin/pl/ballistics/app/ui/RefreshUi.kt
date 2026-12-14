@@ -100,7 +100,7 @@ fun RefreshConditionsButton(
     val now = minuteClock()
     var details by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalButton(enabled = !state.running, onClick = { withPermission(onRefresh) }, modifier = Modifier.fillMaxWidth()) {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !state.running, onClick = { withPermission(onRefresh) }, modifier = Modifier.fillMaxWidth()) {
             if (state.running) CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
             else Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -149,6 +149,7 @@ fun RefreshChip(
     val time = state.lastMs.takeIf { it > 0 }?.let { refreshTime(it, now) }
     Box(modifier) {
         FilledTonalButton(
+            shapes = ButtonDefaults.shapes(),
             onClick = { if (state.lastMs == 0L || state.outcome == null && !state.running) withPermission(onRefresh) else details = true },
             colors = colors,
             contentPadding = PaddingValues(horizontal = 12.dp),
@@ -179,7 +180,7 @@ private fun RefreshDetails(
     onUndo: () -> Unit,
 ) {
     val outcome = state.outcome
-    DropdownMenu(expanded = open, onDismissRequest = onClose) {
+    DropdownMenu(expanded = open, onDismissRequest = onClose, shape = MaterialTheme.shapes.medium) {
         Column(Modifier.widthIn(min = 220.dp).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (outcome != null) {
                 for (item in Item.entries) {
@@ -193,8 +194,8 @@ private fun RefreshDetails(
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                if (outcome != null) FilledTonalButton(onClick = { onUndo(); onClose() }) { Text(stringResource(R.string.action_undo)) }
-                FilledTonalButton(enabled = !state.running, onClick = { onRefresh(); onClose() }) { Text(stringResource(R.string.action_refresh)) }
+                if (outcome != null) FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onUndo(); onClose() }) { Text(stringResource(R.string.action_undo)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !state.running, onClick = { onRefresh(); onClose() }) { Text(stringResource(R.string.action_refresh)) }
             }
         }
     }

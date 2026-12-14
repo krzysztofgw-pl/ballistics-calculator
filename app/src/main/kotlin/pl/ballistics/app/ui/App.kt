@@ -28,8 +28,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.ShortNavigationBar
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -301,9 +301,9 @@ fun App(vm: MainViewModel = viewModel()) {
                 // Sub-tabs sit right above the main tabs, within reach of the thumb.
                 if (tab == TARGET_TAB && !data.ui.subTabsAtTop) targetTabs()
                 if (!data.ui.tabsAtTop) {
-                    NavigationBar {
+                    ShortNavigationBar {
                         tabs.forEachIndexed { index, t ->
-                            NavigationBarItem(
+                            ShortNavigationBarItem(
                                 selected = tab == index,
                                 onClick = { if (tab == index && index == DOPE_TAB) dopeDetails = !dopeDetails else openTab(index) },
                                 icon = { TabIcon(t, index, suppressorOn) },

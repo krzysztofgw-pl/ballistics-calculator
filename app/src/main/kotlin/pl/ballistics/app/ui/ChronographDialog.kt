@@ -14,6 +14,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -81,7 +82,7 @@ fun ChronographDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(R.string.title_chronograph)) },
             text = { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) { CircularProgressIndicator() } },
-            confirmButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
         )
         is ChronographImportState.Failed -> AlertDialog(
             onDismissRequest = onDismiss,
@@ -97,7 +98,7 @@ fun ChronographDialog(
                     ),
                 )
             },
-            confirmButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+            confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
         )
         is ChronographImportState.Loaded -> SeriesDialog(state.series, data, onApply, onDismiss)
     }
@@ -242,7 +243,7 @@ private fun SeriesDialog(
             }
         },
         confirmButton = {
-            FilledTonalButton(enabled = canSave, onClick = {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = canSave, onClick = {
                 val a = ammo ?: return@FilledTonalButton
                 onApply(weaponId, a.id, f1(newVelocity!!), f1(stats!!.sd), forRifle && weapon != null, null)
                 Toast.makeText(context, context.getString(R.string.toast_chrono_saved, f1(newVelocity), a.name), Toast.LENGTH_SHORT).show()
@@ -251,9 +252,9 @@ private fun SeriesDialog(
         },
         dismissButton = {
             Row {
-                FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
                 val copyName = ammo?.let { stringResource(R.string.chrono_copy_name, it.name, f1(newVelocity ?: 0.0)) }
-                FilledTonalButton(enabled = canSave, onClick = {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = canSave, onClick = {
                     onApply(weaponId, ammo!!.id, f1(newVelocity!!), f1(stats!!.sd), forRifle && weapon != null, copyName)
                     Toast.makeText(context, context.getString(R.string.toast_bc_copy_saved, copyName), Toast.LENGTH_SHORT).show()
                     onDismiss()
@@ -350,10 +351,10 @@ fun ManualVelocityDialog(onDone: (ShotSeries) -> Unit, onDismiss: () -> Unit) {
         },
         confirmButton = {
             val all = values + numbers(input)
-            FilledTonalButton(enabled = all.isNotEmpty(), onClick = {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = all.isNotEmpty(), onClick = {
                 onDone(ShotSeries(Chronograph.OTHER, null, unit, all.mapIndexed { i, v -> Shot(i + 1, v * unit.mps) }))
             }) { Text(stringResource(R.string.action_next)) }
         },
-        dismissButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

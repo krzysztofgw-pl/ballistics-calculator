@@ -138,7 +138,7 @@ fun WatchPressureButton(
                 else Icon(ImageVector.vectorResource(R.drawable.ic_watch), contentDescription = text, modifier = Modifier.size(ButtonDefaults.IconSize))
             }
         } else {
-            FilledTonalButton(enabled = job == null, modifier = Modifier.weight(1f), onClick = read) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = job == null, modifier = Modifier.weight(1f), onClick = read) {
                 if (job != null) {
                     CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
                 } else {
@@ -152,7 +152,7 @@ fun WatchPressureButton(
     }
     if (showError) {
         error?.let { shown ->
-            val close = @Composable { FilledTonalButton(onClick = { showError = false }) { Text(stringResource(R.string.action_close)) } }
+            val close = @Composable { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { showError = false }) { Text(stringResource(R.string.action_close)) } }
             AlertDialog(
                 onDismissRequest = { showError = false },
                 icon = { Icon(Icons.Filled.Warning, contentDescription = null) },
@@ -161,11 +161,11 @@ fun WatchPressureButton(
                 confirmButton = {
                     when (shown.fix) {
                         null -> close()
-                        WatchFix.InstallGarminConnect -> FilledTonalButton(onClick = {
+                        WatchFix.InstallGarminConnect -> FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                             showError = false
                             GarminPressure.openGarminConnectInPlayStore(context)
                         }) { Text(stringResource(R.string.action_install_garmin_connect)) }
-                        WatchFix.InstallWatchApp -> FilledTonalButton(onClick = {
+                        WatchFix.InstallWatchApp -> FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                             showError = false
                             scope.launch {
                                 if (!GarminPressure.openWatchAppInStore(context)) {
@@ -189,7 +189,7 @@ fun WatchPressureButton(
             title = { Text(stringResource(R.string.watch_rating_title)) },
             text = { Text(stringResource(R.string.watch_rating_text)) },
             confirmButton = {
-                FilledTonalButton(onClick = {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                     askRating = false
                     answerRating(context, later = false)
                     scope.launch {
@@ -201,11 +201,11 @@ fun WatchPressureButton(
             },
             dismissButton = {
                 Row {
-                    FilledTonalButton(onClick = {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         askRating = false
                         answerRating(context, later = false)
                     }) { Text(stringResource(R.string.action_no_thanks)) }
-                    FilledTonalButton(onClick = {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                         askRating = false
                         answerRating(context, later = true)
                     }) { Text(stringResource(R.string.action_later)) }
@@ -247,7 +247,7 @@ fun PhonePressureButton(
         }
         return
     }
-    FilledTonalButton(enabled = job == null, modifier = modifier, onClick = read) {
+    FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = job == null, modifier = modifier, onClick = read) {
         if (job != null) {
             CircularProgressIndicator(Modifier.size(ButtonDefaults.IconSize), strokeWidth = 2.dp)
         } else {

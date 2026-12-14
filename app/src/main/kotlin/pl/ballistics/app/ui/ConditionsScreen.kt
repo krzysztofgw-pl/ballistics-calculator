@@ -346,7 +346,7 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
     }
 
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        FilledTonalButton(enabled = !reading, modifier = Modifier.fillMaxWidth(), onClick = {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !reading, modifier = Modifier.fillMaxWidth(), onClick = {
             if (Stealth.blocksLocation && (source == AltitudeSource.GPS || Stealth.blocksNetwork)) {
                 toast(R.string.stealth_location_blocked)
                 return@FilledTonalButton
@@ -408,9 +408,9 @@ private fun LatitudeInput(i: Conditions, update: ((Conditions) -> Conditions) ->
 @Composable
 private fun TileButton(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     FilledTonalButton(
+        shapes = ButtonDefaults.shapes(shape = RoundedCornerShape(16.dp), pressedShape = RoundedCornerShape(8.dp)),
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp),
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {

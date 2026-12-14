@@ -327,6 +327,7 @@ fun MapTargetScreen(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val ready = bearing != null && range != null
                         FilledTonalButton(
+                            shapes = ButtonDefaults.shapes(),
                             enabled = ready,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -336,6 +337,7 @@ fun MapTargetScreen(
                             },
                         ) { Text(stringResource(R.string.map_save_target), maxLines = 1) }
                         FilledTonalButton(
+                            shapes = ButtonDefaults.shapes(),
                             enabled = ready,
                             modifier = Modifier.weight(1f),
                             onClick = { apply(); onClose() },
