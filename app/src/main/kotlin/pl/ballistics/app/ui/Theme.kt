@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.CardShade
+import pl.ballistics.app.data.ColorSource
 import pl.ballistics.app.data.ThemeMode
 import pl.ballistics.app.data.UiSettings
 
@@ -30,7 +31,7 @@ val LocalSectionColor = staticCompositionLocalOf { Color.Unspecified }
 @Composable
 fun BallisticsTheme(ui: UiSettings = UiSettings(), content: @Composable () -> Unit) {
     val dark = isDarkTheme(ui.theme)
-    val colors = colorScheme(LocalContext.current, dark)
+    val colors = colorScheme(LocalContext.current, dark, ui.colors)
     val shade = if (dark) ui.cardShadeDark else ui.cardShadeLight
     MaterialExpressiveTheme(colorScheme = colors, motionScheme = MotionScheme.expressive(), shapes = AppShapes) {
         CompositionLocalProvider(LocalSectionColor provides shade.color(colors), content = content)
@@ -50,12 +51,19 @@ val AppShapes = Shapes(
 /** The top-level section cards: as round as M3 Expressive's large-increased containers. */
 val SectionCardShape = RoundedCornerShape(24.dp)
 
-/** The app's colours: the wallpaper's on Android 12 and later, Material's defaults before. */
-fun colorScheme(context: Context, dark: Boolean): ColorScheme = when {
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    dark -> darkColorScheme()
-    else -> lightColorScheme()
+/**
+ * The app's colours. System: the wallpaper's on Android 12 and later, Material's defaults before.
+ * Neutral and KGW Labs are fixed palettes, the same on every phone.
+ */
+fun colorScheme(context: Context, dark: Boolean, source: ColorSource = ColorSource.SYSTEM): ColorScheme = when (source) {
+    ColorSource.NEUTRAL -> if (dark) NeutralDark else NeutralLight
+    ColorSource.KGW -> if (dark) KgwDark else KgwLight
+    ColorSource.SYSTEM -> when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        dark -> darkColorScheme()
+        else -> lightColorScheme()
+    }
 }
 
 fun CardShade.color(colors: ColorScheme): Color = when (this) {

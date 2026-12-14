@@ -1,6 +1,7 @@
 package pl.ballistics.app.ui
 
 import pl.ballistics.app.data.CardShade
+import pl.ballistics.app.data.ColorSource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -241,7 +242,7 @@ fun SettingsScreen(
                         }
                         if (mode != ThemeMode.SYSTEM) {
                             val dark = mode == ThemeMode.DARK
-                            val scheme = remember(dark) { colorScheme(context, dark) }
+                            val scheme = remember(dark, ui.colors) { colorScheme(context, dark, ui.colors) }
                             ChoiceButton(
                                 if (dark) ui.cardShadeDark else ui.cardShadeLight,
                                 CardShade.entries,
@@ -251,6 +252,15 @@ fun SettingsScreen(
                         }
                     }
                 }
+                // Each option previews its primary colour on its page, in the theme now shown.
+                val darkNow = isDarkTheme(ui.theme)
+                Choice(
+                    stringResource(R.string.label_colors),
+                    ui.colors,
+                    ColorSource.entries,
+                    name = { stringResource(it.label) },
+                    swatch = { src -> colorScheme(context, darkNow, src).let { it.surface to it.primary } },
+                ) { src -> onUi { it.copy(colors = src) } }
                 SwitchRow(stringResource(R.string.label_keep_screen_on), ui.keepScreenOn) { v -> onUi { it.copy(keepScreenOn = v) } }
                 SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
                 SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }

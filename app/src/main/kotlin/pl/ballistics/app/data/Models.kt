@@ -249,6 +249,16 @@ enum class ThemeMode(@StringRes val label: Int) {
     DARK(R.string.theme_dark),
 }
 
+/** Where the app's colours come from. */
+enum class ColorSource(@StringRes val label: Int) {
+    /** The phone's Material You colours (Android 12 and later; Material's defaults before). */
+    SYSTEM(R.string.colors_system),
+    /** Greys only. */
+    NEUTRAL(R.string.colors_neutral),
+    /** Built from the orange of the KGW Labs logo. */
+    KGW(R.string.colors_kgw),
+}
+
 /** How far the section cards stand out from the page, from the strongest; one of Material's surface container tones. */
 enum class CardShade(@StringRes val label: Int) {
     STRONG(R.string.card_shade_strong),
@@ -262,6 +272,7 @@ enum class CardShade(@StringRes val label: Int) {
 @Serializable
 data class UiSettings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    val colors: ColorSource = ColorSource.SYSTEM,
     /** Section card background in the light theme. */
     val cardShadeLight: CardShade = CardShade.SUBTLE,
     /** Section card background in the dark theme. */
