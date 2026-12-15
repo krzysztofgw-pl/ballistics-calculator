@@ -147,15 +147,18 @@ fun SettingsScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenProfiles, modifier = Modifier.fillMaxWidth()) {
+            // Profiles and offline maps: the two screens Settings opens, side by side.
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenProfiles, modifier = Modifier.weight(1f)) {
                 Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_profiles))
             }
-            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenOfflineMaps, modifier = Modifier.weight(1f)) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_offline), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.offline_maps))
+            }
             }
 
             Section(stringResource(R.string.section_ballistic_model)) {
@@ -198,60 +201,48 @@ fun SettingsScreen(
                 Choice(
                     stringResource(R.string.label_altitude_source), ui.altitudeSource, AltitudeSource.entries,
                     name = { stringResource(it.label) },
+                    minButtonWidth = SOURCE_BUTTON_WIDTH,
                 ) { source -> onUi { it.copy(altitudeSource = source) } }
                 // Same order as on Conditions: pressure, altitude, then the latitude below them.
-                Row(
-                    Modifier.fillMaxWidth().clickable { onUi { it.copy(locationSetsLatitude = !it.locationSetsLatitude) } },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.label_latitude_from_location), Modifier.weight(1f))
-                    Checkbox(checked = ui.locationSetsLatitude, onCheckedChange = { v -> onUi { it.copy(locationSetsLatitude = v) } })
+                SwitchRow(stringResource(R.string.label_latitude_from_location), ui.locationSetsLatitude) { v ->
+                    onUi { it.copy(locationSetsLatitude = v) }
                 }
+            }
+
+            // Everything the Refresh conditions button does, and whether it runs by itself on start.
+            Section(stringResource(R.string.section_refresh)) {
                 TwoOptions(
                     stringResource(R.string.label_forecast_direction),
                     stringResource(R.string.option_clock), stringResource(R.string.option_true),
                     !ui.forecastTrueBearing,
                 ) { clock -> onUi { it.copy(forecastTrueBearing = !clock) } }
-                // Refresh conditions: what the forecast fills, and whether the app refreshes by itself on start.
                 SwitchRow(stringResource(R.string.label_forecast_fill_atmosphere), ui.forecastFillAtmosphere) { v ->
                     onUi { it.copy(forecastFillAtmosphere = v) }
                 }
-                SwitchRow(stringResource(R.string.label_refresh_on_start), ui.refreshOnStart) { v -> onUi { it.copy(refreshOnStart = v) } }
+                SwitchRow(stringResource(R.string.label_highlight_refreshed), ui.highlightRefreshed) { v -> onUi { it.copy(highlightRefreshed = v) } }
+                // Off, or on start when the conditions are older than 1, 3 or 6 hours: one row for the switch and the age.
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.label_refresh_older_than), Modifier.weight(1f).padding(end = 8.dp))
-                    ConnectedOptions(listOf(1, 3, 6), ui.refreshMaxAgeHours, { stringResource(R.string.hours_short, it) }) { h ->
-                        onUi { it.copy(refreshMaxAgeHours = h) }
+                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                        Text(stringResource(R.string.label_refresh_on_start_short))
+                        Text(
+                            stringResource(R.string.label_refresh_older_than),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
+                    ConnectedOptions(
+                        listOf(0, 1, 3, 6),
+                        if (ui.refreshOnStart) ui.refreshMaxAgeHours else 0,
+                        { if (it == 0) stringResource(R.string.option_off) else stringResource(R.string.hours_short, it) },
+                    ) { h -> onUi { if (h == 0) it.copy(refreshOnStart = false) else it.copy(refreshOnStart = true, refreshMaxAgeHours = h) } }
                 }
             }
 
             StealthSettings(ui.pressureSource == PressureSource.GARMIN, onOpenStealth)
 
-            Section(stringResource(R.string.section_display)) {
-                // Light and Dark each carry the card shade of that theme; the previews show each in its own theme's colours.
+            Section(stringResource(R.string.section_appearance)) {
                 val context = LocalContext.current
-                ThemeMode.entries.forEach { mode ->
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        // Only the radio and its label pick the theme; the shade button beside them leaves it as it is.
-                        Row(
-                            Modifier.weight(1f).clickable { onUi { it.copy(theme = mode) } },
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = ui.theme == mode, onClick = { onUi { it.copy(theme = mode) } })
-                            Text(stringResource(mode.label))
-                        }
-                        if (mode != ThemeMode.SYSTEM) {
-                            val dark = mode == ThemeMode.DARK
-                            val scheme = remember(dark, ui.colors) { colorScheme(context, dark, ui.colors) }
-                            ChoiceButton(
-                                if (dark) ui.cardShadeDark else ui.cardShadeLight,
-                                CardShade.entries,
-                                name = { stringResource(it.label) },
-                                swatch = { scheme.surface to it.color(scheme) },
-                            ) { shade -> onUi { if (dark) it.copy(cardShadeDark = shade) else it.copy(cardShadeLight = shade) } }
-                        }
-                    }
-                }
+                ThemeRow(ui.theme) { mode -> onUi { it.copy(theme = mode) } }
                 // Each option previews its primary colour on its page, in the theme now shown.
                 val darkNow = isDarkTheme(ui.theme)
                 Choice(
@@ -260,13 +251,26 @@ fun SettingsScreen(
                     ColorSource.entries,
                     name = { stringResource(it.label) },
                     swatch = { src -> colorScheme(context, darkNow, src).let { it.surface to it.primary } },
+                    minButtonWidth = SOURCE_BUTTON_WIDTH,
                 ) { src -> onUi { it.copy(colors = src) } }
+                // The card shade is kept per light and dark theme; this row sets the one now shown.
+                val scheme = remember(darkNow, ui.colors) { colorScheme(context, darkNow, ui.colors) }
+                Choice(
+                    stringResource(R.string.label_card_shade),
+                    if (darkNow) ui.cardShadeDark else ui.cardShadeLight,
+                    CardShade.entries,
+                    name = { stringResource(it.label) },
+                    swatch = { scheme.surface to it.color(scheme) },
+                    minButtonWidth = SOURCE_BUTTON_WIDTH,
+                ) { shade -> onUi { if (darkNow) it.copy(cardShadeDark = shade) else it.copy(cardShadeLight = shade) } }
                 SwitchRow(stringResource(R.string.label_keep_screen_on), ui.keepScreenOn) { v -> onUi { it.copy(keepScreenOn = v) } }
-                SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
-                SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }
-                SwitchRow(stringResource(R.string.label_highlight_refreshed), ui.highlightRefreshed) { v -> onUi { it.copy(highlightRefreshed = v) } }
                 Placement(stringResource(R.string.label_tabs), ui.tabsAtTop) { v -> onUi { it.copy(tabsAtTop = v) } }
                 Placement(stringResource(R.string.label_sub_tabs), ui.subTabsAtTop) { v -> onUi { it.copy(subTabsAtTop = v) } }
+            }
+
+            Section(stringResource(R.string.section_target_tab)) {
+                SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
+                SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }
                 // The switch turns all charts on or off; the arrow opens the list of single charts.
                 var chartsOpen by rememberSaveable { mutableStateOf(false) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -343,12 +347,8 @@ fun SettingsScreen(
                 if (stealthOn && sync !is SyncState.Unavailable) {
                     Text(stringResource(R.string.sync_paused_stealth), style = MaterialTheme.typography.bodyMedium)
                 } else when (sync) {
-                    SyncState.Unavailable -> Unit
-                    SyncState.SignedOut -> GoogleButton(stringResource(R.string.action_sign_in_google)) {
-                        scope.launch {
-                            onSignIn(context)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
-                        }
-                    }
+                    // Signed out, the Google button sits in the row with Export and Import below.
+                    SyncState.Unavailable, SyncState.SignedOut -> Unit
                     is SyncState.SignedIn -> SignedInRow(sync, onSignOut) {
                         scope.launch {
                             val error = onDeleteAccount(context)
@@ -356,7 +356,14 @@ fun SettingsScreen(
                         }
                     }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (sync == SyncState.SignedOut && !stealthOn) {
+                        GoogleButton(stringResource(R.string.action_sign_in_google)) {
+                            scope.launch {
+                                onSignIn(context)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+                            }
+                        }
+                    }
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { exportLauncher.launch("ballistics-${LocalDate.now()}.json") }) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_export), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
@@ -380,18 +387,22 @@ fun SettingsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Star, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_rate_app))
                     }
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.shareApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.shareApp() }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Share, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_share_app))
                     }
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(PRIVACY_POLICY_URL) }, modifier = Modifier.weight(1f)) {
+                        Icon(ImageVector.vectorResource(R.drawable.ic_privacy), null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(R.string.action_privacy_short))
+                    }
                 }
-                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(PRIVACY_POLICY_URL) }) { Text(stringResource(R.string.action_privacy_policy)) }
                 if (BuildConfig.SELF_UPDATE) {
                     SwitchRow(stringResource(R.string.label_check_update_on_start), ui.checkUpdateOnStart) { v ->
                         onUi { it.copy(checkUpdateOnStart = v) }
@@ -399,6 +410,17 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+/** Follow the system, Light or Dark, as one connected group. */
+@Composable
+private fun ThemeRow(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.label_theme), Modifier.weight(1f).padding(end = 8.dp))
+        ConnectedOptions(ThemeMode.entries, selected, {
+            stringResource(if (it == ThemeMode.SYSTEM) R.string.colors_system else it.label)
+        }, onSelect)
     }
 }
 
