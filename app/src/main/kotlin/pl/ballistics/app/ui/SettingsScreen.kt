@@ -387,17 +387,17 @@ fun SettingsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Star, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_rate_app))
                     }
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.shareApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.shareApp() }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Share, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_share_app))
                     }
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(PRIVACY_POLICY_URL) }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(PRIVACY_POLICY_URL) }, modifier = Modifier.weight(1f)) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_privacy), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_privacy_short))
