@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Checkbox
@@ -205,7 +206,7 @@ private fun ShotAngleCamera(onDismiss: () -> Unit, onAngle: (Double) -> Unit) {
                 // Calibrate on the left, the shutter in the middle under the thumb, help on the right.
                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                     Column(Modifier.align(Alignment.CenterStart), horizontalAlignment = Alignment.CenterHorizontally) {
-                        FilledTonalButton(onClick = {
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                             val now = axis ?: return@FilledTonalButton
                             val first = firstAim
                             if (first == null) {
@@ -302,7 +303,7 @@ private fun CalibrationHelp(calibration: String, hidden: Boolean, onClose: (hide
                 }
             }
         },
-        confirmButton = { FilledTonalButton(onClick = { onClose(hide) }) { Text(stringResource(R.string.action_close)) } },
+        confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onClose(hide) }) { Text(stringResource(R.string.action_close)) } },
     )
 }
 

@@ -147,7 +147,7 @@ fun RifleScreen(
                         Icon(ImageVector.vectorResource(R.drawable.ic_suppressor), contentDescription = null)
                         Spacer(Modifier.width(12.dp))
                         Text(stringResource(R.string.label_suppressor), Modifier.weight(1f))
-                        Switch(checked = w.suppressorMounted, onCheckedChange = { v -> onUpdateWeapon { it.copy(suppressorMounted = v) } })
+                        AppSwitch(checked = w.suppressorMounted, onCheckedChange = { v -> onUpdateWeapon { it.copy(suppressorMounted = v) } })
                     }
                     w.suppressorShift()?.let { (up, right) ->
                         Text(
@@ -182,7 +182,7 @@ private fun ChronographButton(onOpen: (android.net.Uri) -> Unit, onType: () -> U
     ) { uri -> if (uri != null) onOpen(uri) }
     Box {
         IconLabelButton(ImageVector.vectorResource(R.drawable.ic_chronograph), stringResource(R.string.action_chronograph)) { menu = true }
-        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = MaterialTheme.shapes.medium) {
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.action_open_chrono_file)) },
                 leadingIcon = { Icon(ImageVector.vectorResource(R.drawable.ic_import), null) },
@@ -236,7 +236,7 @@ private fun <T> Picker(
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = open) },
                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
             )
-            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            ExposedDropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
                 options.forEach { option ->
                     DropdownMenuItem(
                         text = { Text(name(option)) },
@@ -253,7 +253,7 @@ private fun <T> Picker(
 
 @Composable
 private fun IconLabelButton(icon: ImageVector, label: String, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick) {
+    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onClick) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(label, maxLines = 1)

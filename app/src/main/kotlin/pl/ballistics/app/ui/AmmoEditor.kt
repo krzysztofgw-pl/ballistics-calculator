@@ -88,8 +88,8 @@ fun AmmoEditor(
     ) {
         Section(stringResource(R.string.section_data_source)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = { picker = Picker.FACTORY }) { Text(stringResource(R.string.action_factory_load)) }
-                FilledTonalButton(onClick = { picker = Picker.BULLET }) { Text(stringResource(R.string.action_bullet)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { picker = Picker.FACTORY }) { Text(stringResource(R.string.action_factory_load)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { picker = Picker.BULLET }) { Text(stringResource(R.string.action_bullet)) }
             }
         }
 
@@ -123,7 +123,7 @@ fun AmmoEditor(
             }
             NumberField(stringResource(R.string.label_bullet_length), a.lengthMm, "mm", optional = true) { a = a.copy(lengthMm = it) }
             if (a.dragType != DragType.CUSTOM) {
-                FilledTonalButton(onClick = { suggesting = true }) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { suggesting = true }) {
                     Icon(ImageVector.vectorResource(R.drawable.ic_suggest_bullet), null, Modifier.size(ButtonDefaults.IconSize))
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.action_suggest_bullet))
@@ -272,6 +272,6 @@ private fun <T> LibraryDialog(
                 }
             }
         },
-        confirmButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }

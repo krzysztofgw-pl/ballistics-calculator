@@ -1,6 +1,7 @@
 package pl.ballistics.app.ui
 
 import pl.ballistics.app.data.CardShade
+import pl.ballistics.app.data.ColorSource
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -13,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -147,12 +147,12 @@ fun SettingsScreen(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FilledTonalButton(onClick = onOpenProfiles, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenProfiles, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Person, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.action_profiles))
             }
-            FilledTonalButton(onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpenOfflineMaps, modifier = Modifier.fillMaxWidth()) {
                 Icon(ImageVector.vectorResource(R.drawable.ic_offline), contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text(stringResource(R.string.offline_maps))
@@ -217,14 +217,10 @@ fun SettingsScreen(
                     onUi { it.copy(forecastFillAtmosphere = v) }
                 }
                 SwitchRow(stringResource(R.string.label_refresh_on_start), ui.refreshOnStart) { v -> onUi { it.copy(refreshOnStart = v) } }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.label_refresh_older_than), Modifier.weight(1f))
-                    for (h in listOf(1, 3, 6)) {
-                        FilterChip(
-                            selected = ui.refreshMaxAgeHours == h,
-                            onClick = { onUi { it.copy(refreshMaxAgeHours = h) } },
-                            label = { Text(stringResource(R.string.hours_short, h)) },
-                        )
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.label_refresh_older_than), Modifier.weight(1f).padding(end = 8.dp))
+                    ConnectedOptions(listOf(1, 3, 6), ui.refreshMaxAgeHours, { stringResource(R.string.hours_short, it) }) { h ->
+                        onUi { it.copy(refreshMaxAgeHours = h) }
                     }
                 }
             }
@@ -246,7 +242,7 @@ fun SettingsScreen(
                         }
                         if (mode != ThemeMode.SYSTEM) {
                             val dark = mode == ThemeMode.DARK
-                            val scheme = remember(dark) { colorScheme(context, dark) }
+                            val scheme = remember(dark, ui.colors) { colorScheme(context, dark, ui.colors) }
                             ChoiceButton(
                                 if (dark) ui.cardShadeDark else ui.cardShadeLight,
                                 CardShade.entries,
@@ -256,6 +252,15 @@ fun SettingsScreen(
                         }
                     }
                 }
+                // Each option previews its primary colour on its page, in the theme now shown.
+                val darkNow = isDarkTheme(ui.theme)
+                Choice(
+                    stringResource(R.string.label_colors),
+                    ui.colors,
+                    ColorSource.entries,
+                    name = { stringResource(it.label) },
+                    swatch = { src -> colorScheme(context, darkNow, src).let { it.surface to it.primary } },
+                ) { src -> onUi { it.copy(colors = src) } }
                 SwitchRow(stringResource(R.string.label_keep_screen_on), ui.keepScreenOn) { v -> onUi { it.copy(keepScreenOn = v) } }
                 SwitchRow(stringResource(R.string.label_wind_bracket_on_lens), ui.windBracketOnLens) { v -> onUi { it.copy(windBracketOnLens = v) } }
                 SwitchRow(stringResource(R.string.label_wind_flag_on_lens), ui.windFlagOnLens) { v -> onUi { it.copy(windFlagOnLens = v) } }
@@ -283,7 +288,7 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.width(8.dp))
-                    Switch(checked = ui.showCharts, onCheckedChange = { v -> onUi { it.copy(showCharts = v) } })
+                    AppSwitch(checked = ui.showCharts, onCheckedChange = { v -> onUi { it.copy(showCharts = v) } })
                 }
                 if (ui.showCharts && chartsOpen) {
                     Column(Modifier.padding(start = 16.dp)) {
@@ -352,12 +357,12 @@ fun SettingsScreen(
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { exportLauncher.launch("ballistics-${LocalDate.now()}.json") }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { exportLauncher.launch("ballistics-${LocalDate.now()}.json") }) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_export), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_export))
                     }
-                    FilledTonalButton(onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }) {
                         Icon(ImageVector.vectorResource(R.drawable.ic_import), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_import))
@@ -371,22 +376,22 @@ fun SettingsScreen(
                     Text(stringResource(R.string.app_version, version), Modifier.weight(1f))
                     // Store builds are updated by the store.
                     if (BuildConfig.SELF_UPDATE) {
-                        FilledTonalButton(onClick = onCheckUpdate) { Text(stringResource(R.string.action_check_update)) }
+                        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onCheckUpdate) { Text(stringResource(R.string.action_check_update)) }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilledTonalButton(onClick = { context.findActivity()?.rateApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }) {
                         Icon(Icons.Filled.Star, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_rate_app))
                     }
-                    FilledTonalButton(onClick = { context.shareApp() }) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.shareApp() }) {
                         Icon(Icons.Filled.Share, null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_share_app))
                     }
                 }
-                FilledTonalButton(onClick = { context.openUrl(PRIVACY_POLICY_URL) }) { Text(stringResource(R.string.action_privacy_policy)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(PRIVACY_POLICY_URL) }) { Text(stringResource(R.string.action_privacy_policy)) }
                 if (BuildConfig.SELF_UPDATE) {
                     SwitchRow(stringResource(R.string.label_check_update_on_start), ui.checkUpdateOnStart) { v ->
                         onUi { it.copy(checkUpdateOnStart = v) }
@@ -506,14 +511,14 @@ private fun SignedInRow(sync: SyncState.SignedIn, onSignOut: () -> Unit, onDelet
             text = { Text(stringResource(R.string.sign_out_prompt, account)) },
             // The dialog lays these out as Delete account · Cancel · Sign out, wrapping on narrow screens.
             dismissButton = {
-                FilledTonalButton(onClick = { confirm = false; confirmDelete = true }) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { confirm = false; confirmDelete = true }) {
                     Text(stringResource(R.string.action_delete_account), color = MaterialTheme.colorScheme.error)
                 }
             },
             confirmButton = {
                 Row {
-                    FilledTonalButton(onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) }
-                    FilledTonalButton(onClick = { confirm = false; onSignOut() }) { Text(stringResource(R.string.action_sign_out)) }
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { confirm = false }) { Text(stringResource(R.string.action_cancel)) }
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { confirm = false; onSignOut() }) { Text(stringResource(R.string.action_sign_out)) }
                 }
             },
         )
@@ -524,11 +529,11 @@ private fun SignedInRow(sync: SyncState.SignedIn, onSignOut: () -> Unit, onDelet
             title = { Text(stringResource(R.string.action_delete_account)) },
             text = { Text(stringResource(R.string.delete_account_prompt, account)) },
             confirmButton = {
-                FilledTonalButton(onClick = { confirmDelete = false; onDelete() }) {
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { confirmDelete = false; onDelete() }) {
                     Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { FilledTonalButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
+            dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
     }
 }

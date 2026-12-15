@@ -248,14 +248,14 @@ fun StealthDialog(onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            FilledTonalButton(onClick = {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = {
                 val turningOn = !current.on
                 Stealth.set(context, current.copy(on = turningOn))
                 // Once turned on, say that the phone's networks are the user's to switch, unless they asked not to.
                 if (turningOn && Stealth.showNotice(context)) notice = true else onDismiss()
             }) { Text(stringResource(if (current.on) R.string.stealth_turn_off else R.string.stealth_turn_on)) }
         },
-        dismissButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
+        dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_close)) } },
     )
 }
 
@@ -283,7 +283,7 @@ private fun RadioRow(icon: ImageVector, name: Int, on: Boolean?, loud: Boolean, 
             fontWeight = FontWeight.Bold,
             style = MaterialTheme.typography.labelLarge,
         )
-        FilledTonalButton(onClick = onOpen, contentPadding = PaddingValues(horizontal = 12.dp)) {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onOpen, contentPadding = PaddingValues(horizontal = 12.dp)) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize), tint = if (loud) color else LocalContentColor.current)
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(name), maxLines = 1)
@@ -340,7 +340,7 @@ private fun StealthNoticeDialog(onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { FilledTonalButton(onClick = ::close) { Text(stringResource(R.string.action_ok)) } },
+        confirmButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = ::close) { Text(stringResource(R.string.action_ok)) } },
     )
 }
 
@@ -352,7 +352,7 @@ fun StealthTile(noteWhenAdded: Boolean = true) {
     if (tileAdded) {
         if (noteWhenAdded) Text(stringResource(R.string.stealth_tile_added), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        FilledTonalButton(onClick = { requestStealthTile(context) { tileAdded = it } }, modifier = Modifier.fillMaxWidth()) {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { requestStealthTile(context) { tileAdded = it } }, modifier = Modifier.fillMaxWidth()) {
             Icon(ImageVector.vectorResource(R.drawable.ic_stealth), null, Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.stealth_add_tile))
@@ -384,7 +384,7 @@ private fun requestStealthTile(context: Context, onResult: (Boolean) -> Unit) {
 /** A tonal button with an icon and a short label, for the shortcuts to the system settings. */
 @Composable
 private fun IconLabelButton(icon: Int, label: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    FilledTonalButton(onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
+    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onClick, modifier = modifier, contentPadding = PaddingValues(horizontal = 12.dp)) {
         Icon(ImageVector.vectorResource(icon), null, Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
         Text(stringResource(label), maxLines = 1)
@@ -400,7 +400,7 @@ fun StealthSettings(garminWatch: Boolean, onOpenStealth: () -> Unit) {
     // phone's radios. Its options open once it is on; the quick-settings tile, a way to turn it on, stays.
     Section(
         stringResource(R.string.stealth_title), ImageVector.vectorResource(R.drawable.ic_stealth),
-        trailing = { Switch(checked = s.on, onCheckedChange = { onOpenStealth() }) },
+        trailing = { AppSwitch(checked = s.on, onCheckedChange = { onOpenStealth() }) },
     ) {
         if (s.on) {
             SwitchRow(stringResource(R.string.stealth_allow_gps), s.allowGps) { v -> Stealth.set(context, s.copy(allowGps = v)) }

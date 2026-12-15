@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -335,7 +336,7 @@ fun TargetTools(
         rangeFromSize(sizeCm / 100, (reading.toNumber() ?: 0.0) * reticle.unit.radians)?.let { d ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.ranging_result, d.roundToInt()), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                FilledTonalButton(onClick = { onUseDistance(d) }) { Text(stringResource(R.string.action_use_distance)) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onUseDistance(d) }) { Text(stringResource(R.string.action_use_distance)) }
             }
         }
     }

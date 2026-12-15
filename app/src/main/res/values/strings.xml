@@ -375,6 +375,10 @@
     <string name="label_target_width">Target width</string>
     <string name="label_target_height">Target height</string>
     <string name="theme_system">Follow the system</string>
+    <string name="label_colors">Colours</string>
+    <string name="colors_system">System</string>
+    <string name="colors_neutral">Neutral</string>
+    <string name="colors_kgw">KGW Labs</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="card_shade_strong">Strong</string>

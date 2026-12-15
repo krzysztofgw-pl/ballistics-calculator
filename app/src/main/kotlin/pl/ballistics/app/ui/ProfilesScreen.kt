@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.clickable
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -66,7 +67,7 @@ fun ProfilesScreen(
                     onEdit = { onEditWeapon(w) },
                 )
             }
-            FilledTonalButton(onClick = { onEditWeapon(WeaponProfile(ammoId = data.ammo.firstOrNull()?.id)) }) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onEditWeapon(WeaponProfile(ammoId = data.ammo.firstOrNull()?.id)) }) {
                 Icon(Icons.Filled.Add, null)
                 Text(stringResource(R.string.action_add_rifle))
             }
@@ -92,7 +93,7 @@ fun ProfilesScreen(
                         )
                     }
                 }
-            FilledTonalButton(onClick = { onEditAmmo(newLoadFor(active)) }) {
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { onEditAmmo(newLoadFor(active)) }) {
                 Icon(Icons.Filled.Add, null)
                 Text(stringResource(R.string.action_add_load))
             }

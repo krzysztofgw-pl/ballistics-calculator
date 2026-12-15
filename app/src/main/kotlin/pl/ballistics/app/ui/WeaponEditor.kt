@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -131,7 +132,7 @@ fun WeaponEditor(
                 NumberField(stringResource(R.string.label_max_mag), w.maxMagnification, "×", m) { w = w.copy(maxMagnification = it) }
             }
             NumberField(stringResource(R.string.label_sight_height), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
-            FilledTonalButton(onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
         }
 
         Section(stringResource(R.string.section_zero)) {
@@ -320,8 +321,8 @@ private fun MountHelperDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
             }
         },
         confirmButton = {
-            FilledTonalButton(onClick = { resultM?.let { onUse(cm(it)) } }, enabled = resultM != null) { Text(stringResource(R.string.action_use)) }
+            FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { resultM?.let { onUse(cm(it)) } }, enabled = resultM != null) { Text(stringResource(R.string.action_use)) }
         },
-        dismissButton = { FilledTonalButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+        dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
 }

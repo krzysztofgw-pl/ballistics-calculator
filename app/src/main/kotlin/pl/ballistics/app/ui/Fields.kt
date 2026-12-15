@@ -22,16 +22,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -61,7 +70,7 @@ fun Section(
     trailing: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(Modifier.fillMaxWidth(), colors = sectionCardColors()) {
+    Card(Modifier.fillMaxWidth(), shape = SectionCardShape, colors = sectionCardColors()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (trailing != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,21 +179,61 @@ fun FieldRow(content: @Composable (Modifier) -> Unit) {
     }
 }
 
-/** A choice between two named options, as two chips; [onChange] gets whether the first is picked. */
+/**
+ * A choice between two named options, as a connected pair of toggle buttons (Material 3 Expressive);
+ * [onChange] gets whether the first is picked.
+ */
 @Composable
 fun TwoOptions(label: String, first: String, second: String, firstSelected: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, Modifier.weight(1f))
-        FilterChip(selected = firstSelected, onClick = { onChange(true) }, label = { Text(first) })
-        FilterChip(selected = !firstSelected, onClick = { onChange(false) }, label = { Text(second) })
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 8.dp))
+        ConnectedOptions(listOf(true, false), firstSelected, { if (it) first else second }, onChange)
     }
+}
+
+/** One of a few options, as a connected group of toggle buttons (Material 3 Expressive). */
+@Composable
+fun <T> ConnectedOptions(options: List<T>, selected: T, name: @Composable (T) -> String, onSelect: (T) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        options.forEachIndexed { i, option ->
+            ToggleButton(
+                checked = option == selected,
+                onCheckedChange = { onSelect(option) },
+                shapes = when (i) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                },
+                // Unpicked options are tonal like the app's other buttons, so they stand out from the card.
+                colors = ToggleButtonDefaults.colors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+                modifier = Modifier.semantics { role = Role.RadioButton },
+            ) { Text(name(option)) }
+        }
+    }
+}
+
+/** A switch that shows a tick on its thumb while on, as Material 3 Expressive switches do. */
+@Composable
+fun AppSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        modifier = modifier,
+        enabled = enabled,
+        thumbContent = if (checked) {
+            { Icon(Icons.Filled.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
+        } else null,
+    )
 }
 
 @Composable
 fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        AppSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -229,14 +278,14 @@ fun <T> ChoiceButton(
     var open by remember { mutableStateOf(false) }
     // The menu shares a box with the button only, so it drops down from the button.
     Box {
-        FilledTonalButton(onClick = { open = true }, modifier = modifier) {
+        FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { open = true }, modifier = modifier) {
             if (swatch != null) {
                 Swatch(swatch(selected))
                 Spacer(Modifier.width(8.dp))
             }
             Text(name(selected), textAlign = TextAlign.Center)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
             options.forEach {
                 DropdownMenuItem(
                     text = { Text(name(it)) },
