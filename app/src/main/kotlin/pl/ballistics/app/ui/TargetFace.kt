@@ -31,6 +31,7 @@ import kotlin.math.ln
  * @param blackMm the aiming black's diameter.
  * @param innerTenMm the inner ten (X) used to break ties; null on the air rifle target, whose 10 is a dot.
  * @param blackFromRing the outermost ring printed on the black.
+ * @param cardMm the side of the white target card (or the 300 m target frame).
  */
 enum class IssfTarget(
     @StringRes val label: Int,
@@ -40,10 +41,11 @@ enum class IssfTarget(
     val blackMm: Double,
     val innerTenMm: Double?,
     val blackFromRing: Int,
+    val cardMm: Double,
 ) {
-    AIR_10M(R.string.issf_target_10m, 10.0, 0.5, 2.5, 30.5, null, 4),
-    RIFLE_50M(R.string.issf_target_50m, 50.0, 10.4, 8.0, 112.4, 5.0, 4),
-    RIFLE_300M(R.string.issf_target_300m, 300.0, 100.0, 50.0, 600.0, 50.0, 5),
+    AIR_10M(R.string.issf_target_10m, 10.0, 0.5, 2.5, 30.5, null, 4, 80.0),
+    RIFLE_50M(R.string.issf_target_50m, 50.0, 10.4, 8.0, 112.4, 5.0, 4, 250.0),
+    RIFLE_300M(R.string.issf_target_300m, 300.0, 100.0, 50.0, 600.0, 50.0, 5, 1300.0),
     ;
 
     /** The outer diameter of ring [n] (1…10). */
@@ -143,8 +145,11 @@ internal fun SightPictureView(
             drawCircle(colors.tunnel, wall, c)
             val window = Path().apply { addOval(Rect(c, bore)) }
             clipPath(window) {
-                drawRect(colors.paper)
+                // The range behind, the white card (Krzysiek), then the black on it.
+                drawRect(colors.backstop)
                 val blackAt = if (inPeep || shot == null) c else c + off(shot.rightMm, shot.upMm)
+                val card = (target.cardMm * mmRad * px).toFloat()
+                drawRect(colors.paper, blackAt - Offset(card / 2, card / 2), Size(card, card))
                 drawCircle(colors.black, maxOf(blackR, 1.dp.toPx()), blackAt)
                 if (!inPeep && shot != null) for ((x, _) in gustsMm) {
                     drawCircle(colors.gust, maxOf(blackR, 1.dp.toPx()), c + off(x, shot.upMm), style = Stroke(1.dp.toPx()))
