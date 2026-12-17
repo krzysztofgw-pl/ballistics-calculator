@@ -10,12 +10,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,120 +71,96 @@ class FaceShot(val rightMm: Double, val upMm: Double) {
 }
 
 /**
- * A diopter's view: the ISSF target face, the front sight's ring around the black as the shooter centres it, and
- * where the shot goes with the diopter set as it is: aimed at the centre, the hole lands at [shot]. The lightest
- * and strongest forecast wind ([gustsMm], sideways in mm, with labels) are orange marks on the shot's row.
+ * What the shooter sees through a diopter: the rear aperture's bright field, the front sight's dark tunnel, its ring
+ * insert and, inside it, the aiming black of [target] on white paper; the scoring rings do not show at match distances.
+ * [shot] is where the shot lands with the black centred in the ring and the diopter set as it is; the black is drawn
+ * that far off centre in the same direction, which is where to hold it so the shot goes home. Centred, the clicks
+ * are right. The lightest and strongest forecast wind ([gustsMm], sideways in mm, with labels) are orange outlines of
+ * the black where it would be held for them.
+ *
+ * With [inPeep] the hold is shown the other way, as Krzysiek asked: the ring stays on the black and the front sight
+ * (tunnel, ring and black together) sits off centre in the rear aperture by the same amount.
  */
 @Composable
-internal fun TargetFaceView(
+internal fun SightPictureView(
     target: IssfTarget,
     shot: FaceShot?,
-    bulletMm: Double,
     gustsMm: List<Pair<Double, String>>,
     flag: WindFlag?,
     glow: Float,
     glowColor: Color,
+    inPeep: Boolean,
     modifier: Modifier,
 ) {
     val text = rememberTextMeasurer()
     val colors = scopeColors()
     Canvas(modifier) {
         val radius = size.minDimension / 2
-        val c = Offset(size.width / 2, size.height / 2)
-        // The whole face, to the 1 ring, fills the view with a little paper round it.
-        val px = (radius * 0.94f) / (target.ringMm(1) / 2).toFloat()
+        val view = Offset(size.width / 2, size.height / 2)
+        // Sizes in mm on the target: the ring insert shows an even band of white round the black (the usual pick),
+        // the tunnel round it is about as wide again.
+        val blackR = target.blackMm / 2
+        val apertureR = blackR * 1.25
+        val tunnelR = apertureR * 1.9
+        // A tight rear aperture, as shooters set it: an off-centre front sight shows as an uneven band of light.
+        val peepR = tunnelR * 1.12
+        val px = (radius * 0.94f) / peepR.toFloat()
+        // The front sight's centre: in the middle, or held off centre in the rear aperture.
+        val c = if (inPeep && shot != null) view + Offset((shot.rightMm * px).toFloat(), -(shot.upMm * px).toFloat()) else view
         fun at(rightMm: Double, upMm: Double) = Offset(c.x + (rightMm * px).toFloat(), c.y - (upMm * px).toFloat())
+        fun inView(rightMm: Double, upMm: Double) = Offset(view.x + (rightMm * px).toFloat(), view.y - (upMm * px).toFloat())
 
-        val lens = Path().apply { addOval(Rect(c, radius)) }
+        val lens = Path().apply { addOval(Rect(view, radius)) }
         clipPath(lens) {
-            drawRect(colors.paper)
-            drawCircle(colors.black, (target.blackMm / 2 * px).toFloat(), c)
-            val line = 1.dp.toPx()
-            for (n in 1..10) {
-                val r = (target.ringMm(n) / 2 * px).toFloat()
-                val onBlack = target.ringMm(n) < target.blackMm + 1e-6
-                if (n == 10 && target.innerTenMm == null) {
-                    // The air rifle's 10 is a white dot.
-                    drawCircle(colors.onBlack, maxOf(r, 1.5.dp.toPx()), c)
-                } else {
-                    drawCircle(if (onBlack) colors.onBlack else colors.ink, r, c, style = Stroke(line))
-                }
+            // The rear aperture: a light field in its dark disc, always in the middle of the view.
+            drawRect(colors.tunnel)
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(listOf(colors.lensCenter, colors.lensEdge), center = view, radius = (peepR * px).toFloat()),
+                (peepR * px).toFloat(), view,
+            )
+            if (inPeep) {
+                // Where the front sight would sit for the lightest and strongest wind.
+                shot?.let { s -> for ((x, _) in gustsMm) drawCircle(colors.gust, (tunnelR * px).toFloat(), inView(x, s.upMm), style = Stroke(2.dp.toPx())) }
             }
-            target.innerTenMm?.let { drawCircle(colors.onBlack, (it / 2 * px).toFloat(), c, style = Stroke(line * 0.8f)) }
-            // Ring numbers 1–8 on the four axes, between the lines, as printed on ISSF targets.
-            val figure = TextStyle(fontSize = 9.sp)
-            for (n in 1..8) {
-                val mid = (target.ringMm(n) + target.ringMm(n + 1)) / 4
-                val ink = if (target.ringMm(n + 1) < target.blackMm + 1e-6 && n >= target.blackFromRing) colors.onBlack else colors.ink
-                val layout = text.measure("$n", figure.copy(color = ink))
-                if ((target.stepMm * px) < layout.size.height) continue
-                for ((dx, dy) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-                    val p = at(dx * mid, dy * mid)
-                    drawText(layout, topLeft = p - Offset(layout.size.width / 2f, layout.size.height / 2f))
-                }
-            }
-
-            // The front sight: a ring aperture that shows an even band of paper round the black (the usual
-            // sight picture); the tunnel outside it is shaded, so the face beyond still shows.
-            val aperture = (target.blackMm / 2 * px * 1.22f).toFloat()
-            val tunnel = Path().apply {
-                fillType = PathFillType.EvenOdd
-                addOval(Rect(c, radius * 2))
-                addOval(Rect(c, aperture))
-            }
-            drawPath(tunnel, colors.tunnel.copy(alpha = 0.28f))
-            drawCircle(colors.tunnel, aperture, c, style = Stroke(3.dp.toPx()))
-
-            // The wind marks, then the hole on top.
-            shot?.let { s ->
-                val orange = colors.gust
-                val bar = 10.dp.toPx()
-                val sorted = gustsMm.sortedBy { it.first }
-                sorted.forEachIndexed { i, (x, label) ->
-                    val p = at(x, s.upMm)
-                    drawLine(orange, p - Offset(0f, bar), p + Offset(0f, bar), 3.dp.toPx())
-                    val layout = text.measure(label, TextStyle(fontSize = 10.sp, color = orange))
-                    val lx = when {
-                        sorted.size < 2 -> p.x - layout.size.width / 2f
-                        i == 0 -> p.x - 2.dp.toPx() - layout.size.width
-                        else -> p.x + 2.dp.toPx()
+            drawCircle(colors.tunnel, (tunnelR * px).toFloat(), c)
+            val aperture = (apertureR * px).toFloat()
+            val window = Path().apply { addOval(Rect(c, aperture)) }
+            clipPath(window) {
+                drawRect(colors.paper)
+                if (inPeep) drawCircle(colors.black, (blackR * px).toFloat(), c) else shot?.let { s ->
+                    drawCircle(colors.black, (blackR * px).toFloat(), at(s.rightMm, s.upMm))
+                    if (!inPeep) for ((x, _) in gustsMm) {
+                        drawCircle(colors.gust, (blackR * px).toFloat(), at(x, s.upMm), style = Stroke(2.dp.toPx()))
                     }
-                    drawText(layout, topLeft = Offset(lx, p.y + bar + 2.dp.toPx()))
+                } ?: drawCircle(colors.black, (blackR * px).toFloat(), c)
+            }
+            // The ring insert's edge, a little lighter than the tunnel so it reads as a part of its own.
+            drawCircle(colors.pole, aperture + 1.5.dp.toPx(), c, style = Stroke(3.dp.toPx()))
+            // Wind labels under the window, under their outlines.
+            val sorted = gustsMm.sortedBy { it.first }
+            sorted.forEachIndexed { i, (x, label) ->
+                val layout = text.measure(label, TextStyle(fontSize = 10.sp, color = colors.gust))
+                val p = inView(x, 0.0)
+                val y = if (inPeep) view.y + (peepR * px).toFloat() * 0.80f else c.y + aperture + 6.dp.toPx()
+                val lx = when {
+                    sorted.size < 2 -> p.x - layout.size.width / 2f
+                    i == 0 -> minOf(p.x, view.x) - 2.dp.toPx() - layout.size.width
+                    else -> maxOf(p.x, view.x) + 2.dp.toPx()
                 }
-                // Off the view the hole stops at its edge, so its direction still shows.
-                val rim = radius - 8.dp.toPx()
-                var p = at(s.rightMm, s.upMm)
-                val d = p - c
-                if (d.getDistance() > rim) p = c + d / d.getDistance() * rim
-                val hole = maxOf((bulletMm / 2 * px).toFloat(), 4.dp.toPx())
-                drawCircle(Color.White, hole + 1.5.dp.toPx(), p)
-                drawCircle(colors.hold, hole, p)
-                drawCircle(colors.hold, hole + 6.dp.toPx(), p, style = Stroke(1.5.dp.toPx()))
-                // Its score on a plate right above it (below near the top edge), clear of the wind marks on its row.
-                val score = target.score(s.offMm, bulletMm)
-                val label = if (score == 10 && target.innerTen(s.offMm, bulletMm)) "10 X" else "$score"
-                val layout = text.measure(label, TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Bold, color = colors.hold))
-                val pad = 3.dp.toPx()
-                val w = layout.size.width + 2 * pad
-                val h = layout.size.height + 2 * pad
-                val gap = maxOf(hole + 8.dp.toPx(), 12.dp.toPx())
-                val x = (p.x - w / 2).coerceIn(c.x - rim, c.x + rim - w)
-                val y = if (p.y - gap - h > c.y - rim) p.y - gap - h else p.y + gap + 14.dp.toPx()
-                drawRoundRect(colors.plate, Offset(x, y), Size(w, h), CornerRadius(4.dp.toPx()))
-                drawText(layout, topLeft = Offset(x + pad, y + pad))
+                drawText(layout, topLeft = Offset(lx, y))
             }
         }
-        flag?.let { clipPath(lens) { windFlag(it, c + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) } }
+        flag?.let { clipPath(lens) { windFlag(it, view + Offset(-radius * 0.70f, -radius * 0.56f), text, colors) } }
         if (flag != null && glow > 0f) {
             drawRoundRect(
                 glowColor.copy(alpha = glow),
-                topLeft = Offset(c.x - radius * 0.84f, c.y - radius * 0.64f),
+                topLeft = Offset(view.x - radius * 0.84f, view.y - radius * 0.64f),
                 size = Size(radius * 0.40f, radius * 0.50f),
                 cornerRadius = CornerRadius(10.dp.toPx()),
                 style = Stroke(2.5.dp.toPx()),
             )
         }
-        drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
+        drawCircle(colors.rim, radius, view, style = Stroke(4.dp.toPx()))
     }
 }
 

@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.FilledTonalIconToggleButton
@@ -241,10 +242,17 @@ fun TargetScreen(
     val upDial = elevationTurret.dial(-(selected?.dropRad ?: 0.0))
     val rightDial = windageTurret.dial(-(selected?.windageRad ?: 0.0))
     // What is dialed moves every hold point by the same amount: the angle the turret really moves.
-    val correction = if (diopter) Correction.defaultFor(Correction.DIOPTER_KEY) else ui.correction(Reticles.designKey(reticle))
+    // A red dot or holographic sight is held, never dialed: its turrets are for zeroing only (Krzysiek).
+    val correction = when {
+        diopter -> Correction.defaultFor(Correction.DIOPTER_KEY)
+        sight.collimator -> Correction()
+        else -> ui.correction(Reticles.designKey(reticle))
+    }
     // The ISSF target the diopter view shows: the one for the distance unless picked by hand.
     var pickedFace by remember(weapon.id) { mutableStateOf<IssfTarget?>(null) }
     val face = pickedFace ?: IssfTarget.nearest(distance)
+    // A diopter hold shown as the black off centre in the ring, or the ring on the black off centre in the rear aperture.
+    var holdInPeep by rememberSaveable { mutableStateOf(false) }
     // What the turrets are set to: the computed figure on a dialed axis, zero on a held one, unless turned by hand.
     val setUp = manualUp ?: if (correction.dialElevation) upDial else 0.0
     val setRight = manualRight ?: if (correction.dialWindage) rightDial else 0.0
@@ -382,7 +390,7 @@ fun TargetScreen(
             }
             // A diopter turned by hand: what the clicks should be, so the shooter can go back to them.
             val orDial = if (diopter && (manualUp != null || manualRight != null) ||
-                !correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
+                !sight.collimator && !correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
                 stringResource(R.string.or_dial, up, upDial.dialFmt(elevationTurret.click), right, rightDial.dialFmt(windageTurret.click), turret.label)
             } else null
             Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent)
@@ -433,16 +441,17 @@ fun TargetScreen(
 
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
             if (diopter) {
-                // Aimed at the centre, the hole lands where the trajectory and the clicks put it: MRAD × m = mm.
+                // With the black centred in the front ring the shot lands where the trajectory and the clicks put it
+                // (MRAD × m = mm); the picture shows the black held that far off centre instead, which brings it home.
                 val aim = holds.firstOrNull { it.point == selected }
-                TargetFaceView(
+                SightPictureView(
                     target = face,
                     shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
-                    bulletMm = result.ammo.diameterMm.toNumber()?.takeIf { it > 0 } ?: 5.6,
                     gustsMm = gusts.map { it.x * distance to it.label },
                     flag = flag,
                     glow = glow.value,
                     glowColor = glowColor,
+                    inPeep = holdInPeep,
                     modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
                 )
             } else ReticleView(
@@ -465,7 +474,7 @@ fun TargetScreen(
                     }
                 },
             )
-            advice?.let { a ->
+            advice?.takeIf { !sight.collimator }?.let { a ->
                 // Both turrets, set as the settings say (computed figure dialed, or zero to hold); dragging a drum turns it.
                 // Both are the same thickness and the same gap from the lens, centred on it.
                 TurretView(
@@ -552,6 +561,10 @@ fun TargetScreen(
         }
         if (diopter) {
             // Which ISSF face to show, and what one click and one ring are on it.
+            TwoOptions(
+                stringResource(R.string.label_diopter_hold),
+                stringResource(R.string.diopter_hold_black), stringResource(R.string.diopter_hold_peep), !holdInPeep,
+            ) { holdInPeep = !it }
             DiopterFaceRow(face, weapon.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD) { pickedFace = it }
             val aim = holds.firstOrNull { it.point == selected }
             aim?.let { h -> DiopterShotText(face, FaceShot(h.x * distance, h.y * distance), result.ammo.diameterMm.toNumber()?.takeIf { it > 0 } ?: 5.6) }

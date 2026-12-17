@@ -291,12 +291,16 @@
     <string name="reticle_circle_dot">Circle dot, 65 + 2 MOA</string>
     <string name="reticle_holo_ring_dot">Ring and dot, 68 + 1 MOA</string>
     <string name="reticle_holo_ring_two_dots">Ring and 2 dots, 68 MOA</string>
+    <string name="reticle_holo_ring_four_dots">Ring and drop dots, 68 MOA</string>
     <string name="label_issf_target">ISSF target</string>
+    <string name="label_diopter_hold">Hold</string>
+    <string name="diopter_hold_black">Black in ring</string>
+    <string name="diopter_hold_peep">Ring in aperture</string>
     <string name="issf_target_10m">10 m</string>
     <string name="issf_target_50m">50 m</string>
     <string name="issf_target_300m">300 m</string>
     <string name="diopter_click_ring">1 click = %1$s mm at %2$d m · %3$s clicks per ring</string>
-    <string name="diopter_shot">Shot: %1$s · %2$s</string>
+    <string name="diopter_shot">Black centred: %1$s · %2$s</string>
     <string name="rings_high">%1$s rings high</string>
     <string name="rings_low">%1$s rings low</string>
     <string name="rings_right">%1$s right</string>

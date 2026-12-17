@@ -63,6 +63,7 @@ object Reticles {
             circleDot(),
             holoRingDot(),
             holoRingTwoDots(),
+            holoRingFourDots(),
         )
     }
 
@@ -327,6 +328,19 @@ object Reticles {
         add(Mark.Dot(0.0, -7.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+        }
+    })
+
+    /**
+     * The holographic ring with drop dots for 5.56: the centre dot plus three 1 MOA dots under it, about 5.6, 10.2 and
+     * 15.8 MOA down (the usual 4-dot ballistic pattern; makers do not publish exact figures, so these are approximate).
+     */
+    private fun holoRingFourDots() = Reticle("holo-ring-4-dots", R.string.reticle_holo_ring_four_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+        add(Mark.Dot(0.0, 0.0, 0.5))
+        for (y in listOf(5.6, 10.2, 15.8)) add(Mark.Dot(0.0, -y, 0.5))
+        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0)) {
             add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
         }
     })

@@ -115,13 +115,14 @@ fun WeaponEditor(
                 return@Section
             }
             val unit = w.turretUnit
-            Choice(stringResource(R.string.label_turret_units), unit, TurretUnit.entries, { it.label }) { v ->
+            // A red dot or holographic sight is only held: its turrets are for zeroing, so no click fields.
+            if (!sight.collimator) Choice(stringResource(R.string.label_turret_units), unit, TurretUnit.entries, { it.label }) { v ->
                 // MOA and SMOA share click sizes, so a click typed for one stays.
                 val keepClicks = v.reticleUnit == unit.reticleUnit
                 w = w.copy(turretUnit = v).let { if (keepClicks) it else it.copy(clickValue = v.defaultClick) }
             }
             // The click and the turret correction (measured ÷ dialled, blank is 1), explained in Help.
-            FieldRow { m ->
+            if (!sight.collimator) FieldRow { m ->
                 NumberField(stringResource(R.string.label_click_value), w.clickValue, unit.label, m) { w = w.copy(clickValue = it) }
                 NumberField(
                     stringResource(R.string.label_turret_correction), w.turretFactor, "", m, optional = true,
