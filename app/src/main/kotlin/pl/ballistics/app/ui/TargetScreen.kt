@@ -486,7 +486,8 @@ fun TargetScreen(
                     negativeLetter = stringResource(R.string.down_short) + " →",
                     description = stringResource(R.string.turret_elevation, a.elevation),
                     onChange = { manualUp = it },
-                    modifier = Modifier.align(Alignment.TopCenter).offset(x = -TURRET_BAND / 2).size(TURRET_LENGTH, TURRET_DEPTH)
+                    // On a diopter the turrets stand on its square body, without the gap.
+                    modifier = Modifier.align(Alignment.TopCenter).offset(x = -TURRET_BAND / 2, y = if (diopter) TURRET_BAND - TURRET_DEPTH else 0.dp).size(TURRET_LENGTH, TURRET_DEPTH)
                         .refreshGlow(glow.value, glowColor),
                 )
                 val side = stringResource(if (setRight >= 0) R.string.right_short else R.string.left_short)
@@ -499,7 +500,7 @@ fun TargetScreen(
                     negativeLetter = stringResource(R.string.left_short) + " ↓",
                     description = stringResource(R.string.turret_windage, a.windage),
                     onChange = { manualRight = it },
-                    modifier = Modifier.align(Alignment.CenterEnd).offset(y = TURRET_BAND / 2).size(TURRET_DEPTH, TURRET_LENGTH)
+                    modifier = Modifier.align(Alignment.CenterEnd).offset(x = if (diopter) TURRET_DEPTH - TURRET_BAND else 0.dp, y = TURRET_BAND / 2).size(TURRET_DEPTH, TURRET_LENGTH)
                         .refreshGlow(glow.value, glowColor),
                 )
                 // Turned by hand: a round button in the free bottom right corner puts both back to the computed corrections

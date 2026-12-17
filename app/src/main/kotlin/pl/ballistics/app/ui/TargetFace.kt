@@ -102,15 +102,19 @@ internal fun SightPictureView(
         val blackR = target.blackMm / 2
         val apertureR = blackR * 1.25
         val tunnelR = apertureR * 1.9
-        // A tight rear aperture, as shooters set it: an off-centre front sight shows as an uneven band of light.
-        val peepR = tunnelR * 1.12
-        val px = (radius * 0.94f) / peepR.toFloat()
+        // The rear aperture shows a wide field round the front sight (Krzysiek): the tunnel is a small part of it.
+        val peepR = tunnelR * 2.6
+        val px = (radius * 0.90f) / peepR.toFloat()
         // The front sight's centre: in the middle, or held off centre in the rear aperture.
         val c = if (inPeep && shot != null) view + Offset((shot.rightMm * px).toFloat(), -(shot.upMm * px).toFloat()) else view
         fun at(rightMm: Double, upMm: Double) = Offset(c.x + (rightMm * px).toFloat(), c.y - (upMm * px).toFloat())
         fun inView(rightMm: Double, upMm: Double) = Offset(view.x + (rightMm * px).toFloat(), view.y - (upMm * px).toFloat())
 
-        val lens = Path().apply { addOval(Rect(view, radius)) }
+        // The rear sight's square body, with the turrets standing on it (Krzysiek); the aperture is round inside it.
+        val corner = CornerRadius(12.dp.toPx())
+        val body = Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset.Zero, size), corner)) }
+        drawPath(body, colors.rim)
+        val lens = Path().apply { addOval(Rect(view, radius * 0.97f)) }
         clipPath(lens) {
             // The rear aperture: a light field in its dark disc, always in the middle of the view.
             drawRect(colors.tunnel)
@@ -160,7 +164,7 @@ internal fun SightPictureView(
                 style = Stroke(2.5.dp.toPx()),
             )
         }
-        drawCircle(colors.rim, radius, view, style = Stroke(4.dp.toPx()))
+        drawCircle(colors.pole, radius * 0.97f, view, style = Stroke(1.5.dp.toPx()))
     }
 }
 
