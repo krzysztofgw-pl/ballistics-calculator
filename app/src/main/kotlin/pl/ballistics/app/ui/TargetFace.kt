@@ -252,30 +252,62 @@ internal fun DiopterGeometryFields(
 ) {
     val g = weapon.diopterGeometry
     fun n(v: String) = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
-    val positions = listOfNotNull(
-        n(weapon.peepToRingMm)?.let { it to androidx.compose.ui.res.stringResource(R.string.position_prone) },
-        n(weapon.peepToRingKneelingMm)?.let { it to androidx.compose.ui.res.stringResource(R.string.position_kneeling) },
-        n(weapon.peepToRingStandingMm)?.let { it to androidx.compose.ui.res.stringResource(R.string.position_standing) },
-    )
+    // The rifle's named distances; their names show only when there is more than one to tell apart (Krzysiek).
+    val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
+    val names = if (positions.size > 1) positions else positions.map { it.first to "" }
+    // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
     androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-        // Any distance, not only the positions': 600–1200 mm covers air rifles (system at most 850 mm long) to
+        // Any distance, not only the rifle's: 600–1200 mm covers air rifles (system at most 850 mm long) to
         // free rifles with long front sight extensions (no length limit), widened to the rifle's own values.
         val lo = minOf(600.0, (positions.minOfOrNull { it.first } ?: g.peepToRingMm) - 50)
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, null, 5.0, positions,
+            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, null, 5.0, names,
         ) { v -> onUpdateWeapon { it.copy(currentPeepToRingMm = fmtMm(v, 0)) } }
+        GeometrySlider(
+            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, null, 1.0,
+        ) { v -> onUpdateWeapon { it.copy(eyeToPeepMm = fmtMm(v, 0)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, 0.05,
         ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
-        GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_ring_inner), g.ringInnerMm,
-            (n(weapon.ringInnerMinMm) ?: 3.0)..(n(weapon.ringInnerMaxMm) ?: 5.0), 1.0..10.0, 0.1,
-        ) { v -> onUpdateWeapon { it.copy(ringInnerMm = fmtMm(v, 1)) } }
-        FieldRow { m ->
-            NumberField(androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), weapon.eyeToPeepMm, "mm", m) { v -> onUpdateWeapon { it.copy(eyeToPeepMm = v) } }
-            NumberField(androidx.compose.ui.res.stringResource(R.string.label_ring_outer), weapon.ringOuterMm, "mm", m) { v -> onUpdateWeapon { it.copy(ringOuterMm = v) } }
+        RingSlider(
+            g.ringInnerMm, g.ringOuterMm, (n(weapon.ringMinMm) ?: 3.0)..(n(weapon.ringMaxMm) ?: 7.0), 1.0..15.0,
+        ) { inner, outer -> onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) } }
+    }
+}
+
+/** The ring's hole and outer edge on one slider with two thumbs, in the rifle's range until unlocked (Krzysiek). */
+@Composable
+private fun RingSlider(
+    inner: Double,
+    outer: Double,
+    range: ClosedFloatingPointRange<Double>,
+    unlockedRange: ClosedFloatingPointRange<Double>,
+    onChange: (Double, Double) -> Unit,
+) {
+    var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val r = if (unlocked) unlockedRange else range
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.RangeSlider(
+            value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
+            onValueChange = { v ->
+                val a = Math.round(v.start * 10) / 10.0
+                val b = Math.round(v.endInclusive * 10) / 10.0
+                onChange(a, maxOf(a, b))
+            },
+            valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.IconToggleButton(checked = unlocked, onCheckedChange = { unlocked = it }) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(if (unlocked) R.drawable.ic_lock_open else R.drawable.ic_lock),
+                androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
+            )
         }
     }
 }
@@ -299,7 +331,7 @@ private fun GeometrySlider(
     var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val r = if (unlocked && unlockedRange != null) unlockedRange else range
     val span = (r.endInclusive - r.start).coerceAtLeast(step)
-    val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second
+    val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
     val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
     androidx.compose.material3.Text(
         if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_value_position, label, fmtMm(value, decimals), name)

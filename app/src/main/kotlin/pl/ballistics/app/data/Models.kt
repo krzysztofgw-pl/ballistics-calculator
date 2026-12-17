@@ -59,6 +59,15 @@ fun newId(): String = UUID.randomUUID().toString()
 /** A turret correction as typed; blank, unreadable or not positive is 1. */
 private fun factor(text: String): Double = text.toNumber()?.takeIf { it > 0 } ?: 1.0
 
+/** A named rear aperture to front ring distance, e.g. for one position; at most [MAX] per rifle, names up to [NAME_LENGTH]. */
+@Serializable
+data class SightPosition(val name: String = "", val peepToRingMm: String = "") {
+    companion object {
+        const val MAX = 3
+        const val NAME_LENGTH = 20
+    }
+}
+
 /**
  * A diopter as the eye sees it, in mm. Seen from the eye everything is an angle: half a size over its distance.
  * The rear aperture is out of focus right in front of the eye, so it shows as a bright field with a soft edge.
@@ -128,21 +137,20 @@ data class WeaponProfile(
     val clickAtM: String = "50",
     /*
      * Diopter only: the sight's geometry, for the sight picture on the Target tab (all in mm). In the rifle: the front
-     * tunnel's insert thread (M18 or M22), the range of the adjustable rear aperture and front ring, and the rear
-     * aperture to ring distance per position (blank kneeling or standing: none). Set beside the sight picture: the
-     * eye to the rear aperture, the distance in use (snaps to the positions' values; blank is prone), the rear
-     * aperture's and ring's holes and the ring's outer edge.
+     * tunnel's insert thread (M18 or M22), the ranges of the adjustable rear aperture and front ring, and up to three
+     * named rear aperture to ring distances (e.g. one per position). Set beside the sight picture: the distance in
+     * use (snaps to those; blank is the first), the eye to the rear aperture, the rear aperture's hole and the ring's
+     * hole and outer edge.
      */
     val tunnelThreadMm: Int = 22,
     val peepMinMm: String = "0.5",
     val peepMaxMm: String = "3.0",
-    val ringInnerMinMm: String = "3.0",
-    val ringInnerMaxMm: String = "5.0",
-    val peepToRingMm: String = "850",
-    val peepToRingKneelingMm: String = "",
-    val peepToRingStandingMm: String = "",
+    val ringMinMm: String = "3.0",
+    val ringMaxMm: String = "7.0",
+    val sightPositions: List<SightPosition> = listOf(SightPosition("Prone", "850")),
     val currentPeepToRingMm: String = "",
-    val eyeToPeepMm: String = "20",
+    /** About 4–5 cm is what shooters are advised (Krzysiek). */
+    val eyeToPeepMm: String = "45",
     val peepMm: String = "1.1",
     val ringInnerMm: String = "4.0",
     val ringOuterMm: String = "6.0",
@@ -210,8 +218,8 @@ data class WeaponProfile(
         get() {
             fun mm(v: String, d: Double) = v.toNumber()?.takeIf { it > 0 } ?: d
             return DiopterGeometry(
-                eyeToPeepMm = mm(eyeToPeepMm, 20.0),
-                peepToRingMm = mm(currentPeepToRingMm, mm(peepToRingMm, 850.0)),
+                eyeToPeepMm = mm(eyeToPeepMm, 45.0),
+                peepToRingMm = mm(currentPeepToRingMm, sightPositions.firstNotNullOfOrNull { it.peepToRingMm.toNumber()?.takeIf { v -> v > 0 } } ?: 850.0),
                 peepMm = mm(peepMm, 1.1),
                 ringInnerMm = mm(ringInnerMm, 4.0),
                 ringOuterMm = mm(ringOuterMm, 6.0).coerceAtLeast(mm(ringInnerMm, 4.0)),

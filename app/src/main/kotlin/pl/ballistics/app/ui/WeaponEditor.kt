@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
+import pl.ballistics.app.data.SightPosition
 import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.RailPlatform
 import pl.ballistics.app.data.TurretUnit
@@ -124,14 +125,26 @@ fun WeaponEditor(
                     NumberField(stringResource(R.string.label_peep_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
                 }
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.label_ring_from), w.ringInnerMinMm, "mm", m) { w = w.copy(ringInnerMinMm = it) }
-                    NumberField(stringResource(R.string.label_ring_to), w.ringInnerMaxMm, "mm", m) { w = w.copy(ringInnerMaxMm = it) }
+                    NumberField(stringResource(R.string.label_ring_from), w.ringMinMm, "mm", m) { w = w.copy(ringMinMm = it) }
+                    NumberField(stringResource(R.string.label_ring_to), w.ringMaxMm, "mm", m) { w = w.copy(ringMaxMm = it) }
                 }
+                // Up to three named rear aperture to ring distances (e.g. prone, kneeling, standing); a row without a
+                // distance is dropped, the first stays.
                 Text(stringResource(R.string.label_peep_to_ring), style = MaterialTheme.typography.bodyMedium)
-                FieldRow { m ->
-                    NumberField(stringResource(R.string.position_prone), w.peepToRingMm, "mm", m) { w = w.copy(peepToRingMm = it) }
-                    NumberField(stringResource(R.string.position_kneeling), w.peepToRingKneelingMm, "mm", m, optional = true) { w = w.copy(peepToRingKneelingMm = it) }
-                    NumberField(stringResource(R.string.position_standing), w.peepToRingStandingMm, "mm", m, optional = true) { w = w.copy(peepToRingStandingMm = it) }
+                val rows = (w.sightPositions + List(SightPosition.MAX) { SightPosition() }).take(SightPosition.MAX)
+                fun setRow(i: Int, p: SightPosition) {
+                    val all = rows.toMutableList().also { it[i] = p }
+                    w = w.copy(sightPositions = all.filterIndexed { k, r -> k == 0 || r.name.isNotBlank() || r.peepToRingMm.isNotBlank() })
+                }
+                rows.forEachIndexed { i, r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextInput(stringResource(R.string.label_position_name), r.name, Modifier.weight(1f)) {
+                            setRow(i, r.copy(name = it.take(SightPosition.NAME_LENGTH)))
+                        }
+                        NumberField(stringResource(R.string.label_distance_short), r.peepToRingMm, "mm", Modifier.weight(1f), optional = i > 0) {
+                            setRow(i, r.copy(peepToRingMm = it))
+                        }
+                    }
                 }
                 return@Section
             }
@@ -294,7 +307,7 @@ private fun fmtLength(cm: Double, inches: Boolean, unit: Boolean = false): Strin
 }
 
 @Composable
-fun TextInput(label: String, value: String, onChange: (String) -> Unit) {
+fun TextInput(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -302,7 +315,7 @@ fun TextInput(label: String, value: String, onChange: (String) -> Unit) {
         singleLine = true,
         keyboardOptions = NextFieldOptions,
         keyboardActions = nextFieldActions(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 
