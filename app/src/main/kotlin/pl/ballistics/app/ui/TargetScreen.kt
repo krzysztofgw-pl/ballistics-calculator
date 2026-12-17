@@ -453,7 +453,6 @@ fun TargetScreen(
                     geometry = weapon.diopterGeometry,
                     distanceM = distance,
                     shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
-                    gustsMm = gusts.map { it.x * distance to it.label },
                     flag = flag,
                     glow = glow.value,
                     glowColor = glowColor,

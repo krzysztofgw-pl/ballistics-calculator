@@ -81,7 +81,6 @@ class FaceShot(val rightMm: Double, val upMm: Double) {
  * [shot] is where the shot lands with the black centred in the ring and the diopter set as it is (mm on the target).
  * The black is drawn that far off centre in the ring, which is where to hold it so the shot goes home; with [inPeep]
  * the ring stays on the black and the whole front sight sits that far off centre in the rear aperture instead.
- * The lightest and strongest forecast wind ([gustsMm], sideways in mm, with labels) are orange outlines of the same.
  */
 @Composable
 internal fun SightPictureView(
@@ -89,7 +88,6 @@ internal fun SightPictureView(
     geometry: pl.ballistics.app.data.DiopterGeometry,
     distanceM: Double,
     shot: FaceShot?,
-    gustsMm: List<Pair<Double, String>>,
     flag: WindFlag?,
     glow: Float,
     glowColor: Color,
@@ -138,9 +136,6 @@ internal fun SightPictureView(
             )
             val wall = (g.tunnelWallRad * px).toFloat()
             val bore = (g.tunnelBoreRad * px).toFloat()
-            if (inPeep && shot != null) {
-                for ((x, _) in gustsMm) drawCircle(colors.gust, wall, view + off(x, shot.upMm), style = Stroke(1.5.dp.toPx()))
-            }
             // The tunnel, and through its bore the target: paper, the black, then the ring insert over them.
             drawCircle(colors.tunnel, wall, c)
             val window = Path().apply { addOval(Rect(c, bore)) }
@@ -151,26 +146,11 @@ internal fun SightPictureView(
                 val card = (target.cardMm * mmRad * px).toFloat()
                 drawRect(colors.paper, blackAt - Offset(card / 2, card / 2), Size(card, card))
                 drawCircle(colors.black, maxOf(blackR, 1.dp.toPx()), blackAt)
-                if (!inPeep && shot != null) for ((x, _) in gustsMm) {
-                    drawCircle(colors.gust, maxOf(blackR, 1.dp.toPx()), c + off(x, shot.upMm), style = Stroke(1.dp.toPx()))
-                }
             }
             val inner = (g.ringInnerRad * px).toFloat()
             val outer = (g.ringOuterRad * px).toFloat()
             val width = maxOf(outer - inner, 1.dp.toPx())
             drawCircle(colors.pole, inner + width / 2, c, style = Stroke(width))
-            // Wind labels under the tunnel.
-            val sorted = gustsMm.sortedBy { it.first }
-            sorted.forEachIndexed { i, (_, label) ->
-                val layout = text.measure(label, TextStyle(fontSize = 10.sp, color = colors.gust))
-                val y = c.y + wall + 4.dp.toPx()
-                val lx = when {
-                    sorted.size < 2 -> c.x - layout.size.width / 2f
-                    i == 0 -> c.x - 2.dp.toPx() - layout.size.width
-                    else -> c.x + 2.dp.toPx()
-                }
-                drawText(layout, topLeft = Offset(lx, y))
-            }
         }
         // The round window in the body is out of focus too: a soft blend from body into the dark.
         drawCircle(
