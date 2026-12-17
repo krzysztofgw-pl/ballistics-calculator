@@ -111,16 +111,25 @@ internal fun SightPictureView(
         val c = if (inPeep && shot != null) view + off(shot.rightMm, shot.upMm) else view
 
         // The rear sight's square body, with the turrets standing on it (Krzysiek); the aperture is round inside it.
-        drawRoundRect(colors.rim, Offset.Zero, size, CornerRadius(12.dp.toPx()))
+        // Its outline is out of focus, being right in front of the eye (Krzysiek): soft edges, not a hard line.
+        val blur = 6.dp.toPx()
+        val steps = 6
+        for (i in 0 until steps) {
+            val inset = blur * i / steps
+            drawRoundRect(
+                colors.rim.copy(alpha = colors.rim.alpha * (i + 1) / steps),
+                Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                CornerRadius(12.dp.toPx() + blur - inset),
+            )
+        }
         val lens = Path().apply { addOval(Rect(view, lensR)) }
         clipPath(lens) {
             drawRect(colors.tunnel)
-            // The field: full light out to the full radius, fading to dark at the edge.
+            // The field: clear almost to its edge, with only a thin smoky rim (Krzysiek: less smoke there).
             val edge = (g.fieldEdgeRad * px).toFloat()
-            val full = (g.fieldFullRad / g.fieldEdgeRad).toFloat().coerceIn(0f, 0.99f)
             drawCircle(
                 androidx.compose.ui.graphics.Brush.radialGradient(
-                    0f to colors.lensCenter, full to colors.lensEdge, 1f to colors.tunnel,
+                    0f to colors.lensCenter, 0.85f to colors.lensCenter, 0.95f to colors.lensEdge, 1f to colors.tunnel,
                     center = view, radius = edge,
                 ),
                 edge, view,
@@ -158,6 +167,15 @@ internal fun SightPictureView(
                 drawText(layout, topLeft = Offset(lx, y))
             }
         }
+        // The round window in the body is out of focus too: a soft blend from body into the dark.
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                0f to Color.Transparent, (lensR - blur) / (lensR + blur) to Color.Transparent,
+                lensR / (lensR + blur) to colors.rim, 1f to colors.rim.copy(alpha = 0f),
+                center = view, radius = lensR + blur,
+            ),
+            lensR + blur, view,
+        )
         // The flag at 9 o'clock, half way between the tunnel and the edge of the rear aperture's field (Krzysiek).
         val flagX = view.x - ((g.tunnelWallRad + g.fieldEdgeRad) / 2 * px).toFloat()
         // The flag with its figures and dial (about 50 × 76 dp, pole on the left) is centred there, not only its pole.

@@ -142,7 +142,7 @@ data class WeaponProfile(
      * use (snaps to those; blank is the first), the eye to the rear aperture, the rear aperture's hole and the ring's
      * hole and outer edge.
      */
-    val tunnelThreadMm: Int = 22,
+    val tunnelThreadMm: Int = 18,
     val peepMinMm: String = "0.5",
     val peepMaxMm: String = "3.0",
     val ringMinMm: String = "3.0",
