@@ -138,10 +138,13 @@ internal fun SightPictureView(
             val bore = (g.tunnelBoreRad * px).toFloat()
             // The tunnel, and through its bore the target: paper, the black, then the ring insert over them.
             drawCircle(colors.tunnel, wall, c)
+            // A black outline round the tunnel (Krzysiek).
+            val line = 1.5.dp.toPx()
+            drawCircle(colors.black, wall - line / 2, c, style = Stroke(line))
             val window = Path().apply { addOval(Rect(c, bore)) }
             clipPath(window) {
-                // The range behind, the white card (Krzysiek), then the black on it.
-                drawRect(colors.backstop)
+                // A clear tunnel (no tinted insert, Krzysiek): the same light as the field, the white card, the black on it.
+                drawRect(colors.lensCenter)
                 val blackAt = if (inPeep || shot == null) c else c + off(shot.rightMm, shot.upMm)
                 val card = (target.cardMm * mmRad * px).toFloat()
                 drawRect(colors.paper, blackAt - Offset(card / 2, card / 2), Size(card, card))
