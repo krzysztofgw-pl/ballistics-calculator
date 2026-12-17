@@ -59,6 +59,39 @@ fun newId(): String = UUID.randomUUID().toString()
 /** A turret correction as typed; blank, unreadable or not positive is 1. */
 private fun factor(text: String): Double = text.toNumber()?.takeIf { it > 0 } ?: 1.0
 
+/**
+ * A diopter as the eye sees it, in mm. Seen from the eye everything is an angle: half a size over its distance.
+ * The rear aperture is out of focus right in front of the eye, so it shows as a bright field with a soft edge.
+ */
+data class DiopterGeometry(
+    val eyeToPeepMm: Double,
+    val peepToRingMm: Double,
+    val peepMm: Double,
+    val ringInnerMm: Double,
+    val ringOuterMm: Double,
+    val tunnelThreadMm: Double,
+) {
+    private val toRing get() = eyeToPeepMm + peepToRingMm
+
+    /**
+     * Light through a small hole near the eye: every direction whose ray bundle through the hole still meets the
+     * pupil is seen. Fully lit out to |pupil − hole| / 2 off axis, dark from (pupil + hole) / 2 (over the eye distance).
+     */
+    val fieldFullRad get() = kotlin.math.abs(PUPIL_MM - peepMm) / 2 / eyeToPeepMm
+    val fieldEdgeRad get() = (PUPIL_MM + peepMm) / 2 / eyeToPeepMm
+
+    /** The tunnel's clear bore (about 1 mm under the insert thread) and its outer wall (about 4 mm over). */
+    val tunnelBoreRad get() = (tunnelThreadMm - 1) / 2 / toRing
+    val tunnelWallRad get() = (tunnelThreadMm + 4) / 2 / toRing
+    val ringInnerRad get() = ringInnerMm / 2 / toRing
+    val ringOuterRad get() = ringOuterMm / 2 / toRing
+
+    companion object {
+        /** A daylight pupil. */
+        const val PUPIL_MM = 3.0
+    }
+}
+
 /** The unit label of a diopter's corrections, which are counted in clicks. */
 const val CLICKS = "clicks"
 
@@ -93,6 +126,26 @@ data class WeaponProfile(
     val clickValue: String = "0.1",
     /** Diopter only: the distance its click is given for, as makers state it ("1 mm at 50 m"). */
     val clickAtM: String = "50",
+    /*
+     * Diopter only: the sight's geometry, for the sight picture on the Target tab (all in mm). In the rifle: the front
+     * tunnel's insert thread (M18 or M22), the range of the adjustable rear aperture and front ring, and the rear
+     * aperture to ring distance per position (blank kneeling or standing: none). Set beside the sight picture: the
+     * eye to the rear aperture, the distance in use (snaps to the positions' values; blank is prone), the rear
+     * aperture's and ring's holes and the ring's outer edge.
+     */
+    val tunnelThreadMm: Int = 22,
+    val peepMinMm: String = "0.5",
+    val peepMaxMm: String = "3.0",
+    val ringInnerMinMm: String = "3.0",
+    val ringInnerMaxMm: String = "5.0",
+    val peepToRingMm: String = "850",
+    val peepToRingKneelingMm: String = "",
+    val peepToRingStandingMm: String = "",
+    val currentPeepToRingMm: String = "",
+    val eyeToPeepMm: String = "20",
+    val peepMm: String = "1.1",
+    val ringInnerMm: String = "4.0",
+    val ringOuterMm: String = "6.0",
     /** Turret correction: what the turrets really move per marked unit, measured ÷ dialled; blank is 1. */
     val turretFactor: String = "",
     val sightHeightCm: String = "4.5",
@@ -150,6 +203,20 @@ data class WeaponProfile(
             val mm = clickValue.toNumber()?.takeIf { it > 0 } ?: return null
             val at = clickAtM.toNumber()?.takeIf { it > 0 } ?: return null
             return mm / 1000 / at
+        }
+
+    /** The diopter's geometry as numbers, typical values where a field is blank or unreadable. */
+    val diopterGeometry: DiopterGeometry
+        get() {
+            fun mm(v: String, d: Double) = v.toNumber()?.takeIf { it > 0 } ?: d
+            return DiopterGeometry(
+                eyeToPeepMm = mm(eyeToPeepMm, 20.0),
+                peepToRingMm = mm(currentPeepToRingMm, mm(peepToRingMm, 850.0)),
+                peepMm = mm(peepMm, 1.1),
+                ringInnerMm = mm(ringInnerMm, 4.0),
+                ringOuterMm = mm(ringOuterMm, 6.0).coerceAtLeast(mm(ringInnerMm, 4.0)),
+                tunnelThreadMm = tunnelThreadMm.toDouble(),
+            )
         }
 
     /** The unit corrections are shown in: the turret's, or clicks on a diopter. */

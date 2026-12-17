@@ -28,6 +28,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -105,6 +106,7 @@ import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
 import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.UiSettings
+import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.app.toNumber
 import pl.ballistics.app.reticle.Mark
 import pl.ballistics.app.reticle.Reticle
@@ -140,6 +142,8 @@ fun TargetScreen(
     highlighted: Int,
     onHighlighted: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    /** Changes the rifle shown, e.g. the diopter's geometry typed beside its sight picture. */
+    onUpdateWeapon: ((WeaponProfile) -> WeaponProfile) -> Unit = {},
 ) {
     if (result !is CalcResult.Ok) {
         TableScreen(result, modifier = modifier)
@@ -446,6 +450,8 @@ fun TargetScreen(
                 val aim = holds.firstOrNull { it.point == selected }
                 SightPictureView(
                     target = face,
+                    geometry = weapon.diopterGeometry,
+                    distanceM = distance,
                     shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
                     gustsMm = gusts.map { it.x * distance to it.label },
                     flag = flag,
@@ -454,6 +460,13 @@ fun TargetScreen(
                     inPeep = holdInPeep,
                     modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
                 )
+                // The sight's geometry, in a dialog over the picture so its effect shows as it is typed (Krzysiek).
+                var geometryOpen by remember { mutableStateOf(false) }
+                FilledTonalIconButton(
+                    onClick = { geometryOpen = true },
+                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(40.dp),
+                ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
+                if (geometryOpen) DiopterGeometryDialog(weapon, onUpdateWeapon) { geometryOpen = false }
             } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope.

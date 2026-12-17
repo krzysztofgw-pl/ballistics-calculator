@@ -3,6 +3,7 @@ package pl.ballistics.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -112,6 +113,26 @@ fun WeaponEditor(
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 NumberField(stringResource(R.string.label_sight_height_open), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+                // The front tunnel's thread, the ranges of the adjustable rear aperture and ring, and the rear aperture to
+                // ring distance per position; the values in use are set beside the sight picture (Krzysiek).
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.label_tunnel), Modifier.weight(1f))
+                    ConnectedOptions(listOf(18, 22), w.tunnelThreadMm, { "M$it" }) { w = w.copy(tunnelThreadMm = it) }
+                }
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_peep_from), w.peepMinMm, "mm", m) { w = w.copy(peepMinMm = it) }
+                    NumberField(stringResource(R.string.label_peep_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
+                }
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_ring_from), w.ringInnerMinMm, "mm", m) { w = w.copy(ringInnerMinMm = it) }
+                    NumberField(stringResource(R.string.label_ring_to), w.ringInnerMaxMm, "mm", m) { w = w.copy(ringInnerMaxMm = it) }
+                }
+                Text(stringResource(R.string.label_peep_to_ring), style = MaterialTheme.typography.bodyMedium)
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.position_prone), w.peepToRingMm, "mm", m) { w = w.copy(peepToRingMm = it) }
+                    NumberField(stringResource(R.string.position_kneeling), w.peepToRingKneelingMm, "mm", m, optional = true) { w = w.copy(peepToRingKneelingMm = it) }
+                    NumberField(stringResource(R.string.position_standing), w.peepToRingStandingMm, "mm", m, optional = true) { w = w.copy(peepToRingStandingMm = it) }
+                }
                 return@Section
             }
             val unit = w.turretUnit
