@@ -29,6 +29,28 @@ enum class TurretUnit(val label: String, val radians: Double, val reticleUnit: A
     SMOA("SMOA", Units.SMOA, AngularUnit.MOA, "0.25", 1),
 }
 
+/**
+ * What the rifle is aimed with. A scope has a magnified reticle; a red dot and a holographic sight show their mark
+ * at 1×; a diopter (an aperture rear sight with a ring front sight, as on ISSF rifles) has no reticle at all, and
+ * its clicks are counted on a target face instead.
+ */
+enum class SightType(@StringRes val label: Int) {
+    SCOPE(R.string.sight_scope),
+    RED_DOT(R.string.sight_red_dot),
+    HOLOGRAPHIC(R.string.sight_holographic),
+    DIOPTER(R.string.sight_diopter),
+    ;
+
+    /** A red dot or holographic sight: an illuminated mark seen at 1×. */
+    val collimator: Boolean get() = this == RED_DOT || this == HOLOGRAPHIC
+}
+
+/**
+ * How corrections are counted and shown: in the turret's marked unit, or for a diopter in clicks.
+ * [radians] is one [label] unit; [defaultClick] is the click a new turret in this unit starts with.
+ */
+data class TurretScale(val label: String, val radians: Double, val decimals: Int, val defaultClick: String)
+
 /** G1…RA4 map to the standard drag functions; CUSTOM uses a pasted Cd(Mach) curve. */
 enum class DragType { G1, G7, G2, G5, G6, G8, GI, GS, RA4, CUSTOM }
 
@@ -36,6 +58,12 @@ fun newId(): String = UUID.randomUUID().toString()
 
 /** A turret correction as typed; blank, unreadable or not positive is 1. */
 private fun factor(text: String): Double = text.toNumber()?.takeIf { it > 0 } ?: 1.0
+
+/** The unit label of a diopter's corrections, which are counted in clicks. */
+const val CLICKS = "clicks"
+
+/** A typical match diopter click, 1 mm at 50 m (Anschütz 7002/20, Feinwerkbau), used until one is typed. */
+const val DEFAULT_DIOPTER_CLICK_RAD = 0.001 / 50
 
 /** Typical change of muzzle velocity with powder temperature, used when a load gives none: 0.5 m/s per °C (Prof. Ejsmond). */
 const val STANDARD_POWDER_SENSITIVITY = 0.5
@@ -58,9 +86,13 @@ data class WeaponProfile(
     /** The editor shows the barrel length in inches; off, in cm. */
     val barrelInches: Boolean = true,
 
+    val sightType: SightType = SightType.SCOPE,
     val scopeName: String = "",
     val turretUnit: TurretUnit = TurretUnit.MRAD,
+    /** One click in [turretUnit]; on a diopter, how far one click moves the impact in mm at [clickAtM]. */
     val clickValue: String = "0.1",
+    /** Diopter only: the distance its click is given for, as makers state it ("1 mm at 50 m"). */
+    val clickAtM: String = "50",
     /** Turret correction: what the turrets really move per marked unit, measured ÷ dialled; blank is 1. */
     val turretFactor: String = "",
     val sightHeightCm: String = "4.5",
@@ -112,8 +144,28 @@ data class WeaponProfile(
         return copy(zeroSuppressed = suppressed, suppressorShiftUp = flip(suppressorShiftUp), suppressorShiftRight = flip(suppressorShiftRight))
     }
 
+    /** The angle one diopter click moves the impact; null until click and distance are typed. */
+    val diopterClickRad: Double?
+        get() {
+            val mm = clickValue.toNumber()?.takeIf { it > 0 } ?: return null
+            val at = clickAtM.toNumber()?.takeIf { it > 0 } ?: return null
+            return mm / 1000 / at
+        }
+
+    /** The unit corrections are shown in: the turret's, or clicks on a diopter. */
+    val turretScale: TurretScale
+        get() = if (sightType == SightType.DIOPTER) {
+            TurretScale(CLICKS, diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD, 0, "1")
+        } else {
+            TurretScale(turretUnit.label, turretUnit.radians, turretUnit.decimals, turretUnit.defaultClick)
+        }
+
     val elevationTurret: Turret
-        get() = Turret(turretUnit.radians, clickValue.toNumber()?.takeIf { it > 0 }, factor(turretFactor))
+        get() = if (sightType == SightType.DIOPTER) {
+            Turret(turretScale.radians, 1.0, factor(turretFactor))
+        } else {
+            Turret(turretUnit.radians, clickValue.toNumber()?.takeIf { it > 0 }, factor(turretFactor))
+        }
 
     /** The same click and correction as elevation: a different windage turret is too rare to ask about. */
     val windageTurret: Turret get() = elevationTurret
@@ -370,8 +422,18 @@ enum class AltitudeSource(@StringRes val label: Int) {
 @Serializable
 data class Correction(val dialElevation: Boolean = false, val dialWindage: Boolean = false) {
     companion object {
-        /** Tree reticles are made for holding both; on the others elevation is dialed and wind held. */
-        fun defaultFor(reticleId: String) = if (reticleId.endsWith("-tree")) Correction() else Correction(dialElevation = true)
+        /**
+         * Tree reticles and red dot / holographic marks are made for holding both; on a diopter both are dialed
+         * (ISSF shooters click); on the other reticles elevation is dialed and wind held.
+         */
+        fun defaultFor(reticleId: String) = when {
+            reticleId == DIOPTER_KEY -> Correction(dialElevation = true, dialWindage = true)
+            reticleId.endsWith("-tree") || reticleId.startsWith("rd-") || reticleId.startsWith("holo-") -> Correction()
+            else -> Correction(dialElevation = true)
+        }
+
+        /** A diopter has no reticle; its dial-or-hold choice is kept under this key, and both axes are dialed. */
+        const val DIOPTER_KEY = "diopter"
     }
 }
 

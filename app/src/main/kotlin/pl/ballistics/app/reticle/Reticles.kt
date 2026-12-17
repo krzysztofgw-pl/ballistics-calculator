@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import pl.ballistics.app.R
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.FocalPlane
+import pl.ballistics.app.data.SightType
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -15,6 +16,8 @@ sealed interface Mark {
     data class Line(val x1: Double, val y1: Double, val x2: Double, val y2: Double, val weight: Weight = Weight.FINE) : Mark
     data class Dot(val x: Double, val y: Double, val r: Double) : Mark
     data class Label(val x: Double, val y: Double, val text: String) : Mark
+    /** A circle of radius [r] drawn as a line [width] thick (both in the reticle's unit), as on holographic sights. */
+    data class Ring(val x: Double, val y: Double, val r: Double, val width: Double) : Mark
 }
 
 /**
@@ -26,6 +29,7 @@ sealed interface Mark {
  * @param graduation the finest scale step, in [unit]; null for a reticle without a scale.
  * @param focalPlane and [calibratedMagnification] are known for reticles of a specific scope;
  *   picking the reticle sets them on the rifle.
+ * @param sight the kind of sight the reticle belongs to; red dot and holographic marks are illuminated and seen at 1×.
  */
 data class Reticle(
     val id: String,
@@ -37,7 +41,11 @@ data class Reticle(
     val focalPlane: FocalPlane? = null,
     val calibratedMagnification: Double? = null,
     val graduation: Double? = null,
-)
+    val sight: SightType = SightType.SCOPE,
+) {
+    /** Drawn lit (red), as a red dot's or holographic sight's mark is. */
+    val illuminated: Boolean get() = sight.collimator
+}
 
 object Reticles {
     val all: List<Reticle> by lazy {
@@ -49,10 +57,19 @@ object Reticles {
             duplex, inUnit(duplex, "duplex-mrad", R.string.reticle_duplex_mrad, AngularUnit.MRAD),
             dls1(), dls3(),
             dlr3(),
+            redDot("rd-dot-1", R.string.reticle_dot_1, 1.0),
+            redDot("rd-dot-2", R.string.reticle_dot_2, 2.0),
+            redDot("rd-dot-3", R.string.reticle_dot_3, 3.0),
+            circleDot(),
+            holoRingDot(),
+            holoRingTwoDots(),
         )
     }
 
     fun byId(id: String): Reticle = all.find { it.id == id } ?: all.first()
+
+    /** A diopter's "reticle": nothing to draw; it only carries the unit (MRAD) the target screen works in. */
+    val none: Reticle = Reticle("none", R.string.sight_diopter, AngularUnit.MRAD, 12.0, emptyList(), sight = SightType.DIOPTER)
 
     /** Reticles whose scale can be redrawn with another step, by id. */
     private val regraduate: Map<String, (Double) -> Reticle> = mapOf(
@@ -81,8 +98,11 @@ object Reticles {
     fun designKey(reticle: Reticle): String = all.first { it.family == reticle.family }.id
 
     /** One entry per design, in [unit] when the design comes in it. */
-    fun families(unit: AngularUnit): List<Reticle> =
-        all.groupBy { it.family }.values.map { v -> v.find { it.unit == unit } ?: v.first() }
+    fun families(unit: AngularUnit, sight: SightType = SightType.SCOPE): List<Reticle> =
+        all.filter { it.sight == sight }.groupBy { it.family }.values.map { v -> v.find { it.unit == unit } ?: v.first() }
+
+    /** The reticle a rifle starts with when its sight becomes [sight]. */
+    fun defaultFor(sight: SightType): Reticle = all.first { it.sight == sight || (sight == SightType.DIOPTER && it.sight == SightType.SCOPE) }
 
     /** The MRAD and MOA versions of [reticle]'s design. */
     fun variants(reticle: Reticle): List<Reticle> = all.filter { it.family == reticle.family }
@@ -98,8 +118,9 @@ object Reticles {
                 is Mark.Line -> m.copy(x1 = m.x1 * k, y1 = m.y1 * k, x2 = m.x2 * k, y2 = m.y2 * k)
                 is Mark.Dot -> m.copy(x = m.x * k, y = m.y * k, r = m.r * k)
                 is Mark.Label -> m.copy(x = m.x * k, y = m.y * k)
+                is Mark.Ring -> m.copy(x = m.x * k, y = m.y * k, r = m.r * k, width = m.width * k)
             }
-        }, r.family, r.focalPlane, r.calibratedMagnification, r.graduation)
+        }, r.family, r.focalPlane, r.calibratedMagnification, r.graduation, r.sight)
     }
 
     private fun label(v: Double) = abs(v).let { if (it % 1.0 == 0.0) it.roundToInt().toString() else it.toString() }
@@ -269,5 +290,44 @@ object Reticles {
         add(Mark.Line(-12.0, 0.0, 12.0, 0.0))
         add(Mark.Line(0.0, -12.0, 0.0, 12.0))
         posts(12.0, 40.0)
+    })
+
+    /*
+     * Red dot and holographic marks, in MOA as their makers give them. They are seen at 1×, so the field of view
+     * ([Reticle.extent]) is what a typical window shows around the mark.
+     */
+
+    private const val COLLIMATOR_FIELD = 42.0
+
+    /** Around a plain dot only the near part of the window counts, so the holds spread out where they can be read. */
+    private const val DOT_FIELD = 12.0
+
+    /** A plain dot [size] MOA across. */
+    private fun redDot(id: String, @StringRes name: Int, size: Double) =
+        Reticle(id, name, AngularUnit.MOA, DOT_FIELD, listOf(Mark.Dot(0.0, 0.0, size / 2)), sight = SightType.RED_DOT)
+
+    /** A 2 MOA dot inside a 65 MOA circle, the common red dot multi-reticle. */
+    private fun circleDot() = Reticle("rd-circle-dot", R.string.reticle_circle_dot, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.RED_DOT, marks = listOf(
+        Mark.Dot(0.0, 0.0, 1.0),
+        Mark.Ring(0.0, 0.0, 32.5, 1.0),
+    ))
+
+    /** A 1 MOA dot inside a 68 MOA ring with short marks at 3, 6, 9 and 12 o'clock: the classic holographic pattern. */
+    private fun holoRingDot() = Reticle("holo-ring-dot", R.string.reticle_holo_ring_dot, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+        add(Mark.Dot(0.0, 0.0, 0.5))
+        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+        }
+    })
+
+    /** The holographic ring with a second 1 MOA dot 7 MOA under the centre, for a near zero and holds at short range. */
+    private fun holoRingTwoDots() = Reticle("holo-ring-2-dots", R.string.reticle_holo_ring_two_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+        add(Mark.Dot(0.0, 0.0, 0.5))
+        add(Mark.Dot(0.0, -7.0, 0.5))
+        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
+            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+        }
     })
 }

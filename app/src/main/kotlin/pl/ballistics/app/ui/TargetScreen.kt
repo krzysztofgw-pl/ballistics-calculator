@@ -99,7 +99,10 @@ import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.Conditions
+import pl.ballistics.app.data.Correction
+import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
+import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.UiSettings
 import pl.ballistics.app.toNumber
 import pl.ballistics.app.reticle.Mark
@@ -142,17 +145,24 @@ fun TargetScreen(
         return
     }
     val weapon = result.weapon
-    val own = Reticles.byId(weapon.reticleId)
+    // A diopter has no reticle: the screen shows the ISSF target face instead. Red dots and holographic sights
+    // show their mark at 1×, with no magnification to set.
+    val sight = weapon.sightType
+    val diopter = sight == SightType.DIOPTER
+    val scope = sight == SightType.SCOPE
+    val own = if (diopter) Reticles.none else Reticles.byId(weapon.reticleId)
     var previewId by remember(weapon.id) { mutableStateOf(own.id) }
     // The rifle's own reticle is drawn with its scope's scale step; a previewed one as designed.
     val graduation = weapon.reticleGraduation.toNumber()?.takeIf { previewId == own.id }
-    val reticle = remember(previewId, graduation) { Reticles.byId(previewId, graduation) }
-    val sfp = weapon.focalPlane == FocalPlane.SFP
-    val maxMag = weapon.maxMagnification.toNumber()?.takeIf { it > 1 } ?: 25.0
-    val minMag = weapon.minMagnification.toNumber()?.takeIf { it > 0 && it < maxMag } ?: 1.0
+    val reticle = remember(previewId, graduation, diopter) { if (diopter) Reticles.none else Reticles.byId(previewId, graduation) }
+    val sfp = scope && weapon.focalPlane == FocalPlane.SFP
+    // A red dot or holographic sight is 1×; the slider goes to 3× as with a flip-over magnifier, which magnifies the
+    // mark too, so it behaves like a first focal plane scope.
+    val maxMag = if (!scope) 3.0 else weapon.maxMagnification.toNumber()?.takeIf { it > 1 } ?: 25.0
+    val minMag = if (!scope) 1.0 else weapon.minMagnification.toNumber()?.takeIf { it > 0 && it < maxMag } ?: 1.0
     val calMag = weapon.calibratedMagnification.toNumber()?.takeIf { it > 0 } ?: maxMag
     // Start where the reticle reads true and looks as designed: SFP at its calibrated power, FFP at full power.
-    val startMag = if (sfp) calMag.coerceIn(minMag, maxMag) else maxMag
+    val startMag = if (sfp) calMag.coerceIn(minMag, maxMag) else if (!scope) 1.0 else maxMag
     var magnification by remember(weapon.id, sfp, startMag, minMag) { mutableFloatStateOf(startMag.toFloat()) }
     var unlocked by remember(weapon.id) { mutableStateOf(false) }
     // Turrets turned by hand stay where they are, at any distance, until reset to the computed corrections.
@@ -222,7 +232,8 @@ fun TargetScreen(
     // In an SFP scope the reticle's angular size scales with calibrated / current magnification.
     // In an FFP scope reticle and target scale together, so only the field of view changes.
     val scale = if (sfp) magnification / calMag else 1.0
-    val field = if (sfp) reticle.extent else reticle.extent * maxMag / magnification
+    // A red dot's or holographic sight's mark is drawn for 1×; the magnifier enlarges it with the target.
+    val field = if (sfp) reticle.extent else if (!scope) reticle.extent / magnification else reticle.extent * maxMag / magnification
     // Turret corrections for the chosen distance, in whole clicks of the turret unit, after the turret correction.
     val turret = result.turretUnit
     val elevationTurret = result.elevationTurret
@@ -230,7 +241,10 @@ fun TargetScreen(
     val upDial = elevationTurret.dial(-(selected?.dropRad ?: 0.0))
     val rightDial = windageTurret.dial(-(selected?.windageRad ?: 0.0))
     // What is dialed moves every hold point by the same amount: the angle the turret really moves.
-    val correction = ui.correction(Reticles.designKey(reticle))
+    val correction = if (diopter) Correction.defaultFor(Correction.DIOPTER_KEY) else ui.correction(Reticles.designKey(reticle))
+    // The ISSF target the diopter view shows: the one for the distance unless picked by hand.
+    var pickedFace by remember(weapon.id) { mutableStateOf<IssfTarget?>(null) }
+    val face = pickedFace ?: IssfTarget.nearest(distance)
     // What the turrets are set to: the computed figure on a dialed axis, zero on a held one, unless turned by hand.
     val setUp = manualUp ?: if (correction.dialElevation) upDial else 0.0
     val setRight = manualRight ?: if (correction.dialWindage) rightDial else 0.0
@@ -366,7 +380,9 @@ fun TargetScreen(
                     stringResource(if (l.leadM >= 0) R.string.right else R.string.left), abs(l.leadM).fmt(2),
                 )
             }
-            val orDial = if (!correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
+            // A diopter turned by hand: what the clicks should be, so the shooter can go back to them.
+            val orDial = if (diopter && (manualUp != null || manualRight != null) ||
+                !correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
                 stringResource(R.string.or_dial, up, upDial.dialFmt(elevationTurret.click), right, rightDial.dialFmt(windageTurret.click), turret.label)
             } else null
             Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent)
@@ -416,7 +432,20 @@ fun TargetScreen(
         }
 
         BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
-            ReticleView(
+            if (diopter) {
+                // Aimed at the centre, the hole lands where the trajectory and the clicks put it: MRAD × m = mm.
+                val aim = holds.firstOrNull { it.point == selected }
+                TargetFaceView(
+                    target = face,
+                    shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
+                    bulletMm = result.ammo.diameterMm.toNumber()?.takeIf { it > 0 } ?: 5.6,
+                    gustsMm = gusts.map { it.x * distance to it.label },
+                    flag = flag,
+                    glow = glow.value,
+                    glowColor = glowColor,
+                    modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
+                )
+            } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope.
                 Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND).pointerInput(weapon.id) {
@@ -511,17 +540,24 @@ fun TargetScreen(
         }
         // What is held on the reticle for an axis not fully dialed, one line each under the lens.
         advice?.let { a ->
-            if (!(correction.dialElevation && manualUp == null)) {
+            // A diopter is never held off: the face shows where the turned clicks put the shot.
+            if (!diopter && !(correction.dialElevation && manualUp == null)) {
                 AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_elevation), a.elevation), modifier = Modifier.refreshGlow(glow.value, glowColor))
             }
-            if (!(correction.dialWindage && manualRight == null)) {
+            if (!diopter && !(correction.dialWindage && manualRight == null)) {
                 AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_windage), a.windage), modifier = Modifier.refreshGlow(glow.value, glowColor))
             }
             a.orDial?.let { AdviceText(it) }
-            if (a.outside) Text(stringResource(R.string.hold_outside_reticle), color = MaterialTheme.colorScheme.error)
+            if (a.outside && !diopter) Text(stringResource(R.string.hold_outside_reticle), color = MaterialTheme.colorScheme.error)
+        }
+        if (diopter) {
+            // Which ISSF face to show, and what one click and one ring are on it.
+            DiopterFaceRow(face, weapon.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD) { pickedFace = it }
+            val aim = holds.firstOrNull { it.point == selected }
+            aim?.let { h -> DiopterShotText(face, FaceShot(h.x * distance, h.y * distance), result.ammo.diameterMm.toNumber()?.takeIf { it > 0 } ?: 5.6) }
         }
         // Reticle, magnification and the lock past the scope's range share one row: they change least often.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        if (!diopter) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             ReticleChip(reticle) { previewId = it.id }
             Text(
                 stringResource(R.string.magnification_value, magnification.toDouble().magFmt()),
@@ -547,14 +583,14 @@ fun TargetScreen(
                 )
             }
         }
-        if (magnification < minMag - 1e-3 || magnification > maxMag + 1e-3) {
+        if (!diopter && (magnification < minMag - 1e-3 || magnification > maxMag + 1e-3)) {
             Text(
                 stringResource(R.string.magnification_outside_range, minMag.magFmt(), maxMag.magFmt()),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )
         }
-        if (previewId != own.id) {
+        if (!diopter && previewId != own.id) {
             Text(
                 stringResource(R.string.reticle_preview_note, weapon.scopeName.ifBlank { weapon.name }, stringResource(own.name)),
                 style = MaterialTheme.typography.bodySmall,
@@ -586,7 +622,7 @@ private fun ReticleChip(selected: Reticle, onSelect: (Reticle) -> Unit) {
             Text(stringResource(selected.family) + " ▾", style = MaterialTheme.typography.labelLarge)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
-            Reticles.families(selected.unit).flatMap { Reticles.variants(it) }.distinctBy { it.id }.forEach { r ->
+            Reticles.families(selected.unit, selected.sight).flatMap { Reticles.variants(it) }.distinctBy { it.id }.forEach { r ->
                 val both = Reticles.variants(r).size > 1
                 DropdownMenuItem(
                     text = { Text(stringResource(r.family) + if (both) " (${r.unit.label})" else "") },
@@ -607,9 +643,10 @@ internal fun ReticleChoice(
     selected: Reticle,
     preferredUnit: AngularUnit,
     name: @Composable (Reticle) -> String,
+    sight: SightType = SightType.SCOPE,
     onSelect: (Reticle) -> Unit,
 ) {
-    Choice(label, selected, Reticles.families(preferredUnit), name) { onSelect(Reticles.variant(it, preferredUnit)) }
+    Choice(label, selected, Reticles.families(preferredUnit, sight), name) { onSelect(Reticles.variant(it, preferredUnit)) }
     val variants = Reticles.variants(selected)
     if (variants.size > 1) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -640,7 +677,7 @@ private val TURRET_BAND = TURRET_DEPTH + 6.dp
 private val FIELD_WIDTH = 132.dp
 
 /** The wind for the flag; [fromRad] as in core Wind: 0 from the target, π/2 from the right. */
-private class WindFlag(val speedMps: Double, val fromRad: Double, val label: String, val range: String?)
+internal class WindFlag(val speedMps: Double, val fromRad: Double, val label: String, val range: String?)
 
 /** How far a flag stands out from the pole, degrees from hanging, by Beaufort force (0–6). */
 private fun flagAngle(mps: Double): Double = when {
@@ -657,7 +694,7 @@ private fun flagAngle(mps: Double): Double = when {
  * A green flag on a pole whose top is at [top]: the hoist stays on the pole and the fly stands out by the
  * Beaufort angle, downwind. Seen from behind the rifle, a head or tail wind shortens it; past force 6 it flutters.
  */
-private fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer, colors: ScopeColors) {
+internal fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer, colors: ScopeColors) {
     val green = colors.flag
     val pole = 46.dp.toPx()
     val h = 22.dp.toPx() * 0.7f
@@ -740,8 +777,10 @@ private fun ReticleView(
 ) {
     val text = rememberTextMeasurer()
     val colors = scopeColors()
-    val ink = colors.ink
-    val hold = colors.hold
+    // A red dot's or holographic sight's mark is lit; its trajectory dots are then drawn in the reticle ink,
+    // so they never pass for the mark itself.
+    val ink = if (reticle.illuminated) colors.lit else colors.ink
+    val hold = if (reticle.illuminated) colors.ink else colors.hold
     val moving = colors.moving
     Canvas(modifier) {
         val radius = size.minDimension / 2
@@ -750,7 +789,8 @@ private fun ReticleView(
         fun at(x: Double, y: Double) = Offset(c.x + (x * px).toFloat(), c.y - (y * px).toFloat())
         // Crosshair arms drawn to the reticle's outer part run on to the edge of the field of view, as in the scope.
         val edge = maxOf(field, reticle.extent) * 1.5
-        fun reach(v: Double) = if (abs(v) >= reticle.extent * 0.8) sign(v) * maxOf(abs(v), edge) else v
+        // (A lit mark has no arms: its short marks stay as drawn.)
+        fun reach(v: Double) = if (!reticle.illuminated && abs(v) >= reticle.extent * 0.8) sign(v) * maxOf(abs(v), edge) else v
         fun arm(m: Mark.Line): Mark.Line = when {
             m.x1 == 0.0 && m.x2 == 0.0 -> m.copy(y1 = reach(m.y1), y2 = reach(m.y2))
             m.y1 == 0.0 && m.y2 == 0.0 -> m.copy(x1 = reach(m.x1), x2 = reach(m.x2))
@@ -760,7 +800,7 @@ private fun ReticleView(
         val lens = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, radius)) }
         clipPath(lens) {
             drawRect(Brush.radialGradient(listOf(colors.lensCenter, colors.lensEdge), center = c, radius = radius))
-            reticle.marks.forEach { m ->
+            fun marks() = reticle.marks.forEach { m ->
                 when (m) {
                     is Mark.Line -> arm(m).let { l -> drawLine(
                         ink, at(l.x1, l.y1), at(l.x2, l.y2),
@@ -773,8 +813,14 @@ private fun ReticleView(
                     ) }
                     is Mark.Dot -> drawCircle(ink, maxOf((m.r * px).toFloat(), 1.5.dp.toPx()), at(m.x, m.y))
                     is Mark.Label -> label(text, m.text, at(m.x, m.y), ink)
+                    is Mark.Ring -> drawCircle(
+                        ink, (m.r * px).toFloat(), at(m.x, m.y),
+                        style = Stroke(maxOf((m.width * px).toFloat(), 1.5.dp.toPx())),
+                    )
                 }
             }
+            // A lit mark shows over the target, so it is drawn over the trajectory dots; printed reticles under them.
+            if (!reticle.illuminated) marks()
             holds.forEach { h ->
                 val isSelected = h.point == selected
                 val p = at(h.x, h.y)
@@ -789,6 +835,7 @@ private fun ReticleView(
                     drawText(layout, topLeft = Offset(x, p.y - layout.size.height / 2f))
                 }
             }
+            if (reticle.illuminated) marks()
             // Lightest and strongest wind: orange bars across the aim point's row, speed under each.
             holds.firstOrNull { it.point == selected }?.let { aim ->
                 val orange = colors.gust

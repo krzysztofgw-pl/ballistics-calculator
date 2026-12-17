@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.SpanStyle
@@ -92,6 +93,10 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                         )
                         is Mark.Dot -> drawCircle(ink, max((m.r * px).toFloat(), 2.dp.toPx()), Offset(sx(m.x), sy(m.y)))
                         is Mark.Label -> centred(text, m.text, Offset(sx(m.x), sy(m.y)), ink, 11)
+                        is Mark.Ring -> drawCircle(
+                            ink, (m.r * px).toFloat(), Offset(sx(m.x), sy(m.y)),
+                            style = Stroke(max((m.width * px).toFloat(), 1.5.dp.toPx())),
+                        )
                     }
                 }
                 // Scale numbers along the bottom of the strip, so the zoom is readable on any reticle.

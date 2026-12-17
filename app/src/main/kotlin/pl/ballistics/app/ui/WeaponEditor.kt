@@ -27,7 +27,9 @@ import pl.ballistics.app.TargetInputs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.AmmoProfile
+import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
+import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.RailPlatform
 import pl.ballistics.app.data.TurretUnit
 import pl.ballistics.app.data.WeaponProfile
@@ -89,7 +91,29 @@ fun WeaponEditor(
         }
 
         Section(stringResource(R.string.section_scope_mount)) {
-            TextInput(stringResource(R.string.label_scope), w.scopeName) { w = w.copy(scopeName = it) }
+            // Scope, red dot, holographic sight or diopter: the fields below follow the kind of sight.
+            ConnectedOptions(SightType.entries, w.sightType, { stringResource(it.label) }) { v -> w = withSight(w, v) }
+            val sight = w.sightType
+            TextInput(stringResource(if (sight == SightType.SCOPE) R.string.label_scope else R.string.label_sight_name), w.scopeName) { w = w.copy(scopeName = it) }
+            if (sight == SightType.DIOPTER) {
+                // Makers give a diopter's click as the impact's move at a distance: "1 mm at 50 m".
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_click_value), w.clickValue, "mm", m) { w = w.copy(clickValue = it) }
+                    NumberField(stringResource(R.string.label_click_at), w.clickAtM, "m", m) { w = w.copy(clickAtM = it) }
+                }
+                NumberField(
+                    stringResource(R.string.label_turret_correction), w.turretFactor, "", optional = true,
+                    placeholder = "1", onHelp = { help = true },
+                ) { w = w.copy(turretFactor = it) }
+                val click = w.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD
+                fun f(t: IssfTarget) = "%.1f".format(clicksPerRing(t, click))
+                Text(
+                    stringResource(R.string.diopter_clicks_per_ring, f(IssfTarget.AIR_10M), f(IssfTarget.RIFLE_50M), f(IssfTarget.RIFLE_300M)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                NumberField(stringResource(R.string.label_sight_height_open), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+                return@Section
+            }
             val unit = w.turretUnit
             Choice(stringResource(R.string.label_turret_units), unit, TurretUnit.entries, { it.label }) { v ->
                 // MOA and SMOA share click sizes, so a click typed for one stays.
@@ -104,7 +128,7 @@ fun WeaponEditor(
                     placeholder = "1", onHelp = { help = true },
                 ) { w = w.copy(turretFactor = it) }
             }
-            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.family) }) {
+            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.family) }, sight) {
                 w = w.copy(
                     reticleId = it.id,
                     reticleGraduation = "",
@@ -112,6 +136,11 @@ fun WeaponEditor(
                     calibratedMagnification = it.calibratedMagnification?.let { m -> if (m % 1.0 == 0.0) m.toInt().toString() else m.toString() }
                         ?: w.calibratedMagnification,
                 )
+            }
+            if (sight.collimator) {
+                NumberField(stringResource(R.string.label_sight_height_open), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
+                return@Section
             }
             Reticles.byId(w.reticleId).takeIf { Reticles.canRegraduate(it) }?.let { r ->
                 NumberField(
@@ -188,10 +217,10 @@ fun WeaponEditor(
                 // Where the impact goes in the other state than the zero; switching the zero flips the signs.
                 val other = stringResource(if (w.zeroSuppressed) R.string.option_bare else R.string.option_suppressed)
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.label_poi_up_in, other), w.suppressorShiftUp, w.turretUnit.label, m, optional = true) {
+                    NumberField(stringResource(R.string.label_poi_up_in, other), w.suppressorShiftUp, w.turretScale.label, m, optional = true) {
                         w = w.copy(suppressorShiftUp = it)
                     }
-                    NumberField(stringResource(R.string.label_poi_right_in, other), w.suppressorShiftRight, w.turretUnit.label, m, optional = true) {
+                    NumberField(stringResource(R.string.label_poi_right_in, other), w.suppressorShiftRight, w.turretScale.label, m, optional = true) {
                         w = w.copy(suppressorShiftRight = it)
                     }
                 }
@@ -325,4 +354,33 @@ private fun MountHelperDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
         },
         dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/**
+ * [w] with its sight changed to [sight]: a red dot or holographic sight starts at 1× with its first mark and the
+ * usual ½ MOA click; a diopter with 1 mm at 50 m; back to a scope, the default reticle and click when they no longer fit.
+ */
+private fun withSight(w: WeaponProfile, sight: SightType): WeaponProfile {
+    if (sight == w.sightType) return w
+    val reticle = Reticles.byId(w.reticleId)
+    val keepReticle = reticle.sight == sight
+    return when (sight) {
+        SightType.DIOPTER -> w.copy(sightType = sight, clickValue = "1", clickAtM = "50")
+        SightType.SCOPE -> w.copy(
+            sightType = sight,
+            reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+            clickValue = if (w.sightType == SightType.DIOPTER || w.sightType.collimator) w.turretUnit.defaultClick else w.clickValue,
+            minMagnification = if (w.sightType == SightType.SCOPE) w.minMagnification else "1",
+            maxMagnification = if (w.sightType == SightType.SCOPE) w.maxMagnification else "25",
+        )
+        else -> w.copy(
+            sightType = sight,
+            reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+            turretUnit = TurretUnit.MOA,
+            clickValue = "0.5",
+            focalPlane = FocalPlane.FFP,
+            minMagnification = "1",
+            maxMagnification = "1",
+        )
+    }
 }

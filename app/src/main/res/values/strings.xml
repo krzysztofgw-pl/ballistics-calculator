@@ -69,7 +69,7 @@
     <!-- Rifle editor -->
     <string name="title_new_rifle">New rifle</string>
     <string name="section_rifle">Rifle</string>
-    <string name="section_scope_mount">Scope and mount</string>
+    <string name="section_scope_mount">Sight and mount</string>
     <string name="section_zero">Zero</string>
     <string name="label_name">Name</string>
     <string name="label_caliber">Caliber</string>
@@ -277,6 +277,31 @@
     <string name="table_legend">Drop and drift in cm: where the bullet goes. Corrections in %1$s: up unless marked ↓, R/L right/left. One click = %2$s %1$s.</string>
 
     <!-- Reticle -->
+    <string name="sight_scope">Scope</string>
+    <string name="sight_red_dot">Red dot</string>
+    <string name="sight_holographic">Holo</string>
+    <string name="sight_diopter">Diopter</string>
+    <string name="label_sight_name">Sight name</string>
+    <string name="label_sight_height_open">Sight above bore axis</string>
+    <string name="label_click_at">at</string>
+    <string name="diopter_clicks_per_ring">Clicks per ring: %1$s on the 10 m, %2$s on the 50 m, %3$s on the 300 m ISSF target.</string>
+    <string name="reticle_dot_1">Dot, 1 MOA</string>
+    <string name="reticle_dot_2">Dot, 2 MOA</string>
+    <string name="reticle_dot_3">Dot, 3 MOA</string>
+    <string name="reticle_circle_dot">Circle dot, 65 + 2 MOA</string>
+    <string name="reticle_holo_ring_dot">Ring and dot, 68 + 1 MOA</string>
+    <string name="reticle_holo_ring_two_dots">Ring and 2 dots, 68 MOA</string>
+    <string name="label_issf_target">ISSF target</string>
+    <string name="issf_target_10m">10 m</string>
+    <string name="issf_target_50m">50 m</string>
+    <string name="issf_target_300m">300 m</string>
+    <string name="diopter_click_ring">1 click = %1$s mm at %2$d m · %3$s clicks per ring</string>
+    <string name="diopter_shot">Shot: %1$s · %2$s</string>
+    <string name="rings_high">%1$s rings high</string>
+    <string name="rings_low">%1$s rings low</string>
+    <string name="rings_right">%1$s right</string>
+    <string name="rings_left">%1$s left</string>
+    <string name="rings_centre">centred</string>
     <string name="reticle_mrad_hash">Hash, 0.2 MRAD</string>
     <string name="reticle_mrad_tree">Tree, MRAD</string>
     <string name="reticle_mil_dot">Mil-Dot</string>

@@ -325,7 +325,8 @@ fun TargetTools(
         }
     }
 
-    Collapsible(stringResource(R.string.section_ranging)) {
+    // A diopter has no reticle to range with.
+    if (reticle.sight != pl.ballistics.app.data.SightType.DIOPTER) Collapsible(stringResource(R.string.section_ranging)) {
         var size by remember { mutableStateOf("") }
         var reading by remember { mutableStateOf("") }
         val sizeCm = size.toNumber() ?: (inputs.heightM * 100)
