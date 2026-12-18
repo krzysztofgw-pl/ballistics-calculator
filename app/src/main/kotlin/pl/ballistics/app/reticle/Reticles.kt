@@ -68,6 +68,7 @@ object Reticles {
             holoRingTwoDots(),
             holoRingFourDots(),
             holoDangerClose(),
+            ebrCqb(),
         )
     }
 
@@ -364,6 +365,30 @@ object Reticles {
         // The chevron: its point on the 7 yd hold, its arms down and out towards the ring's ends.
         add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM))
         add(Mark.Line(0.0, -30.5, -4.0, -34.5, Weight.MEDIUM))
+    })
+
+    /**
+     * Vortex's EBR-CQB (Razor AMG UH-1): a 1 MOA dot zeroed at 50 yd in a 65 MOA ring broken at 12, 3, 6 and 9 o'clock,
+     * and a CQB triangle below whose point marks impact at 10 yd: 19.0 MOA down by this app's solution for .223 62 gr at
+     * 2,900 fps with the sight 6.6 cm over the bore (Vortex gives no figure for it).
+     */
+    private fun ebrCqb() = Reticle("holo-ebr-cqb", R.string.reticle_ebr_cqb, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+        add(Mark.Dot(0.0, 0.0, 0.5))
+        val r = 32.5
+        val steps = 10
+        for (q in 0 until 4) {
+            val from = 90.0 * q + 12.0
+            val to = 90.0 * (q + 1) - 12.0
+            for (i in 0 until steps) {
+                val a1 = Math.toRadians(from + (to - from) * i / steps)
+                val a2 = Math.toRadians(from + (to - from) * (i + 1) / steps)
+                add(Mark.Line(r * sin(a1), r * cos(a1), r * sin(a2), r * cos(a2), Weight.MEDIUM))
+            }
+        }
+        // The triangle, point up on the 10 yd hold.
+        add(Mark.Line(0.0, -19.0, 3.0, -24.0, Weight.MEDIUM))
+        add(Mark.Line(3.0, -24.0, -3.0, -24.0, Weight.MEDIUM))
+        add(Mark.Line(-3.0, -24.0, 0.0, -19.0, Weight.MEDIUM))
     })
 
     /**
