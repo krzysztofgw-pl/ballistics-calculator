@@ -6,8 +6,10 @@ import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.FocalPlane
 import pl.ballistics.app.data.SightType
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 enum class Weight { FINE, MEDIUM, HEAVY }
 
@@ -62,8 +64,10 @@ object Reticles {
             redDot("rd-dot-3", R.string.reticle_dot_3, 3.0),
             circleDot(),
             holoRingDot(),
+            holoDot(),
             holoRingTwoDots(),
             holoRingFourDots(),
+            holoDangerClose(),
         )
     }
 
@@ -322,14 +326,44 @@ object Reticles {
         }
     })
 
-    /** The holographic ring with a second 1 MOA dot 7 MOA under the centre, for a near zero and holds at short range. */
+    /**
+     * The holographic ring with a second 1 MOA dot under the centre (EOTech's 2-reticle): the centre zeroed at 50/200 yd,
+     * the lower dot for 500 yd, 10.0 MOA down by this app's solution for .223 62 gr at 2,900 fps (G7 0.151, sight 6.6 cm).
+     */
     private fun holoRingTwoDots() = Reticle("holo-ring-2-dots", R.string.reticle_holo_ring_two_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
-        add(Mark.Dot(0.0, -7.0, 0.5))
+        add(Mark.Dot(0.0, -10.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
             add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
         }
+    })
+
+    /** A lone 1 MOA holographic dot (EOTech's 1-reticle). */
+    private fun holoDot() =
+        Reticle("holo-dot-1", R.string.reticle_holo_dot, AngularUnit.MOA, DOT_FIELD, listOf(Mark.Dot(0.0, 0.0, 0.5)), sight = SightType.HOLOGRAPHIC)
+
+    /**
+     * EOTech's DCR: a 1 MOA dot zeroed at 50 yd, the 68 MOA ring with its top cut away and ticks at 3 and 9 o'clock, and a
+     * chevron in place of the ring's bottom whose point is the 7 yd hold: 30.5 MOA down by this app's solution for .223
+     * 62 gr at 2,900 fps with the sight 6.6 cm over the bore (EOTech says it covers about 2.5" height over bore).
+     */
+    private fun holoDangerClose() = Reticle("holo-dcr", R.string.reticle_holo_dcr, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+        add(Mark.Dot(0.0, 0.0, 0.5))
+        // The ring's sides: from 40° off the top round to 35° off the bottom, in short chords, both sides.
+        val r = 34.0
+        val steps = 24
+        for (side in listOf(1.0, -1.0)) {
+            for (i in 0 until steps) {
+                val a1 = Math.toRadians(40.0 + (145.0 - 40.0) * i / steps)
+                val a2 = Math.toRadians(40.0 + (145.0 - 40.0) * (i + 1) / steps)
+                add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM))
+            }
+            add(Mark.Line(side * 34.0, 0.0, side * 40.0, 0.0, Weight.MEDIUM))
+        }
+        // The chevron: its point on the 7 yd hold, its arms down and out towards the ring's ends.
+        add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM))
+        add(Mark.Line(0.0, -30.5, -4.0, -34.5, Weight.MEDIUM))
     })
 
     /**

@@ -309,9 +309,11 @@
     <string name="reticle_dot_2">Dot, 2 MOA</string>
     <string name="reticle_dot_3">Dot, 3 MOA</string>
     <string name="reticle_circle_dot">Circle dot, 65 + 2 MOA</string>
+    <string name="reticle_holo_dot">Holo dot, 1 MOA</string>
     <string name="reticle_holo_ring_dot">Ring and dot, 68 + 1 MOA</string>
     <string name="reticle_holo_ring_two_dots">Ring and 2 dots, 68 MOA</string>
     <string name="reticle_holo_ring_four_dots">Ring and drop dots, 68 MOA</string>
+    <string name="reticle_holo_dcr">Ring, dot and close-range chevron</string>
     <string name="label_issf_target">ISSF target</string>
     <string name="label_diopter_hold">Hold</string>
     <string name="diopter_hold_black">Black in ring</string>
