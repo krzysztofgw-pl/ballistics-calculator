@@ -468,8 +468,9 @@ fun TargetScreen(
                 if (geometryOpen) DiopterGeometryDialog(weapon, onUpdateWeapon) { geometryOpen = false }
             } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor,
-                // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope.
-                Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND).pointerInput(weapon.id) {
+                // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope. A red dot or
+                // holo has none, so its window takes the whole width (Krzysiek).
+                Modifier.fillMaxSize().then(if (sight.collimator) Modifier else Modifier.padding(top = TURRET_BAND, end = TURRET_BAND)).pointerInput(weapon.id) {
                     // Two-finger pinch only, so a one-finger drag still scrolls the screen.
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
