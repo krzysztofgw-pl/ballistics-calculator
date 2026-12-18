@@ -1,0 +1,494 @@
+package pl.ballistics.app.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import pl.ballistics.app.R
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.ln
+
+/**
+ * The ISSF rifle targets (ISSF General Technical Rules 6.3.4: 300 m, 50 m and 10 m rifle targets), in mm.
+ * The rings are [stepMm] apart in radius, from the 10 ring of [tenMm] across out to the 1 ring.
+ *
+ * @param blackMm the aiming black's diameter.
+ * @param innerTenMm the inner ten (X) used to break ties; null on the air rifle target, whose 10 is a dot.
+ * @param blackFromRing the outermost ring printed on the black.
+ * @param cardMm the side of the white target card (or the 300 m target frame).
+ */
+enum class IssfTarget(
+    @StringRes val label: Int,
+    val distanceM: Double,
+    val tenMm: Double,
+    val stepMm: Double,
+    val blackMm: Double,
+    val innerTenMm: Double?,
+    val blackFromRing: Int,
+    val cardMm: Double,
+) {
+    AIR_10M(R.string.issf_target_10m, 10.0, 0.5, 2.5, 30.5, null, 4, 80.0),
+    RIFLE_50M(R.string.issf_target_50m, 50.0, 10.4, 8.0, 112.4, 5.0, 4, 250.0),
+    RIFLE_300M(R.string.issf_target_300m, 300.0, 100.0, 50.0, 600.0, 50.0, 5, 1300.0),
+    ;
+
+    /** The outer diameter of ring [n] (1…10). */
+    fun ringMm(n: Int): Double = tenMm + 2 * stepMm * (10 - n)
+
+    /**
+     * The ring a shot [offMm] from the centre scores with a bullet [bulletMm] across: a hole touching a ring's
+     * outer line scores that ring (gauged by the hole's edge); 0 off the scoring rings.
+     */
+    fun score(offMm: Double, bulletMm: Double): Int =
+        (10 downTo 1).firstOrNull { offMm - bulletMm / 2 <= ringMm(it) / 2 + 1e-9 } ?: 0
+
+    /** An inner ten (X): the whole hole's edge touches the inner ten ring. */
+    fun innerTen(offMm: Double, bulletMm: Double): Boolean =
+        innerTenMm != null && offMm - bulletMm / 2 <= innerTenMm / 2 + 1e-9
+
+    companion object {
+        /** The target shot at about [distanceM]: 10, 50 or 300 m, whichever is nearest in ratio. */
+        fun nearest(distanceM: Double): IssfTarget =
+            entries.minBy { abs(ln(maxOf(distanceM, 1.0) / it.distanceM)) }
+    }
+}
+
+/** Where the shot lands on the face, in mm from the centre: right and up positive. */
+class FaceShot(val rightMm: Double, val upMm: Double) {
+    val offMm: Double get() = hypot(rightMm, upMm)
+}
+
+/**
+ * What the shooter sees through a diopter, to true angular scale from [geometry] (Krzysiek): the rear aperture's
+ * bright, soft-edged field, the front tunnel, its ring insert and, through it, the aiming black of [target] at
+ * [distanceM]; the scoring rings do not show at match distances.
+ * [shot] is where the shot lands with the black centred in the ring and the diopter set as it is (mm on the target).
+ * The black is drawn that far off centre in the ring, which is where to hold it so the shot goes home; with [inPeep]
+ * the ring stays on the black and the whole front sight sits that far off centre in the rear aperture instead.
+ */
+@Composable
+internal fun SightPictureView(
+    target: IssfTarget,
+    geometry: pl.ballistics.app.data.DiopterGeometry,
+    distanceM: Double,
+    shot: FaceShot?,
+    flag: WindFlag?,
+    glow: Float,
+    glowColor: Color,
+    inPeep: Boolean,
+    modifier: Modifier,
+) {
+    val text = rememberTextMeasurer()
+    val colors = scopeColors()
+    Canvas(modifier) {
+        val radius = size.minDimension / 2
+        val view = Offset(size.width / 2, size.height / 2)
+        val g = geometry
+        val lensR = radius * 0.97f
+        // Angles to pixels: the rear aperture's field just fills the round window.
+        // The rear aperture's field takes the middle of the body with a wide margin of it round, as on the rifle
+        // (Krzysiek); its edge fades out, as an aperture right in front of the eye does.
+        val px = (radius * 0.78f / g.fieldEdgeRad).toFloat()
+        val mmRad = 1.0 / (maxOf(distanceM, 1.0) * 1000)
+        val blackR = (target.blackMm / 2 * mmRad * px).toFloat()
+        fun off(rightMm: Double, upMm: Double) = Offset((rightMm * mmRad * px).toFloat(), -(upMm * mmRad * px).toFloat())
+        val c = if (inPeep && shot != null) view + off(shot.rightMm, shot.upMm) else view
+
+        // The rear sight's square body, with the turrets standing on it (Krzysiek); the aperture is round inside it.
+        // Its outline is out of focus, being right in front of the eye (Krzysiek): soft edges, not a hard line.
+        val blur = 6.dp.toPx()
+        val steps = 6
+        for (i in 0 until steps) {
+            val inset = blur * i / steps
+            drawRoundRect(
+                colors.rim.copy(alpha = colors.rim.alpha * (i + 1) / steps),
+                Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
+                CornerRadius(12.dp.toPx() + blur - inset),
+            )
+        }
+        val lens = Path().apply { addOval(Rect(view, lensR)) }
+        clipPath(lens) {
+            drawRect(colors.tunnel)
+            // The field: clear almost to its edge, with only a thin smoky rim (Krzysiek: less smoke there).
+            val edge = (g.fieldEdgeRad * px).toFloat()
+            drawCircle(
+                androidx.compose.ui.graphics.Brush.radialGradient(
+                    0f to colors.lensCenter, 0.85f to colors.lensCenter, 0.95f to colors.lensEdge, 1f to colors.tunnel,
+                    center = view, radius = edge,
+                ),
+                edge, view,
+            )
+            val wall = (g.tunnelWallRad * px).toFloat()
+            val bore = (g.tunnelBoreRad * px).toFloat()
+            // The tunnel, and through its bore the target: paper, the black, then the ring insert over them.
+            drawCircle(colors.tunnel, wall, c)
+            // A black outline round the tunnel (Krzysiek).
+            val line = 1.5.dp.toPx()
+            drawCircle(colors.black, wall - line / 2, c, style = Stroke(line))
+            val window = Path().apply { addOval(Rect(c, bore)) }
+            clipPath(window) {
+                // A clear tunnel (no tinted insert, Krzysiek): the field's light, the screen, the white card, the black on it.
+                drawRect(colors.lensCenter)
+                val blackAt = if (inPeep || shot == null) c else c + off(shot.rightMm, shot.upMm)
+                val card = (target.cardMm * mmRad * px).toFloat()
+                // The grey screen behind the card, about 1.6 times its side (as on Krzysiek's picture of a match range).
+                val screen = card * SCREEN_TO_CARD
+                drawRect(colors.screen, blackAt - Offset(screen / 2, screen / 2), Size(screen, screen))
+                drawRect(colors.paper, blackAt - Offset(card / 2, card / 2), Size(card, card))
+                drawCircle(colors.black, maxOf(blackR, 1.dp.toPx()), blackAt)
+            }
+            val inner = (g.ringInnerRad * px).toFloat()
+            val outer = (g.ringOuterRad * px).toFloat()
+            val width = maxOf(outer - inner, 1.dp.toPx())
+            drawCircle(colors.pole, inner + width / 2, c, style = Stroke(width))
+        }
+        // The round window in the body is out of focus too: a soft blend from body into the dark.
+        drawCircle(
+            androidx.compose.ui.graphics.Brush.radialGradient(
+                0f to Color.Transparent, (lensR - blur) / (lensR + blur) to Color.Transparent,
+                lensR / (lensR + blur) to colors.rim, 1f to colors.rim.copy(alpha = 0f),
+                center = view, radius = lensR + blur,
+            ),
+            lensR + blur, view,
+        )
+        // The flag at 9 o'clock, close beside the tunnel with a steady gap to it (Krzysiek), its figures included.
+        val flagTop = flag?.let {
+            val right = view.x - (g.tunnelWallRad * px).toFloat() - 12.dp.toPx()
+            Offset(right - windFlagReach(it, text), view.y - 38.dp.toPx())
+        } ?: view
+        flag?.let { clipPath(lens) { windFlag(it, flagTop, text, colors) } }
+        if (flag != null && glow > 0f) {
+            drawRoundRect(
+                glowColor.copy(alpha = glow),
+                topLeft = flagTop - Offset(14.dp.toPx(), 8.dp.toPx()),
+                size = Size(radius * 0.40f, radius * 0.50f),
+                cornerRadius = CornerRadius(10.dp.toPx()),
+                style = Stroke(2.5.dp.toPx()),
+            )
+        }
+    }
+}
+
+private const val SCREEN_TO_CARD = 1.6f
+
+/** Clicks it takes to move the impact one ring on [target] at its own distance, for a click of [clickRad]. */
+fun clicksPerRing(target: IssfTarget, clickRad: Double): Double = target.stepMm / (clickRad * target.distanceM * 1000)
+
+/** The ISSF faces to pick from, and what one click moves on the shown one and how many clicks make a ring. */
+@Composable
+internal fun DiopterFaceRow(face: IssfTarget, clickRad: Double, onPick: (IssfTarget) -> Unit) {
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            androidx.compose.material3.Text(
+                androidx.compose.ui.res.stringResource(R.string.label_issf_target),
+                Modifier.weight(1f),
+            )
+            ConnectedOptions(IssfTarget.entries, face, { androidx.compose.ui.res.stringResource(it.label) }) { onPick(it) }
+        }
+        val mm = clickRad * face.distanceM * 1000
+        androidx.compose.material3.Text(
+            androidx.compose.ui.res.stringResource(
+                R.string.diopter_click_ring, one(mm, 2), face.distanceM.toInt(), one(clicksPerRing(face, clickRad), 1),
+            ),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        )
+    }
+}
+
+/** The shot's score and how far it is off the centre, in rings, each way. */
+@Composable
+internal fun DiopterShotText(face: IssfTarget, shot: FaceShot, bulletMm: Double) {
+    val score = face.score(shot.offMm, bulletMm)
+    val up = shot.upMm / face.stepMm
+    val right = shot.rightMm / face.stepMm
+    val parts = listOfNotNull(
+        if (abs(up) >= 0.05) androidx.compose.ui.res.stringResource(if (up > 0) R.string.rings_high else R.string.rings_low, one(abs(up), 1)) else null,
+        if (abs(right) >= 0.05) androidx.compose.ui.res.stringResource(if (right > 0) R.string.rings_right else R.string.rings_left, one(abs(right), 1)) else null,
+    )
+    val scoreText = if (score == 10 && face.innerTen(shot.offMm, bulletMm)) "10 X" else "$score"
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(
+            R.string.diopter_shot, scoreText,
+            parts.ifEmpty { listOf(androidx.compose.ui.res.stringResource(R.string.rings_centre)) }.joinToString(", "),
+        ),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
+}
+
+private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
+
+/**
+ * The diopter's geometry in use, set over the sight picture; each change is saved to the rifle at once.
+ * The rear aperture and ring sliders keep to the rifle's ranges until unlocked, as magnification does on a scope;
+ * the rear aperture to ring slider snaps to the distances set per position (Krzysiek).
+ */
+@Composable
+internal fun DiopterGeometryDialog(
+    weapon: pl.ballistics.app.data.WeaponProfile,
+    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
+    onClose: () -> Unit,
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        confirmButton = {
+            androidx.compose.material3.TextButton(onClick = onClose) {
+                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.action_done))
+            }
+        },
+        title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.title_sight_geometry)) },
+        text = { DiopterGeometryFields(weapon, onUpdateWeapon) },
+    )
+}
+
+/** The dialog's sliders and fields. */
+@Composable
+internal fun DiopterGeometryFields(
+    weapon: pl.ballistics.app.data.WeaponProfile,
+    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
+) {
+    val g = weapon.diopterGeometry
+    fun n(v: String) = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    // The rifle's named distances; their names show only when there is more than one to tell apart (Krzysiek).
+    val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
+    val names = if (positions.size > 1) positions else positions.map { it.first to "" }
+    // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
+    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+        // Any distance, not only the rifle's: 600–1200 mm covers air rifles (system at most 850 mm long) to
+        // free rifles with long front sight extensions (no length limit), widened to the rifle's own values.
+        val lo = minOf(600.0, (positions.minOfOrNull { it.first } ?: g.peepToRingMm) - 50)
+        val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
+        GeometrySlider(
+            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, null, 5.0, names,
+        ) { v -> onUpdateWeapon { it.copy(currentPeepToRingMm = fmtMm(v, 0)) } }
+        GeometrySlider(
+            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, null, 1.0,
+        ) { v -> onUpdateWeapon { it.copy(eyeToPeepMm = fmtMm(v, 0)) } }
+        GeometrySlider(
+            androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
+            (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, 0.05,
+        ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
+        // An iris turns within its ranges; a plain insert stays as set in the rifle editor until unlocked (Krzysiek).
+        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else g.ringInnerMm..g.ringInnerMm
+        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else g.ringOuterMm..g.ringOuterMm
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer ->
+            onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) }
+        }
+    }
+}
+
+/**
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek), each kept in its own range from the rifle
+ * ([innerRange], [outerRange]) until unlocked.
+ */
+@Composable
+private fun RingSlider(
+    inner: Double,
+    outer: Double,
+    innerRange: ClosedFloatingPointRange<Double>,
+    outerRange: ClosedFloatingPointRange<Double>,
+    unlockedRange: ClosedFloatingPointRange<Double>,
+    onChange: (Double, Double) -> Unit,
+) {
+    var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val lo = minOf(innerRange.start, outerRange.start)
+    val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
+    val r = if (unlocked) unlockedRange else lo..hi
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.RangeSlider(
+            value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
+            onValueChange = { v ->
+                var a = Math.round(v.start * 10) / 10.0
+                var b = Math.round(v.endInclusive * 10) / 10.0
+                if (!unlocked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
+                onChange(a, maxOf(a, b))
+            },
+            valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
+            modifier = Modifier.weight(1f),
+        )
+        androidx.compose.material3.IconToggleButton(checked = unlocked, onCheckedChange = { unlocked = it }) {
+            androidx.compose.material3.Icon(
+                androidx.compose.ui.res.painterResource(if (unlocked) R.drawable.ic_lock_open else R.drawable.ic_lock),
+                androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
+            )
+        }
+    }
+}
+
+private fun fmtMm(v: Double, decimals: Int) = String.format(java.util.Locale.US, "%.${decimals}f", v)
+
+/**
+ * A labelled slider over [range] in steps of [step]; with [unlockedRange] a lock beside it lets it go past [range].
+ * Near one of [snaps] (within 3 % of the slider) it jumps onto it, and the label names it.
+ */
+@Composable
+private fun GeometrySlider(
+    label: String,
+    value: Double,
+    range: ClosedFloatingPointRange<Double>,
+    unlockedRange: ClosedFloatingPointRange<Double>?,
+    step: Double,
+    snaps: List<Pair<Double, String>> = emptyList(),
+    onChange: (Double) -> Unit,
+) {
+    var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val r = if (unlocked && unlockedRange != null) unlockedRange else range
+    val span = (r.endInclusive - r.start).coerceAtLeast(step)
+    val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
+    val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
+    androidx.compose.material3.Text(
+        if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_value_position, label, fmtMm(value, decimals), name)
+        else androidx.compose.ui.res.stringResource(R.string.geometry_value, label, fmtMm(value, decimals)),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.material3.Slider(
+            value = value.coerceIn(r).toFloat(),
+            onValueChange = { f ->
+                var v = Math.round(f / step) * step
+                snaps.minByOrNull { abs(it.first - v) }?.takeIf { abs(it.first - v) < span * 0.03 }?.let { v = it.first }
+                onChange(v)
+            },
+            valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
+            modifier = Modifier.weight(1f),
+        )
+        if (unlockedRange != null) {
+            androidx.compose.material3.IconToggleButton(checked = unlocked, onCheckedChange = { unlocked = it }) {
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(if (unlocked) R.drawable.ic_lock_open else R.drawable.ic_lock),
+                    androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The wind bracket through a diopter (Krzysiek): the front tunnel across the width, its ring and the aiming black of
+ * [target] at [distanceM], with the black's outline where to hold it for the lightest and strongest wind ("black in ring").
+ * [holds] carry, in [BracketHold.x], how far right of centre the black is held, in radians.
+ */
+@Composable
+internal fun DiopterBracketView(
+    target: IssfTarget,
+    geometry: pl.ballistics.app.data.DiopterGeometry,
+    distanceM: Double,
+    holds: List<BracketHold>,
+    spreadText: String?,
+) {
+    val text = rememberTextMeasurer()
+    val colors = scopeColors()
+    // Eyes beside the picture switch each preview off (Krzysiek); the last one left shows as the solid black.
+    var showBlack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var showLight by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var showStrong by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val shown = holds.filter { if (it.strong) showStrong else showLight }
+    val count = (if (showBlack) 1 else 0) + shown.size
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+    ) {
+      androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        // The whole front tunnel across the width (Krzysiek), labels above it.
+        Canvas(Modifier.weight(1f).aspectRatio(0.92f)) {
+            val half = size.width / 2
+            val top = size.height - size.width
+            val view = Offset(half, top + half)
+            val blackRad = target.blackMm / 2 / (maxOf(distanceM, 1.0) * 1000)
+            // The aim point always shows (Krzysiek): zoom out when a held black would fall past the tunnel.
+            val reach = holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0
+            val px = minOf(half / geometry.tunnelWallRad, (half - 4.dp.toPx()) / maxOf(reach, 1e-9)).toFloat()
+            val r = (geometry.tunnelWallRad * px).toFloat()
+            fun at(xRad: Double) = Offset(view.x + (xRad * px).toFloat(), view.y)
+            val mmRad = 1.0 / (maxOf(distanceM, 1.0) * 1000)
+
+            // Zoomed out past the tunnel: the rear aperture's light round it.
+            if (r < half - 1f) drawRoundRect(colors.lensCenter, Offset(0f, top), Size(size.width, size.width), CornerRadius(14.dp.toPx()))
+            drawCircle(colors.tunnel, r, view)
+            val line = 1.5.dp.toPx()
+            drawCircle(colors.black, r - line / 2, view, style = Stroke(line))
+            val bore = (geometry.tunnelBoreRad * px).toFloat()
+            clipPath(Path().apply { addOval(Rect(view, bore)) }) {
+                drawRect(colors.lensCenter)
+                val screen = (target.cardMm * SCREEN_TO_CARD * mmRad * px).toFloat()
+                val card = (target.cardMm * mmRad * px).toFloat()
+                drawRect(colors.screen, view - Offset(screen / 2, screen / 2), Size(screen, screen))
+                drawRect(colors.paper, view - Offset(card / 2, card / 2), Size(card, card))
+                if (showBlack) drawCircle(colors.black, (blackRad * px).toFloat(), view)
+                if (count == 1) shown.forEach { drawCircle(colors.black, (blackRad * px).toFloat(), at(it.x)) }
+                val inner = (geometry.ringInnerRad * px).toFloat()
+                val outer = (geometry.ringOuterRad * px).toFloat()
+                drawCircle(colors.pole, (inner + outer) / 2, view, style = Stroke(maxOf(outer - inner, 1.dp.toPx())))
+            }
+            // Outlines over everything, even past the bore, so the aim point never hides.
+            if (count > 1) shown.forEach { hold ->
+                val c = if (hold.strong) colors.bracketStrong else colors.bracketLight
+                drawCircle(c, (blackRad * px).toFloat(), at(hold.x), style = Stroke(2.5.dp.toPx()))
+                drawCircle(c, 3.dp.toPx(), at(hold.x))
+            }
+            // Clicks above each outline: the left one ends at its centre, the right one starts there.
+            val sorted = shown.sortedBy { it.x }
+            sorted.forEachIndexed { i, hold ->
+                val layout = text.measure(
+                    hold.hold,
+                    TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = if (hold.strong) colors.bracketStrong else colors.bracketLight,
+                    ),
+                )
+                val x = at(hold.x).x
+                val w = layout.size.width.toFloat()
+                val left = when {
+                    sorted.size == 1 -> x - w / 2
+                    i == 0 -> x - w - 2.dp.toPx()
+                    else -> x + 2.dp.toPx()
+                }.coerceIn(0f, maxOf(0f, size.width - w))
+                drawText(layout, topLeft = Offset(left, top - layout.size.height - 2.dp.toPx()))
+            }
+        }
+        androidx.compose.foundation.layout.Column(Modifier.padding(start = 4.dp)) {
+            // At least one preview stays on.
+            PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
+            if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
+            if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
+        }
+      }
+        if (spreadText != null) SpreadPill(spreadText)
+    }
+}
+
+/** An eye that shows or hides one preview; [onToggle] gets whether it is on now. */
+@Composable
+private fun PreviewEye(on: Boolean, color: Color, @StringRes label: Int, onToggle: (Boolean) -> Unit) {
+    androidx.compose.material3.IconButton(onClick = { onToggle(on) }) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(if (on) R.drawable.ic_visibility else R.drawable.ic_visibility_off),
+            contentDescription = androidx.compose.ui.res.stringResource(label),
+            tint = if (on) color else color.copy(alpha = 0.45f),
+        )
+    }
+}
