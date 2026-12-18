@@ -287,17 +287,12 @@ internal fun DiopterGeometryFields(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, 0.05,
         ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
-        // A plain ring insert is changed in the rifle editor; only an iris turns here.
-        if (weapon.ringIris) RingSlider(
-            g.ringInnerMm, g.ringOuterMm,
-            (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8),
-            (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0),
-            1.0..15.0,
-        ) { inner, outer -> onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) } }
-        else androidx.compose.material3.Text(
-            androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(g.ringInnerMm, 1), fmtMm(g.ringOuterMm, 1)),
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        )
+        // An iris turns within its ranges; a plain insert stays as set in the rifle editor until unlocked (Krzysiek).
+        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else g.ringInnerMm..g.ringInnerMm
+        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else g.ringOuterMm..g.ringOuterMm
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer ->
+            onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) }
+        }
     }
 }
 
@@ -315,7 +310,9 @@ private fun RingSlider(
     onChange: (Double, Double) -> Unit,
 ) {
     var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val r = if (unlocked) unlockedRange else minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive)
+    val lo = minOf(innerRange.start, outerRange.start)
+    val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
+    val r = if (unlocked) unlockedRange else lo..hi
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
