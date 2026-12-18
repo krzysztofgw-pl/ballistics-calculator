@@ -53,7 +53,7 @@ class BracketHold(val x: Double, val hold: String, val wind: String, val strong:
  * Hold positions are in reticle units, on the side the reticle shows them, as in the reticle view above.
  */
 @Composable
-fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: String?) {
+fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: String?, minWidth: Double? = null) {
     val text = rememberTextMeasurer()
     val colors = scopeColors()
     val ink = colors.ink
@@ -67,7 +67,7 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
             val top = labelRoom.toPx()
             val stripH = size.height - top
             val pad = 12.dp.toPx()
-            val (a, b) = window(reticle, holds.map { it.x })
+            val (a, b) = window(reticle, holds.map { it.x }, minWidth)
             val px = (size.width - 2 * pad) / (b - a)
             fun sx(v: Double) = (pad + (v - a) * px).toFloat()
             val cy = top + stripH * 0.45f
@@ -80,6 +80,8 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                     val r = sx(max(holds[0].x, holds[1].x))
                     drawRect(spread.copy(alpha = 0.3f), Offset(l, cy - 28.dp.toPx()), Size(r - l, 56.dp.toPx()))
                 }
+                // No reticle (a diopter): a fine line marks the centre the holds are counted from.
+                if (reticle.marks.isEmpty()) drawLine(ink, Offset(sx(0.0), top), Offset(sx(0.0), size.height - 26.dp.toPx()), 1.5.dp.toPx())
                 reticle.marks.forEach { m ->
                     when (m) {
                         is Mark.Line -> drawLine(
@@ -153,15 +155,15 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
 
 /**
  * The stretch of the horizontal stem to show, in reticle units: the centre of the cross, always there for
- * reference, and both holds, with some margin.
+ * reference, and both holds, with some margin; at least [width] units across (1.5 mrad when null).
  */
-private fun window(reticle: Reticle, xs: List<Double>): Pair<Double, Double> {
+private fun window(reticle: Reticle, xs: List<Double>, width: Double?): Pair<Double, Double> {
     val mrad = AngularUnit.MRAD.radians / reticle.unit.radians
     var a = min(xs.minOrNull() ?: 0.0, 0.0)
     var b = max(xs.maxOrNull() ?: 0.0, 0.0)
-    val margin = max((b - a) * 0.2, 0.3 * mrad)
+    val margin = max((b - a) * 0.2, if (width != null) width / 5 else 0.3 * mrad)
     a -= margin; b += margin
-    val minWidth = 1.5 * mrad
+    val minWidth = width ?: (1.5 * mrad)
     if (b - a < minWidth) {
         val grow = (minWidth - (b - a)) / 2
         a -= grow; b += grow

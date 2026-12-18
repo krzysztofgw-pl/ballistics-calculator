@@ -131,13 +131,15 @@ fun TargetTools(
             val b = forecast.copy(minRad = forecast.minRad - dialedRad, maxRad = forecast.maxRad - dialedRad)
             val spread = abs(b.maxRad - b.minRad)
             // The reticle shows a hold on the side the bullet drifts to, opposite the correction.
-            fun x(rad: Double) = -rad / reticle.unit.radians * reticleScale
+            // A diopter has no reticle: the strip counts clicks of correction, R on the right (Krzysiek's sights).
+            val diopter = reticle.sight == pl.ballistics.app.data.SightType.DIOPTER
+            fun x(rad: Double) = if (diopter) rad / unit.radians else -rad / reticle.unit.radians * reticleScale
             val holds = buildList {
                 add(BracketHold(x(b.minRad), side(b.minRad), "", strong = false))
                 if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
             val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
-            if (holds.isNotEmpty()) WindBracketView(reticle, holds, if (holds.size == 2) spreadText else null)
+            if (holds.isNotEmpty()) WindBracketView(reticle, holds, if (holds.size == 2) spreadText else null, minWidth = if (diopter) 10.0 else null)
             if (ChartKind.BRACKET_DIRECTION in charts) analysis.bracketSweep?.let { sw ->
                 val light = sw.light.map { (d, c) -> d to c - dialedRad }
                 val strong = sw.strong.map { (d, c) -> d to c - dialedRad }
