@@ -23,6 +23,8 @@ class ScopeColors(
     val lit: Color,
     /** An ISSF target face seen through a diopter: its paper, its aiming black, and the front sight's ring tunnel. */
     val paper: Color,
+    /** The grey screen (backing board) the target card hangs on. */
+    val screen: Color,
     val black: Color,
     /** Ring lines and figures on the black. */
     val onBlack: Color,
@@ -62,6 +64,7 @@ val LightScopeColors = ScopeColors(
     ink = Color(0xFF111111),
     lit = Color(0xFFFF1F1F),
     paper = Color(0xFFFFFFFF),
+    screen = Color(0xFFC9CCC6),
     black = Color(0xFF151515),
     onBlack = Color(0xFFE8E8E8),
     tunnel = Color(0xFF3A4046),
@@ -99,6 +102,7 @@ val DarkScopeColors = ScopeColors(
     ink = Color(0xFF9AA49C),
     lit = Color(0xFFD93B30),
     paper = Color(0xFF8C8A82),
+    screen = Color(0xFF4C504B),
     black = Color(0xFF0E0F0E),
     onBlack = Color(0xFF8E968F),
     tunnel = Color(0xFF050606),

@@ -782,6 +782,18 @@ internal fun DrawScope.windFlag(f: WindFlag, top: Offset, measurer: TextMeasurer
     }
 }
 
+/** How far [windFlag] reaches right of its pole, in px: the cloth if it flies right, then the figures or the dial. */
+internal fun DrawScope.windFlagReach(f: WindFlag, measurer: TextMeasurer): Float {
+    val a = Math.toRadians(maxOf(flagAngle(f.speedMps), 8.0))
+    val side = -sign(sin(f.fromRad)).let { if (it == 0.0) -1.0 else it }
+    val cross = maxOf(abs(sin(f.fromRad)), 0.25)
+    val dx = (side * sin(a) * cross).toFloat() * 38.dp.toPx() * 0.7f
+    val big = measurer.measure(f.label, TextStyle(fontSize = 11.sp, fontWeight = FontWeight.Bold)).size.width
+    val small = f.range?.let { measurer.measure(it, TextStyle(fontSize = 10.sp)).size.width } ?: 0
+    val dial = if (f.speedMps >= 0.3) 22.dp.toPx() else 0f
+    return 5.dp.toPx() + maxOf(dx, 0f) + maxOf(big.toFloat(), small.toFloat(), dial)
+}
+
 /** A wind speed's hold beside the aim point, [x] in reticle units like [Hold.x]. */
 private class Gust(val x: Double, val label: String)
 

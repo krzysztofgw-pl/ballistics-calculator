@@ -143,10 +143,13 @@ internal fun SightPictureView(
             drawCircle(colors.black, wall - line / 2, c, style = Stroke(line))
             val window = Path().apply { addOval(Rect(c, bore)) }
             clipPath(window) {
-                // A clear tunnel (no tinted insert, Krzysiek): the same light as the field, the white card, the black on it.
+                // A clear tunnel (no tinted insert, Krzysiek): the field's light, the screen, the white card, the black on it.
                 drawRect(colors.lensCenter)
                 val blackAt = if (inPeep || shot == null) c else c + off(shot.rightMm, shot.upMm)
                 val card = (target.cardMm * mmRad * px).toFloat()
+                // The grey screen behind the card, about 1.6 times its side (as on Krzysiek's picture of a match range).
+                val screen = card * SCREEN_TO_CARD
+                drawRect(colors.screen, blackAt - Offset(screen / 2, screen / 2), Size(screen, screen))
                 drawRect(colors.paper, blackAt - Offset(card / 2, card / 2), Size(card, card))
                 drawCircle(colors.black, maxOf(blackR, 1.dp.toPx()), blackAt)
             }
@@ -164,10 +167,11 @@ internal fun SightPictureView(
             ),
             lensR + blur, view,
         )
-        // The flag at 9 o'clock, half way between the tunnel and the edge of the rear aperture's field (Krzysiek).
-        val flagX = view.x - ((g.tunnelWallRad + g.fieldEdgeRad) / 2 * px).toFloat()
-        // The flag with its figures and dial (about 50 × 76 dp, pole on the left) is centred there, not only its pole.
-        val flagTop = Offset(flagX - 25.dp.toPx(), view.y - 38.dp.toPx())
+        // The flag at 9 o'clock, close beside the tunnel with a steady gap to it (Krzysiek), its figures included.
+        val flagTop = flag?.let {
+            val right = view.x - (g.tunnelWallRad * px).toFloat() - 12.dp.toPx()
+            Offset(right - windFlagReach(it, text), view.y - 38.dp.toPx())
+        } ?: view
         flag?.let { clipPath(lens) { windFlag(it, flagTop, text, colors) } }
         if (flag != null && glow > 0f) {
             drawRoundRect(
@@ -180,6 +184,8 @@ internal fun SightPictureView(
         }
     }
 }
+
+private const val SCREEN_TO_CARD = 1.6f
 
 /** Clicks it takes to move the impact one ring on [target] at its own distance, for a click of [clickRad]. */
 fun clicksPerRing(target: IssfTarget, clickRad: Double): Double = target.stepMm / (clickRad * target.distanceM * 1000)
