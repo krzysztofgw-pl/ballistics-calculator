@@ -855,22 +855,24 @@ private fun ReticleView(
         val lens = Path().apply { if (rectWindow) addRoundRect(window) else addOval(androidx.compose.ui.geometry.Rect(c, radius)) }
         clipPath(lens) {
             drawRect(Brush.radialGradient(listOf(colors.lensCenter, colors.lensEdge), center = c, radius = radius))
+            // Lit collimator marks keep their true size down to a finer floor, so a 1 MOA dot and a 1 MOA ring look alike.
+            val minDot = if (reticle.sight.collimator) 1.dp.toPx() else 1.5.dp.toPx()
             fun marks() = reticle.marks.forEach { m ->
                 when (m) {
                     is Mark.Line -> arm(m).let { l -> drawLine(
                         ink, at(l.x1, l.y1), at(l.x2, l.y2),
-                        strokeWidth = when (m.weight) {
+                        strokeWidth = if (m.width != null) maxOf((m.width * px).toFloat(), 2 * minDot) else when (m.weight) {
                             Weight.FINE -> 1.2.dp.toPx()
                             Weight.MEDIUM -> 2.dp.toPx()
                             Weight.HEAVY -> 5.dp.toPx()
                         },
-                        cap = StrokeCap.Butt,
+                        cap = if (m.width != null) StrokeCap.Round else StrokeCap.Butt,
                     ) }
-                    is Mark.Dot -> drawCircle(ink, maxOf((m.r * px).toFloat(), 1.5.dp.toPx()), at(m.x, m.y))
+                    is Mark.Dot -> drawCircle(ink, maxOf((m.r * px).toFloat(), minDot), at(m.x, m.y))
                     is Mark.Label -> label(text, m.text, at(m.x, m.y), ink)
                     is Mark.Ring -> drawCircle(
                         ink, (m.r * px).toFloat(), at(m.x, m.y),
-                        style = Stroke(maxOf((m.width * px).toFloat(), 1.5.dp.toPx())),
+                        style = Stroke(maxOf((m.width * px).toFloat(), 2 * minDot)),
                     )
                 }
             }

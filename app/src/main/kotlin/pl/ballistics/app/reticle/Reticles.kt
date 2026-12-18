@@ -15,7 +15,8 @@ enum class Weight { FINE, MEDIUM, HEAVY }
 
 /** Reticle elements in the reticle's own angular unit; x to the right, y up. */
 sealed interface Mark {
-    data class Line(val x1: Double, val y1: Double, val x2: Double, val y2: Double, val weight: Weight = Weight.FINE) : Mark
+    /** [width], when given, is the line's real thickness in the reticle's unit (lit holographic lines) and wins over [weight]. */
+    data class Line(val x1: Double, val y1: Double, val x2: Double, val y2: Double, val weight: Weight = Weight.FINE, val width: Double? = null) : Mark
     data class Dot(val x: Double, val y: Double, val r: Double) : Mark
     data class Label(val x: Double, val y: Double, val text: String) : Mark
     /** A circle of radius [r] drawn as a line [width] thick (both in the reticle's unit), as on holographic sights. */
@@ -121,7 +122,7 @@ object Reticles {
         val k = r.unit.radians / unit.radians
         return Reticle(id, name, unit, r.extent * k, r.marks.map { m ->
             when (m) {
-                is Mark.Line -> m.copy(x1 = m.x1 * k, y1 = m.y1 * k, x2 = m.x2 * k, y2 = m.y2 * k)
+                is Mark.Line -> m.copy(x1 = m.x1 * k, y1 = m.y1 * k, x2 = m.x2 * k, y2 = m.y2 * k, width = m.width?.let { it * k })
                 is Mark.Dot -> m.copy(x = m.x * k, y = m.y * k, r = m.r * k)
                 is Mark.Label -> m.copy(x = m.x * k, y = m.y * k)
                 is Mark.Ring -> m.copy(x = m.x * k, y = m.y * k, r = m.r * k, width = m.width * k)
@@ -320,12 +321,15 @@ object Reticles {
         Mark.Ring(0.0, 0.0, 32.5, 1.0),
     ))
 
+    /** Line thickness of a holographic pattern: ring, ticks and figures are as thick as the 1 MOA dot, as on EOTech's. */
+    private const val HOLO_LINE = 1.0
+
     /** A 1 MOA dot inside a 68 MOA ring with short marks at 3, 6, 9 and 12 o'clock: the classic holographic pattern. */
     private fun holoRingDot() = Reticle("holo-ring-dot", R.string.reticle_holo_ring_dot, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
-        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM, HOLO_LINE))
         }
     })
 
@@ -336,9 +340,9 @@ object Reticles {
     private fun holoRingTwoDots() = Reticle("holo-ring-2-dots", R.string.reticle_holo_ring_two_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         add(Mark.Dot(0.0, -10.0, 0.5))
-        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM, HOLO_LINE))
         }
     })
 
@@ -360,13 +364,13 @@ object Reticles {
             for (i in 0 until steps) {
                 val a1 = Math.toRadians(40.0 + (145.0 - 40.0) * i / steps)
                 val a2 = Math.toRadians(40.0 + (145.0 - 40.0) * (i + 1) / steps)
-                add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM))
+                add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM, HOLO_LINE))
             }
-            add(Mark.Line(side * 34.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM))
+            add(Mark.Line(side * 34.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM, HOLO_LINE))
         }
         // The chevron: its point on the 7 yd hold, its arms down and out towards the ring's ends.
-        add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM))
-        add(Mark.Line(0.0, -30.5, -4.0, -34.5, Weight.MEDIUM))
+        add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM, HOLO_LINE))
+        add(Mark.Line(0.0, -30.5, -4.0, -34.5, Weight.MEDIUM, HOLO_LINE))
     })
 
     /**
@@ -384,13 +388,13 @@ object Reticles {
             for (i in 0 until steps) {
                 val a1 = Math.toRadians(from + (to - from) * i / steps)
                 val a2 = Math.toRadians(from + (to - from) * (i + 1) / steps)
-                add(Mark.Line(r * sin(a1), r * cos(a1), r * sin(a2), r * cos(a2), Weight.MEDIUM))
+                add(Mark.Line(r * sin(a1), r * cos(a1), r * sin(a2), r * cos(a2), Weight.MEDIUM, HOLO_LINE))
             }
         }
         // The triangle, point up on the 10 yd hold.
-        add(Mark.Line(0.0, -19.0, 3.0, -24.0, Weight.MEDIUM))
-        add(Mark.Line(3.0, -24.0, -3.0, -24.0, Weight.MEDIUM))
-        add(Mark.Line(-3.0, -24.0, 0.0, -19.0, Weight.MEDIUM))
+        add(Mark.Line(0.0, -19.0, 3.0, -24.0, Weight.MEDIUM, HOLO_LINE))
+        add(Mark.Line(3.0, -24.0, -3.0, -24.0, Weight.MEDIUM, HOLO_LINE))
+        add(Mark.Line(-3.0, -24.0, 0.0, -19.0, Weight.MEDIUM, HOLO_LINE))
     })
 
     /**
@@ -401,9 +405,9 @@ object Reticles {
     private fun holoRingFourDots() = Reticle("holo-ring-4-dots", R.string.reticle_holo_ring_four_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         for (y in listOf(7.1, 12.1, 18.4)) add(Mark.Dot(0.0, -y, 0.5))
-        add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
+        add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM, HOLO_LINE))
         }
     })
 }
