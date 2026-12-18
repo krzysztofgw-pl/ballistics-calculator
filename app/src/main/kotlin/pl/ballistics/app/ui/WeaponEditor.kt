@@ -122,11 +122,26 @@ fun WeaponEditor(
                 }
                 FieldRow { m ->
                     NumberField(stringResource(R.string.label_peep_from), w.peepMinMm, "mm", m) { w = w.copy(peepMinMm = it) }
-                    NumberField(stringResource(R.string.label_peep_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
+                    NumberField(stringResource(R.string.label_range_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
                 }
-                FieldRow { m ->
-                    NumberField(stringResource(R.string.label_ring_from), w.ringMinMm, "mm", m) { w = w.copy(ringMinMm = it) }
-                    NumberField(stringResource(R.string.label_ring_to), w.ringMaxMm, "mm", m) { w = w.copy(ringMaxMm = it) }
+                TwoOptions(stringResource(R.string.label_ring), stringResource(R.string.ring_fixed), stringResource(R.string.ring_iris), !w.ringIris) {
+                    w = w.copy(ringIris = !it)
+                }
+                if (w.ringIris) {
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_inner), w.ringInnerMinMm, "mm", m) { w = w.copy(ringInnerMinMm = it) }
+                        NumberField(stringResource(R.string.label_range_to), w.ringInnerMaxMm, "mm", m) { w = w.copy(ringInnerMaxMm = it) }
+                    }
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_outer), w.ringOuterMinMm, "mm", m) { w = w.copy(ringOuterMinMm = it) }
+                        NumberField(stringResource(R.string.label_range_to), w.ringOuterMaxMm, "mm", m) { w = w.copy(ringOuterMaxMm = it) }
+                    }
+                } else {
+                    // A plain insert: its own sizes, set here once.
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_inner), w.ringInnerMm, "mm", m) { w = w.copy(ringInnerMm = it) }
+                        NumberField(stringResource(R.string.label_ring_outer), w.ringOuterMm, "mm", m) { w = w.copy(ringOuterMm = it) }
+                    }
                 }
                 // Up to three named rear aperture to ring distances (e.g. prone, kneeling, standing); a row without a
                 // distance is dropped, the first stays.

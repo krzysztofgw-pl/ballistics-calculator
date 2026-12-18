@@ -287,23 +287,35 @@ internal fun DiopterGeometryFields(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, 0.05,
         ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
-        RingSlider(
-            g.ringInnerMm, g.ringOuterMm, (n(weapon.ringMinMm) ?: 3.0)..(n(weapon.ringMaxMm) ?: 7.0), 1.0..15.0,
+        // A plain ring insert is changed in the rifle editor; only an iris turns here.
+        if (weapon.ringIris) RingSlider(
+            g.ringInnerMm, g.ringOuterMm,
+            (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8),
+            (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0),
+            1.0..15.0,
         ) { inner, outer -> onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) } }
+        else androidx.compose.material3.Text(
+            androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(g.ringInnerMm, 1), fmtMm(g.ringOuterMm, 1)),
+            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 
-/** The ring's hole and outer edge on one slider with two thumbs, in the rifle's range until unlocked (Krzysiek). */
+/**
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek), each kept in its own range from the rifle
+ * ([innerRange], [outerRange]) until unlocked.
+ */
 @Composable
 private fun RingSlider(
     inner: Double,
     outer: Double,
-    range: ClosedFloatingPointRange<Double>,
+    innerRange: ClosedFloatingPointRange<Double>,
+    outerRange: ClosedFloatingPointRange<Double>,
     unlockedRange: ClosedFloatingPointRange<Double>,
     onChange: (Double, Double) -> Unit,
 ) {
     var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val r = if (unlocked) unlockedRange else range
+    val r = if (unlocked) unlockedRange else minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive)
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
@@ -312,8 +324,9 @@ private fun RingSlider(
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
-                val a = Math.round(v.start * 10) / 10.0
-                val b = Math.round(v.endInclusive * 10) / 10.0
+                var a = Math.round(v.start * 10) / 10.0
+                var b = Math.round(v.endInclusive * 10) / 10.0
+                if (!unlocked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
                 onChange(a, maxOf(a, b))
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),

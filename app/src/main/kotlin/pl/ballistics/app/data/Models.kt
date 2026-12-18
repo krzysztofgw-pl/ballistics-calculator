@@ -145,8 +145,13 @@ data class WeaponProfile(
     val tunnelThreadMm: Int = 18,
     val peepMinMm: String = "0.5",
     val peepMaxMm: String = "3.0",
-    val ringMinMm: String = "3.0",
-    val ringMaxMm: String = "7.0",
+    // A plain ring insert (Krzysiek's: 4.0 mm hole, 1 mm thick, so 4/6 mm) or an adjustable iris, whose hole and outer
+    // edge each have their own range (his defaults after AHG 9750 Duo-Iris, 2.8–4.8 / 6.4–9.0 mm: 2.8–4.8 and 4.8–9).
+    val ringIris: Boolean = false,
+    val ringInnerMinMm: String = "2.8",
+    val ringInnerMaxMm: String = "4.8",
+    val ringOuterMinMm: String = "4.8",
+    val ringOuterMaxMm: String = "9.0",
     val sightPositions: List<SightPosition> = listOf(SightPosition("Prone", "850")),
     val currentPeepToRingMm: String = "",
     /** About 4–5 cm is what shooters are advised (Krzysiek). */
