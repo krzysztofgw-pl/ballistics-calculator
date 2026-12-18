@@ -2,6 +2,8 @@ package pl.ballistics.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -369,5 +371,79 @@ private fun GeometrySlider(
                 )
             }
         }
+    }
+}
+
+/**
+ * The wind bracket through a diopter (Krzysiek): the ring and, in it, the aiming black of [target] at [distanceM],
+ * enlarged, with the black's outline where to hold it for the lightest and strongest wind ("black in ring").
+ * [holds] carry, in [BracketHold.x], how far right of centre the black is held, in radians.
+ */
+@Composable
+internal fun DiopterBracketView(
+    target: IssfTarget,
+    geometry: pl.ballistics.app.data.DiopterGeometry,
+    distanceM: Double,
+    holds: List<BracketHold>,
+    spreadText: String?,
+) {
+    val text = rememberTextMeasurer()
+    val colors = scopeColors()
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(200.dp)) {
+            val top = 26.dp.toPx()
+            val h = size.height - top
+            val view = Offset(size.width / 2, top + h / 2)
+            val blackRad = target.blackMm / 2 / (maxOf(distanceM, 1.0) * 1000)
+            // Enough to show the whole ring and every held black, with a little room round them.
+            val reachX = maxOf(geometry.ringOuterRad, holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0)
+            val px = minOf((size.width / 2 - 12.dp.toPx()) / reachX, (h / 2 - 8.dp.toPx()) / geometry.ringOuterRad).toFloat()
+            fun at(xRad: Double) = Offset(view.x + (xRad * px).toFloat(), view.y)
+            val mmRad = 1.0 / (maxOf(distanceM, 1.0) * 1000)
+
+            val panel = Path().apply {
+                addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset(0f, top), Size(size.width, h)), CornerRadius(14.dp.toPx())))
+            }
+            clipPath(panel) {
+                drawRect(colors.lensCenter)
+                val screen = (target.cardMm * SCREEN_TO_CARD * mmRad * px).toFloat()
+                val card = (target.cardMm * mmRad * px).toFloat()
+                drawRect(colors.screen, view - Offset(screen / 2, screen / 2), Size(screen, screen))
+                drawRect(colors.paper, view - Offset(card / 2, card / 2), Size(card, card))
+                drawCircle(colors.black, (blackRad * px).toFloat(), view)
+                val inner = (geometry.ringInnerRad * px).toFloat()
+                val outer = (geometry.ringOuterRad * px).toFloat()
+                drawCircle(colors.pole, (inner + outer) / 2, view, style = Stroke(maxOf(outer - inner, 1.dp.toPx())))
+                holds.forEach { hold ->
+                    val c = if (hold.strong) colors.bracketStrong else colors.bracketLight
+                    drawCircle(c, (blackRad * px).toFloat(), at(hold.x), style = Stroke(2.5.dp.toPx()))
+                    drawCircle(c, 3.dp.toPx(), at(hold.x))
+                }
+            }
+            // Clicks above each outline: the left one ends at its centre, the right one starts there.
+            val sorted = holds.sortedBy { it.x }
+            sorted.forEachIndexed { i, hold ->
+                val layout = text.measure(
+                    hold.hold,
+                    TextStyle(
+                        fontSize = 15.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        color = if (hold.strong) colors.bracketStrong else colors.bracketLight,
+                    ),
+                )
+                val x = at(hold.x).x
+                val w = layout.size.width.toFloat()
+                val left = when {
+                    sorted.size == 1 -> x - w / 2
+                    i == 0 -> x - w - 2.dp.toPx()
+                    else -> x + 2.dp.toPx()
+                }.coerceIn(0f, maxOf(0f, size.width - w))
+                drawText(layout, topLeft = Offset(left, top - layout.size.height - 2.dp.toPx()))
+            }
+        }
+        if (spreadText != null) SpreadPill(spreadText)
     }
 }

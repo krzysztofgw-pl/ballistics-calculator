@@ -138,18 +138,7 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                 drawText(layout, topLeft = Offset(left, top - layout.size.height - 4.dp.toPx()))
             }
         }
-        if (spreadText != null) {
-            Box(Modifier.padding(top = 8.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = spread, contentColor = colors.onBracketSpread) {
-                    Text(
-                        spreadText,
-                        Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
+        if (spreadText != null) SpreadPill(spreadText)
     }
 }
 
@@ -179,4 +168,20 @@ private fun number(v: Double): String {
 private fun DrawScope.centred(measurer: TextMeasurer, s: String, center: Offset, color: Color, sizeSp: Int) {
     val layout = measurer.measure(s, TextStyle(fontSize = sizeSp.sp, color = color))
     drawText(layout, topLeft = center - Offset(layout.size.width / 2f, layout.size.height / 2f))
+}
+
+/** The orange pill under a wind bracket: how far apart the two holds are. */
+@Composable
+internal fun SpreadPill(text: String) {
+    val colors = scopeColors()
+    Box(Modifier.padding(top = 8.dp)) {
+        Surface(shape = RoundedCornerShape(50), color = colors.bracketSpread, contentColor = colors.onBracketSpread) {
+            Text(
+                text,
+                Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
 }

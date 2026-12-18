@@ -108,6 +108,7 @@ fun TargetTools(
     onUseDistance: (Double) -> Unit,
     onSaveAmmo: (AmmoProfile) -> Unit,
     onAddAmmoCopy: (from: AmmoProfile, copy: AmmoProfile) -> Unit,
+    diopterFace: Pair<IssfTarget, pl.ballistics.app.data.DiopterGeometry>? = null,
 ) {
     val unit = result.turretUnit
     val digits = unit.decimals
@@ -139,7 +140,12 @@ fun TargetTools(
                 if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
             val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
-            if (holds.isNotEmpty()) WindBracketView(reticle, holds, if (holds.size == 2) spreadText else null, minWidth = if (diopter) 10.0 else null)
+            val pill = if (holds.size == 2) spreadText else null
+            if (diopterFace != null) {
+                // Through a diopter: the black held in the ring (Krzysiek); a correction R lands the shot left, so the black goes left.
+                val blacks = holds.map { BracketHold(-it.x * unit.radians, it.hold, it.wind, it.strong) }
+                DiopterBracketView(diopterFace.first, diopterFace.second, analysis.point.rangeM, blacks, pill)
+            } else if (holds.isNotEmpty()) WindBracketView(reticle, holds, pill, minWidth = if (diopter) 10.0 else null)
             if (ChartKind.BRACKET_DIRECTION in charts) analysis.bracketSweep?.let { sw ->
                 val light = sw.light.map { (d, c) -> d to c - dialedRad }
                 val strong = sw.strong.map { (d, c) -> d to c - dialedRad }
