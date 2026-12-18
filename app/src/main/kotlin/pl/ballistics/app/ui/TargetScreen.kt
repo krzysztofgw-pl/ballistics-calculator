@@ -154,6 +154,8 @@ fun TargetScreen(
     // show their mark at 1×, with no magnification to set.
     val sight = weapon.sightType
     val diopter = sight == SightType.DIOPTER
+    // A holographic sight looks through a rectangular window (Krzysiek), about 4:3 like EOTech's.
+    val holoWindow = sight == SightType.HOLOGRAPHIC
     val scope = sight == SightType.SCOPE
     val own = if (diopter) Reticles.none else Reticles.byId(weapon.reticleId)
     var previewId by remember(weapon.id) { mutableStateOf(own.id) }
@@ -397,7 +399,7 @@ fun TargetScreen(
                 !sight.collimator && !correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
                 stringResource(R.string.or_dial, up, upDial.dialFmt(elevationTurret.click), right, rightDial.dialFmt(windageTurret.click), turret.label)
             } else null
-            Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent)
+            Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent * (if (holoWindow) HOLO_WINDOW_ASPECT else 1.0))
         }
 
         val leadText = advice?.moving?.takeIf { conditions.targetMoving }
@@ -443,7 +445,7 @@ fun TargetScreen(
         RefreshChip(refresh, conditions, ui.refreshMaxAgeHours, onRefresh, onUndoRefresh)
         }
 
-        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(1f)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(if (holoWindow) (1 / HOLO_WINDOW_ASPECT).toFloat() else 1f)) {
             if (diopter) {
                 // With the black centred in the front ring the shot lands where the trajectory and the clicks put it
                 // (MRAD × m = mm); the picture shows the black held that far off centre instead, which brings it home.
@@ -467,7 +469,7 @@ fun TargetScreen(
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
                 if (geometryOpen) DiopterGeometryDialog(weapon, onUpdateWeapon) { geometryOpen = false }
             } else ReticleView(
-                reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor,
+                reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor, holoWindow,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope. A red dot or
                 // holo has none, so its window takes the whole width (Krzysiek).
                 Modifier.fillMaxSize().then(if (sight.collimator) Modifier else Modifier.padding(top = TURRET_BAND, end = TURRET_BAND)).pointerInput(weapon.id) {
@@ -802,6 +804,9 @@ internal fun DrawScope.windFlagReach(f: WindFlag, measurer: TextMeasurer): Float
 /** A wind speed's hold beside the aim point, [x] in reticle units like [Hold.x]. */
 private class Gust(val x: Double, val label: String)
 
+/** A holo window's height to width. */
+private const val HOLO_WINDOW_ASPECT = 0.75
+
 private class Advice(val elevation: String, val windage: String, val moving: String?, val orDial: String?, val outside: Boolean)
 
 @Composable
@@ -816,6 +821,7 @@ private fun ReticleView(
     field: Double,
     glow: Float,
     glowColor: Color,
+    rectWindow: Boolean,
     modifier: Modifier,
 ) {
     val text = rememberTextMeasurer()
@@ -826,7 +832,8 @@ private fun ReticleView(
     val hold = if (reticle.illuminated) colors.ink else colors.hold
     val moving = colors.moving
     Canvas(modifier) {
-        val radius = size.minDimension / 2
+        // A round lens, or a holo's rectangular window as wide as the view: the field is then its half width.
+        val radius = if (rectWindow) size.width / 2 else size.minDimension / 2
         val c = Offset(size.width / 2, size.height / 2)
         val px = radius / field
         fun at(x: Double, y: Double) = Offset(c.x + (x * px).toFloat(), c.y - (y * px).toFloat())
@@ -840,7 +847,12 @@ private fun ReticleView(
             else -> m
         }
 
-        val lens = Path().apply { addOval(androidx.compose.ui.geometry.Rect(c, radius)) }
+        val inset = 2.dp.toPx()
+        val window = androidx.compose.ui.geometry.RoundRect(
+            androidx.compose.ui.geometry.Rect(inset, inset, size.width - inset, size.height - inset),
+            androidx.compose.ui.geometry.CornerRadius(28.dp.toPx()),
+        )
+        val lens = Path().apply { if (rectWindow) addRoundRect(window) else addOval(androidx.compose.ui.geometry.Rect(c, radius)) }
         clipPath(lens) {
             drawRect(Brush.radialGradient(listOf(colors.lensCenter, colors.lensEdge), center = c, radius = radius))
             fun marks() = reticle.marks.forEach { m ->
@@ -966,7 +978,8 @@ private fun ReticleView(
                 style = Stroke(2.5.dp.toPx()),
             )
         }
-        drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
+        if (rectWindow) drawPath(Path().apply { addRoundRect(window) }, colors.rim, style = Stroke(4.dp.toPx()))
+        else drawCircle(colors.rim, radius, c, style = Stroke(4.dp.toPx()))
     }
 }
 
