@@ -325,7 +325,7 @@ object Reticles {
         add(Mark.Dot(0.0, 0.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
         }
     })
 
@@ -338,7 +338,7 @@ object Reticles {
         add(Mark.Dot(0.0, -10.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
         }
     })
 
@@ -362,7 +362,7 @@ object Reticles {
                 val a2 = Math.toRadians(40.0 + (145.0 - 40.0) * (i + 1) / steps)
                 add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM))
             }
-            add(Mark.Line(side * 27.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM))
+            add(Mark.Line(side * 34.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM))
         }
         // The chevron: its point on the 7 yd hold, its arms down and out towards the ring's ends.
         add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM))
@@ -403,7 +403,7 @@ object Reticles {
         for (y in listOf(7.1, 12.1, 18.4)) add(Mark.Dot(0.0, -y, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 34.0, y * 34.0, Weight.MEDIUM))
         }
     })
 }
