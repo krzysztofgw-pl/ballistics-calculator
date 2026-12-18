@@ -300,13 +300,15 @@ object Reticles {
 
     /*
      * Red dot and holographic marks, in MOA as their makers give them. They are seen at 1×, so the field of view
-     * ([Reticle.extent]) is what a typical window shows around the mark.
+     * ([Reticle.extent]) is what a typical window shows around the mark: on EOTech's own picture the 68 MOA ring takes
+     * under half the window's width (Krzysiek), so the window reaches about 80 MOA from the centre, holds far below
+     * the ring included.
      */
 
-    private const val COLLIMATOR_FIELD = 42.0
+    private const val COLLIMATOR_FIELD = 80.0
 
-    /** Around a plain dot only the near part of the window counts, so the holds spread out where they can be read. */
-    private const val DOT_FIELD = 12.0
+    /** A plain dot sits in the same window. */
+    private const val DOT_FIELD = COLLIMATOR_FIELD
 
     /** A plain dot [size] MOA across. */
     private fun redDot(id: String, @StringRes name: Int, size: Double) =
@@ -323,7 +325,7 @@ object Reticles {
         add(Mark.Dot(0.0, 0.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
         }
     })
 
@@ -336,7 +338,7 @@ object Reticles {
         add(Mark.Dot(0.0, -10.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
         }
     })
 
@@ -360,7 +362,7 @@ object Reticles {
                 val a2 = Math.toRadians(40.0 + (145.0 - 40.0) * (i + 1) / steps)
                 add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM))
             }
-            add(Mark.Line(side * 34.0, 0.0, side * 40.0, 0.0, Weight.MEDIUM))
+            add(Mark.Line(side * 27.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM))
         }
         // The chevron: its point on the 7 yd hold, its arms down and out towards the ring's ends.
         add(Mark.Line(0.0, -30.5, 4.0, -34.5, Weight.MEDIUM))
@@ -401,7 +403,7 @@ object Reticles {
         for (y in listOf(7.1, 12.1, 18.4)) add(Mark.Dot(0.0, -y, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, 0.8))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
-            add(Mark.Line(x * 34.0, y * 34.0, x * 28.0, y * 28.0, Weight.MEDIUM))
+            add(Mark.Line(x * 43.0, y * 43.0, x * 27.0, y * 27.0, Weight.MEDIUM))
         }
     })
 }

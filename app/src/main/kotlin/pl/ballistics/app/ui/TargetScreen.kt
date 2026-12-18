@@ -570,7 +570,10 @@ fun TargetScreen(
                 AdviceText(stringResource(R.string.label_axis_advice, stringResource(R.string.label_windage), a.windage), modifier = Modifier.refreshGlow(glow.value, glowColor))
             }
             a.orDial?.let { AdviceText(it) }
-            if (a.outside && !diopter) Text(stringResource(R.string.hold_outside_reticle), color = MaterialTheme.colorScheme.error)
+            if (a.outside && !diopter) Text(
+                stringResource(if (sight.collimator) R.string.hold_outside_window else R.string.hold_outside_reticle),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
         if (diopter) {
             // Which ISSF face to show, and what one click and one ring are on it.
