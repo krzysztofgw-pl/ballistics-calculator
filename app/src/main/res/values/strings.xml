@@ -309,10 +309,10 @@
     <string name="reticle_dot_2">Dot, 2 MOA</string>
     <string name="reticle_dot_3">Dot, 3 MOA</string>
     <string name="reticle_circle_dot">Circle dot, 65 + 2 MOA</string>
-    <string name="reticle_holo_dot">1-Dot</string>
-    <string name="reticle_holo_ring_dot">1-Dot Ring</string>
-    <string name="reticle_holo_ring_two_dots">2-Dot Ring</string>
-    <string name="reticle_holo_ring_four_dots">4-Dot Ring</string>
+    <string name="reticle_holo_dot">1-Reticle</string>
+    <string name="reticle_holo_ring_dot">0-Reticle</string>
+    <string name="reticle_holo_ring_two_dots">2-Reticle</string>
+    <string name="reticle_holo_ring_four_dots">4-Reticle</string>
     <string name="reticle_ebr_cqb">EBR-CQB</string>
     <string name="reticle_holo_dcr">DCR</string>
     <string name="label_issf_target">ISSF target</string>
