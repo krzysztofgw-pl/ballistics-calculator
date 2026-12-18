@@ -2,6 +2,8 @@ package pl.ballistics.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -375,8 +377,8 @@ private fun GeometrySlider(
 }
 
 /**
- * The wind bracket through a diopter (Krzysiek): the ring and, in it, the aiming black of [target] at [distanceM],
- * enlarged, with the black's outline where to hold it for the lightest and strongest wind ("black in ring").
+ * The wind bracket through a diopter (Krzysiek): the front tunnel across the width, its ring and the aiming black of
+ * [target] at [distanceM], with the black's outline where to hold it for the lightest and strongest wind ("black in ring").
  * [holds] carry, in [BracketHold.x], how far right of centre the black is held, in radians.
  */
 @Composable
@@ -389,42 +391,56 @@ internal fun DiopterBracketView(
 ) {
     val text = rememberTextMeasurer()
     val colors = scopeColors()
+    // Eyes beside the picture switch each preview off (Krzysiek); the last one left shows as the solid black.
+    var showBlack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var showLight by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    var showStrong by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
+    val shown = holds.filter { if (it.strong) showStrong else showLight }
+    val count = (if (showBlack) 1 else 0) + shown.size
     androidx.compose.foundation.layout.Column(
         Modifier.fillMaxWidth(),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
-        Canvas(Modifier.fillMaxWidth().height(200.dp)) {
-            val top = 26.dp.toPx()
-            val h = size.height - top
-            val view = Offset(size.width / 2, top + h / 2)
+      androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        // The whole front tunnel across the width (Krzysiek), labels above it.
+        Canvas(Modifier.weight(1f).aspectRatio(0.92f)) {
+            val half = size.width / 2
+            val top = size.height - size.width
+            val view = Offset(half, top + half)
             val blackRad = target.blackMm / 2 / (maxOf(distanceM, 1.0) * 1000)
-            // Enough to show the whole ring and every held black, with a little room round them.
-            val reachX = maxOf(geometry.ringOuterRad, holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0)
-            val px = minOf((size.width / 2 - 12.dp.toPx()) / reachX, (h / 2 - 8.dp.toPx()) / geometry.ringOuterRad).toFloat()
+            // The aim point always shows (Krzysiek): zoom out when a held black would fall past the tunnel.
+            val reach = holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0
+            val px = minOf(half / geometry.tunnelWallRad, (half - 4.dp.toPx()) / maxOf(reach, 1e-9)).toFloat()
+            val r = (geometry.tunnelWallRad * px).toFloat()
             fun at(xRad: Double) = Offset(view.x + (xRad * px).toFloat(), view.y)
             val mmRad = 1.0 / (maxOf(distanceM, 1.0) * 1000)
 
-            val panel = Path().apply {
-                addRoundRect(androidx.compose.ui.geometry.RoundRect(Rect(Offset(0f, top), Size(size.width, h)), CornerRadius(14.dp.toPx())))
-            }
-            clipPath(panel) {
+            // Zoomed out past the tunnel: the rear aperture's light round it.
+            if (r < half - 1f) drawRoundRect(colors.lensCenter, Offset(0f, top), Size(size.width, size.width), CornerRadius(14.dp.toPx()))
+            drawCircle(colors.tunnel, r, view)
+            val line = 1.5.dp.toPx()
+            drawCircle(colors.black, r - line / 2, view, style = Stroke(line))
+            val bore = (geometry.tunnelBoreRad * px).toFloat()
+            clipPath(Path().apply { addOval(Rect(view, bore)) }) {
                 drawRect(colors.lensCenter)
                 val screen = (target.cardMm * SCREEN_TO_CARD * mmRad * px).toFloat()
                 val card = (target.cardMm * mmRad * px).toFloat()
                 drawRect(colors.screen, view - Offset(screen / 2, screen / 2), Size(screen, screen))
                 drawRect(colors.paper, view - Offset(card / 2, card / 2), Size(card, card))
-                drawCircle(colors.black, (blackRad * px).toFloat(), view)
+                if (showBlack) drawCircle(colors.black, (blackRad * px).toFloat(), view)
+                if (count == 1) shown.forEach { drawCircle(colors.black, (blackRad * px).toFloat(), at(it.x)) }
                 val inner = (geometry.ringInnerRad * px).toFloat()
                 val outer = (geometry.ringOuterRad * px).toFloat()
                 drawCircle(colors.pole, (inner + outer) / 2, view, style = Stroke(maxOf(outer - inner, 1.dp.toPx())))
-                holds.forEach { hold ->
-                    val c = if (hold.strong) colors.bracketStrong else colors.bracketLight
-                    drawCircle(c, (blackRad * px).toFloat(), at(hold.x), style = Stroke(2.5.dp.toPx()))
-                    drawCircle(c, 3.dp.toPx(), at(hold.x))
-                }
+            }
+            // Outlines over everything, even past the bore, so the aim point never hides.
+            if (count > 1) shown.forEach { hold ->
+                val c = if (hold.strong) colors.bracketStrong else colors.bracketLight
+                drawCircle(c, (blackRad * px).toFloat(), at(hold.x), style = Stroke(2.5.dp.toPx()))
+                drawCircle(c, 3.dp.toPx(), at(hold.x))
             }
             // Clicks above each outline: the left one ends at its centre, the right one starts there.
-            val sorted = holds.sortedBy { it.x }
+            val sorted = shown.sortedBy { it.x }
             sorted.forEachIndexed { i, hold ->
                 val layout = text.measure(
                     hold.hold,
@@ -444,6 +460,25 @@ internal fun DiopterBracketView(
                 drawText(layout, topLeft = Offset(left, top - layout.size.height - 2.dp.toPx()))
             }
         }
+        androidx.compose.foundation.layout.Column(Modifier.padding(start = 4.dp)) {
+            // At least one preview stays on.
+            PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
+            if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
+            if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
+        }
+      }
         if (spreadText != null) SpreadPill(spreadText)
+    }
+}
+
+/** An eye that shows or hides one preview; [onToggle] gets whether it is on now. */
+@Composable
+private fun PreviewEye(on: Boolean, color: Color, @StringRes label: Int, onToggle: (Boolean) -> Unit) {
+    androidx.compose.material3.IconButton(onClick = { onToggle(on) }) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(if (on) R.drawable.ic_visibility else R.drawable.ic_visibility_off),
+            contentDescription = androidx.compose.ui.res.stringResource(label),
+            tint = if (on) color else color.copy(alpha = 0.45f),
+        )
     }
 }

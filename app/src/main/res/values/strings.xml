@@ -794,4 +794,7 @@
     <string name="offline_empty">No regions on this phone. The map works online without them.</string>
     <string name="offline_index_failed">Could not load the regions: %1$s</string>
     <string name="offline_stealth">Stealth mode: downloads are off, downloaded regions work.</string>
+    <string name="bracket_show_black">Black centred</string>
+    <string name="bracket_show_light">Light wind</string>
+    <string name="bracket_show_strong">Strong wind</string>
 </resources>
