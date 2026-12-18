@@ -80,9 +80,11 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                     val r = sx(max(holds[0].x, holds[1].x))
                     drawRect(spread.copy(alpha = 0.3f), Offset(l, cy - 28.dp.toPx()), Size(r - l, 56.dp.toPx()))
                 }
-                // No reticle (a diopter): a fine line marks the centre the holds are counted from.
-                if (reticle.marks.isEmpty()) drawLine(ink, Offset(sx(0.0), top), Offset(sx(0.0), size.height - 26.dp.toPx()), 1.5.dp.toPx())
-                reticle.marks.forEach { m ->
+                // No windage marks to hold on (a diopter, or a red dot / holo whose dots sit on the vertical only and
+                // whose centre is far above the hold): a fine line marks the centre the holds are counted from.
+                val marks = if (reticle.sight.collimator) emptyList() else reticle.marks
+                if (marks.isEmpty()) drawLine(ink, Offset(sx(0.0), top), Offset(sx(0.0), size.height - 26.dp.toPx()), 1.5.dp.toPx())
+                marks.forEach { m ->
                     when (m) {
                         is Mark.Line -> drawLine(
                             ink, Offset(sx(m.x1), sy(m.y1)), Offset(sx(m.x2), sy(m.y2)),
