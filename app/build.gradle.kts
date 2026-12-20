@@ -102,7 +102,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.core:core-ktx:1.20.0")
     // Google Play In-App Review: only the store build asks Play for a rating.
     "playImplementation"("com.google.android.play:review:2.0.2")
     implementation("androidx.camera:camera-camera2:1.7.0")
@@ -122,7 +122,7 @@ dependencies {
     // 4,100 phones, tablets, TVs and Chromebooks (build 565). OpenGL ES runs everywhere and is ~2 MB smaller.
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
 
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.11.0")
