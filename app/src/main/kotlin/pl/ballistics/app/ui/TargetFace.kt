@@ -2,6 +2,9 @@ package pl.ballistics.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
@@ -238,29 +241,58 @@ internal fun DiopterShotText(face: IssfTarget, shot: FaceShot, bulletMm: Double)
 private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
 
 /**
- * The diopter's geometry in use, set over the sight picture; each change is saved to the rifle at once.
- * The rear aperture and ring sliders keep to the rifle's ranges until unlocked, as magnification does on a scope;
- * the rear aperture to ring slider snaps to the distances set per position (Krzysiek).
+ * The diopter's geometry in use, in a see-through bubble hanging from [anchor]'s button under the sight picture, so the
+ * picture stays in view while the sliders move it (Krzysiek); each change is saved to the rifle at once.
+ * The sliders stop briefly ("play", like a steering wheel's) at the rifle's own values and ranges instead of locking on them.
  */
 @Composable
-internal fun DiopterGeometryDialog(
+internal fun DiopterGeometryBubble(
     weapon: pl.ballistics.app.data.WeaponProfile,
     onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
     onClose: () -> Unit,
 ) {
-    androidx.compose.material3.AlertDialog(
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val gap = with(density) { 6.dp.roundToPx() }
+    val margin = with(density) { 12.dp.roundToPx() }
+    val position = androidx.compose.runtime.remember(gap, margin) {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(
+                anchorBounds: androidx.compose.ui.unit.IntRect,
+                windowSize: androidx.compose.ui.unit.IntSize,
+                layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+                popupContentSize: androidx.compose.ui.unit.IntSize,
+            ) = androidx.compose.ui.unit.IntOffset(margin, minOf(anchorBounds.bottom + gap, windowSize.height - popupContentSize.height))
+        }
+    }
+    androidx.compose.ui.window.Popup(
+        popupPositionProvider = position,
         onDismissRequest = onClose,
-        confirmButton = {
-            androidx.compose.material3.TextButton(onClick = onClose) {
-                androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.action_done))
-            }
-        },
-        title = { androidx.compose.material3.Text(androidx.compose.ui.res.stringResource(R.string.title_sight_geometry)) },
-        text = { DiopterGeometryFields(weapon, onUpdateWeapon) },
-    )
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        GeometryBubbleSurface { DiopterGeometryFields(weapon, onUpdateWeapon) }
+    }
 }
 
-/** The dialog's sliders and fields. */
+/** The bubble itself: see-through, rounded, with its tail up towards the button. */
+@Composable
+internal fun GeometryBubbleSurface(alpha: Float = 0.93f, content: @Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val tail = with(density) { 10.dp.toPx() }
+    val tailX = with(density) { 22.dp.toPx() }
+    val color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha)
+    androidx.compose.foundation.layout.Box(
+        Modifier
+            .width(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp)
+            .drawBehind {
+                drawPath(Path().apply { moveTo(tailX - tail, tail + 1); lineTo(tailX, 0f); lineTo(tailX + tail, tail + 1); close() }, color)
+            }
+            .padding(top = 10.dp)
+            .background(color, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) { content() }
+}
+
+/** The bubble's sliders. */
 @Composable
 internal fun DiopterGeometryFields(
     weapon: pl.ballistics.app.data.WeaponProfile,
@@ -278,16 +310,16 @@ internal fun DiopterGeometryFields(
         val lo = minOf(600.0, (positions.minOfOrNull { it.first } ?: g.peepToRingMm) - 50)
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, null, 5.0, names,
+            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
         ) { v -> onUpdateWeapon { it.copy(currentPeepToRingMm = fmtMm(v, 0)) } }
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, null, 1.0,
+            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
         ) { v -> onUpdateWeapon { it.copy(eyeToPeepMm = fmtMm(v, 0)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
-            (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, 0.05,
+            (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
         ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
-        // An iris turns within its ranges; a plain insert stays as set in the rifle editor until unlocked (Krzysiek).
+        // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else g.ringInnerMm..g.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else g.ringOuterMm..g.ringOuterMm
         RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer ->
@@ -296,9 +328,17 @@ internal fun DiopterGeometryFields(
     }
 }
 
+/** How far a finger must go past a stop before the value moves on: the slider's play, as a share of its length. */
+private const val PLAY = 0.04
+
+/** [raw] held on the nearest of [stops] while within [play] of it (Krzysiek: some play, not a lock). */
+private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
+    stops.minByOrNull { abs(it - raw) }?.takeIf { abs(it - raw) < play } ?: raw
+
 /**
- * The ring's hole and outer edge on one slider with two thumbs (Krzysiek), each kept in its own range from the rifle
- * ([innerRange], [outerRange]) until unlocked.
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Dragging, each thumb stops for a moment at
+ * the ends of its own range from the rifle ([innerRange], [outerRange]; a fixed insert's range is its one value); the
+ * lock beside it keeps them inside those ranges, the way it was before.
  */
 @Composable
 private fun RingSlider(
@@ -306,13 +346,14 @@ private fun RingSlider(
     outer: Double,
     innerRange: ClosedFloatingPointRange<Double>,
     outerRange: ClosedFloatingPointRange<Double>,
-    unlockedRange: ClosedFloatingPointRange<Double>,
+    fullRange: ClosedFloatingPointRange<Double>,
     onChange: (Double, Double) -> Unit,
 ) {
-    var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val lo = minOf(innerRange.start, outerRange.start)
     val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
-    val r = if (unlocked) unlockedRange else lo..hi
+    val r = if (locked) lo..hi else fullRange
+    val play = (r.endInclusive - r.start) * PLAY
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
@@ -321,42 +362,53 @@ private fun RingSlider(
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
-                var a = Math.round(v.start * 10) / 10.0
-                var b = Math.round(v.endInclusive * 10) / 10.0
-                if (!unlocked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
+                var a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
+                var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
+                a = Math.round(a * 10) / 10.0
+                b = Math.round(b * 10) / 10.0
+                if (locked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
                 onChange(a, maxOf(a, b))
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
         )
-        androidx.compose.material3.IconToggleButton(checked = unlocked, onCheckedChange = { unlocked = it }) {
-            androidx.compose.material3.Icon(
-                androidx.compose.ui.res.painterResource(if (unlocked) R.drawable.ic_lock_open else R.drawable.ic_lock),
-                androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
-            )
-        }
+        LockToggle(locked) { locked = it }
+    }
+}
+
+/** Keeps a slider inside the rifle's range (closed) or lets it run the whole way with play at the rifle's values (open). */
+@Composable
+private fun LockToggle(locked: Boolean, onChange: (Boolean) -> Unit) {
+    androidx.compose.material3.IconToggleButton(checked = locked, onCheckedChange = onChange) {
+        androidx.compose.material3.Icon(
+            androidx.compose.ui.res.painterResource(if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open),
+            androidx.compose.ui.res.stringResource(R.string.action_lock_range),
+        )
     }
 }
 
 private fun fmtMm(v: Double, decimals: Int) = String.format(java.util.Locale.US, "%.${decimals}f", v)
 
 /**
- * A labelled slider over [range] in steps of [step]; with [unlockedRange] a lock beside it lets it go past [range].
- * Near one of [snaps] (within 3 % of the slider) it jumps onto it, and the label names it.
+ * A labelled slider over [fullRange] in steps of [step]. Dragging, it stops for a moment ([PLAY]) at each of [snaps]
+ * and at the ends of the rifle's [range], whose name the label then shows; with a lock ([lockable]) it can be kept
+ * inside [range] instead.
  */
 @Composable
 private fun GeometrySlider(
     label: String,
     value: Double,
     range: ClosedFloatingPointRange<Double>,
-    unlockedRange: ClosedFloatingPointRange<Double>?,
+    fullRange: ClosedFloatingPointRange<Double>,
+    lockable: Boolean,
     step: Double,
     snaps: List<Pair<Double, String>> = emptyList(),
     onChange: (Double) -> Unit,
 ) {
-    var unlocked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    val r = if (unlocked && unlockedRange != null) unlockedRange else range
-    val span = (r.endInclusive - r.start).coerceAtLeast(step)
+    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val r = if (locked) range else fullRange
+    val play = (r.endInclusive - r.start).coerceAtLeast(step) * PLAY
+    val stops = snaps.map { it.first } + if (lockable) listOf(range.start, range.endInclusive) else emptyList()
     val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
     val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
     androidx.compose.material3.Text(
@@ -368,21 +420,13 @@ private fun GeometrySlider(
         androidx.compose.material3.Slider(
             value = value.coerceIn(r).toFloat(),
             onValueChange = { f ->
-                var v = Math.round(f / step) * step
-                snaps.minByOrNull { abs(it.first - v) }?.takeIf { abs(it.first - v) < span * 0.03 }?.let { v = it.first }
-                onChange(v)
+                val held = detent(f.toDouble(), stops, play)
+                onChange(if (held != f.toDouble()) held else (Math.round(f / step) * step).coerceIn(r))
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
         )
-        if (unlockedRange != null) {
-            androidx.compose.material3.IconToggleButton(checked = unlocked, onCheckedChange = { unlocked = it }) {
-                androidx.compose.material3.Icon(
-                    androidx.compose.ui.res.painterResource(if (unlocked) R.drawable.ic_lock_open else R.drawable.ic_lock),
-                    androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
-                )
-            }
-        }
+        if (lockable) LockToggle(locked) { locked = it }
     }
 }
 

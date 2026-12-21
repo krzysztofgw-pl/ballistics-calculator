@@ -300,7 +300,7 @@
     <string name="geometry_ring">Ring: %1$s – %2$s mm</string>
     <string name="geometry_value">%1$s: %2$s mm</string>
     <string name="geometry_value_position">%1$s: %2$s mm · %3$s</string>
-    <string name="action_unlock_range">Go past the sight\'s range</string>
+    <string name="action_lock_range">Keep to the sight\'s range</string>
     <string name="title_sight_geometry">Sight geometry</string>
     <string name="action_sight_geometry">Sight geometry</string>
     <string name="action_done">Done</string>

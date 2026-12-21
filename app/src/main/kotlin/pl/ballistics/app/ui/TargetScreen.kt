@@ -461,13 +461,13 @@ fun TargetScreen(
                     inPeep = holdInPeep,
                     modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
                 )
-                // The sight's geometry, in a dialog over the picture so its effect shows as it is typed (Krzysiek).
+                // The sight's geometry, in a see-through bubble under the picture so its effect shows as it moves (Krzysiek).
                 var geometryOpen by remember { mutableStateOf(false) }
                 FilledTonalIconButton(
                     onClick = { geometryOpen = true },
                     modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(40.dp),
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
-                if (geometryOpen) DiopterGeometryDialog(weapon, onUpdateWeapon) { geometryOpen = false }
+                if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon) { geometryOpen = false }
             } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor, holoWindow,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope. A red dot or
