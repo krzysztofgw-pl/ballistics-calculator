@@ -249,6 +249,7 @@ private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
 internal fun DiopterGeometryBubble(
     weapon: pl.ballistics.app.data.WeaponProfile,
     onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
+    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit,
     onClose: () -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -269,7 +270,7 @@ internal fun DiopterGeometryBubble(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
-        GeometryBubbleSurface { DiopterGeometryFields(weapon, onUpdateWeapon) }
+        GeometryBubbleSurface { DiopterGeometryFields(weapon, onUpdateWeapon, onPreview) }
     }
 }
 
@@ -292,13 +293,27 @@ internal fun GeometryBubbleSurface(alpha: Float = 0.93f, content: @Composable ()
     ) { content() }
 }
 
-/** The bubble's sliders. */
+/**
+ * The bubble's sliders. While a finger moves one, the change goes to [onPreview] only, unrounded, so the picture follows
+ * it smoothly; on lifting the finger it is rounded to the slider's step and saved once ([onUpdateWeapon]) (Krzysiek).
+ */
 @Composable
 internal fun DiopterGeometryFields(
-    weapon: pl.ballistics.app.data.WeaponProfile,
+    saved: pl.ballistics.app.data.WeaponProfile,
     onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
+    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit = {},
 ) {
+    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.WeaponProfile?>(null) }
+    val weapon = draft ?: saved
+    fun edit(done: Boolean, change: (pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) {
+        if (done) {
+            onUpdateWeapon(change); draft = null; onPreview(null)
+        } else {
+            draft = change(weapon); onPreview(draft)
+        }
+    }
     val g = weapon.diopterGeometry
+    val stopsFrom = saved.diopterGeometry
     fun n(v: String) = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
     // The rifle's named distances; their names show only when there is more than one to tell apart (Krzysiek).
     val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
@@ -311,19 +326,19 @@ internal fun DiopterGeometryFields(
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
-        ) { v -> onUpdateWeapon { it.copy(currentPeepToRingMm = fmtMm(v, 0)) } }
+        ) { v, done -> edit(done) { it.copy(currentPeepToRingMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
-        ) { v -> onUpdateWeapon { it.copy(eyeToPeepMm = fmtMm(v, 0)) } }
+        ) { v, done -> edit(done) { it.copy(eyeToPeepMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
-        ) { v -> onUpdateWeapon { it.copy(peepMm = fmtMm(v, 2)) } }
+        ) { v, done -> edit(done) { it.copy(peepMm = fmtMm(v, if (done) 2 else 3)) } }
         // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
-        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else g.ringInnerMm..g.ringInnerMm
-        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else g.ringOuterMm..g.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer ->
-            onUpdateWeapon { it.copy(ringInnerMm = fmtMm(inner, 1), ringOuterMm = fmtMm(outer, 1)) }
+        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
+        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer, done ->
+            edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
 }
@@ -347,7 +362,7 @@ private fun RingSlider(
     innerRange: ClosedFloatingPointRange<Double>,
     outerRange: ClosedFloatingPointRange<Double>,
     fullRange: ClosedFloatingPointRange<Double>,
-    onChange: (Double, Double) -> Unit,
+    onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val lo = minOf(innerRange.start, outerRange.start)
@@ -364,10 +379,12 @@ private fun RingSlider(
             onValueChange = { v ->
                 var a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
                 var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
-                a = Math.round(a * 10) / 10.0
-                b = Math.round(b * 10) / 10.0
                 if (locked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
-                onChange(a, maxOf(a, b))
+                onChange(a, maxOf(a, b), false)
+            },
+            onValueChangeFinished = {
+                val a = Math.round(inner * 10) / 10.0
+                onChange(a, maxOf(a, Math.round(outer * 10) / 10.0), true)
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
@@ -403,7 +420,7 @@ private fun GeometrySlider(
     lockable: Boolean,
     step: Double,
     snaps: List<Pair<Double, String>> = emptyList(),
-    onChange: (Double) -> Unit,
+    onChange: (Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val r = if (locked) range else fullRange
@@ -419,10 +436,8 @@ private fun GeometrySlider(
     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         androidx.compose.material3.Slider(
             value = value.coerceIn(r).toFloat(),
-            onValueChange = { f ->
-                val held = detent(f.toDouble(), stops, play)
-                onChange(if (held != f.toDouble()) held else (Math.round(f / step) * step).coerceIn(r))
-            },
+            onValueChange = { f -> onChange(detent(f.toDouble(), stops, play), false) },
+            onValueChangeFinished = { onChange((Math.round(value / step) * step).coerceIn(r), true) },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
         )

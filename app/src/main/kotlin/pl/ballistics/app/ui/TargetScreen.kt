@@ -450,9 +450,11 @@ fun TargetScreen(
                 // With the black centred in the front ring the shot lands where the trajectory and the clicks put it
                 // (MRAD × m = mm); the picture shows the black held that far off centre instead, which brings it home.
                 val aim = holds.firstOrNull { it.point == selected }
+                // What a slider in the geometry bubble shows while a finger is on it, before it is saved.
+                var geometryPreview by remember { mutableStateOf<WeaponProfile?>(null) }
                 SightPictureView(
                     target = face,
-                    geometry = weapon.diopterGeometry,
+                    geometry = (geometryPreview ?: weapon).diopterGeometry,
                     distanceM = distance,
                     shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
                     flag = flag,
@@ -467,7 +469,7 @@ fun TargetScreen(
                     onClick = { geometryOpen = true },
                     modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(40.dp),
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
-                if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon) { geometryOpen = false }
+                if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon, { geometryPreview = it }) { geometryOpen = false; geometryPreview = null }
             } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor, holoWindow,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope. A red dot or
