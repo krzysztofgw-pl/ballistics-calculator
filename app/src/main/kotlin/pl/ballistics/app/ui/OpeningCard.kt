@@ -25,6 +25,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
@@ -97,20 +98,23 @@ fun OpeningCard(
 
         // Dimensioned like a technical drawing: dimension lines left of and under the opening, both sizes under it;
         // a tap on a size types it in place.
-        OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth())
-        val dimColor = MaterialTheme.colorScheme.primary
-        Box(
-            // The height's dimension line runs on down beside its size, which sits right against it.
-            Modifier.fillMaxWidth().drawBehind {
-                val x = DimSide.toPx() / 2
-                drawLine(dimColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-            },
-        ) {
-            Box(Modifier.align(Alignment.CenterStart).padding(start = DimSide / 2 + 3.dp)) {
-                SizeTag(conditions.openingHeightCm, stringResource(R.string.label_opening_height)) { v -> update { it.copy(openingHeightCm = v) } }
-            }
-            Box(Modifier.fillMaxWidth().padding(start = DimSide), contentAlignment = Alignment.Center) {
-                SizeTag(conditions.openingWidthCm, stringResource(R.string.label_opening_width)) { v -> update { it.copy(openingWidthCm = v) } }
+        // No gap between the drawing and the sizes, so the height's dimension line runs on unbroken.
+        Column {
+            OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth())
+            val dimColor = MaterialTheme.colorScheme.primary
+            Box(
+                // The height's dimension line runs on down beside its size, which sits right against it.
+                Modifier.fillMaxWidth().drawBehind {
+                    val x = DimSide.toPx() / 2
+                    drawLine(dimColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                },
+            ) {
+                Box(Modifier.align(Alignment.CenterStart).padding(start = DimSide / 2 + 3.dp)) {
+                    SizeTag(conditions.openingHeightCm, stringResource(R.string.label_opening_height)) { v -> update { it.copy(openingHeightCm = v) } }
+                }
+                Box(Modifier.fillMaxWidth().padding(start = DimSide), contentAlignment = Alignment.Center) {
+                    SizeTag(conditions.openingWidthCm, stringResource(R.string.label_opening_width)) { v -> update { it.copy(openingWidthCm = v) } }
+                }
             }
         }
 
