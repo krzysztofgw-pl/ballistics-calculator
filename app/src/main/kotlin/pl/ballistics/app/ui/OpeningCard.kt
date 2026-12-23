@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -97,8 +98,15 @@ fun OpeningCard(
         // Dimensioned like a technical drawing: dimension lines left of and under the opening, both sizes under it;
         // a tap on a size types it in place.
         OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth())
-        Box(Modifier.fillMaxWidth()) {
-            Box(Modifier.align(Alignment.CenterStart)) {
+        val dimColor = MaterialTheme.colorScheme.primary
+        Box(
+            // The height's dimension line runs on down beside its size, which sits right against it.
+            Modifier.fillMaxWidth().drawBehind {
+                val x = DimSide.toPx() / 2
+                drawLine(dimColor, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            },
+        ) {
+            Box(Modifier.align(Alignment.CenterStart).padding(start = DimSide / 2 + 3.dp)) {
                 SizeTag(conditions.openingHeightCm, stringResource(R.string.label_opening_height)) { v -> update { it.copy(openingHeightCm = v) } }
             }
             Box(Modifier.fillMaxWidth().padding(start = DimSide), contentAlignment = Alignment.Center) {
