@@ -46,6 +46,7 @@ private val topics = listOf(
     Topic(R.string.help_target_title, R.string.help_target),
     Topic(R.string.help_moving_title, R.string.help_moving),
     Topic(R.string.help_tools_title, R.string.help_tools),
+    Topic(R.string.help_opening_title, R.string.help_opening),
     Topic(R.string.help_charts_title, R.string.help_charts),
     Topic(R.string.help_table_title, R.string.help_table),
     Topic(R.string.help_sync_title, R.string.help_sync),

@@ -158,6 +158,11 @@ data class Conditions(
     val windMaxMps: String = "",
     val windUncertaintyMps: String = "1",
     val rangeUncertaintyM: String = "5",
+    /** Shooting through an opening (Android Target tab); kept so a save here does not drop them. */
+    val openingDistanceM: String = "",
+    val openingWidthCm: String = "",
+    val openingHeightCm: String = "",
+    val openingMarginCm: String = "1",
 )
 
 @Serializable

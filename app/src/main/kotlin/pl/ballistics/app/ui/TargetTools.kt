@@ -90,7 +90,8 @@ private fun Double.f(decimals: Int) = "%.${decimals}f".format(this)
 private fun cm(m: Double) = (m * 100).roundToInt().toString()
 
 /**
- * Wind bracket, range error, temperature, hit probability, ranging with the reticle and BC truing, at the chosen distance.
+ * Wind bracket, range error, temperature, hit probability, ranging with the reticle, shooting through an opening and BC
+ * truing, at the chosen distance.
  * [dialedRad] is the windage the turret is set to (dialed or turned by hand): the wind bracket shows the holds left over
  * after it, so it follows the turret like the gust marks in the reticle above.
  */
@@ -340,6 +341,8 @@ fun TargetTools(
             }
         }
     }
+
+    OpeningCard(result, conditions, update, analysis, inputs)
 
     BcTruingCard(result, analysis?.point?.rangeM, onSaveAmmo, onAddAmmoCopy)
 }

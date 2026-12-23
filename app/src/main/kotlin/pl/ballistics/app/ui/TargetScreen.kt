@@ -193,6 +193,7 @@ fun TargetScreen(
         groupRad = (weapon.groupMoa.toNumber()?.takeIf { it > 0 } ?: TargetInputs.DEFAULT_GROUP_MOA) * Units.MOA,
         charts = computedCharts,
         chartsToM = maxDistance,
+        openingM = conditions.openingDistanceM.toNumber()?.takeIf { it > 0 },
     )
     // The distance is solved on its own first; the sweeps for the charts and tools follow once it settles,
     // and until then the previous ones stay on screen.
