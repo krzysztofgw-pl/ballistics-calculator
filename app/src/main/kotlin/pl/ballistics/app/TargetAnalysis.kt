@@ -26,6 +26,8 @@ data class TargetInputs(
     val charts: Set<ChartKind> = ChartKind.entries.toSet(),
     /** The farthest distance the hit probability chart goes to. */
     val chartsToM: Double = 1000.0,
+    /** Distance from the muzzle to an opening the shot goes through; null when there is none. */
+    val openingM: Double? = null,
 ) {
     companion object {
         const val DEFAULT_VELOCITY_SD = 8.0
@@ -92,6 +94,8 @@ data class TargetAnalysis(
     val hitByRange: List<Pair<Double, Double>> = emptyList(),
     /** Vertical miss by distance error, finer than [tolerance]'s rows. */
     val rangeCurve: List<RangeMiss> = emptyList(),
+    /** The bullet where it passes the opening of [TargetInputs.openingM]; null without one or when it is not nearer than the target. */
+    val opening: TrajectoryPoint? = null,
 ) {
     companion object {
         val SPEEDS = (0..10).map { it.toDouble() }
@@ -202,6 +206,7 @@ data class TargetAnalysis(
                 byAzimuth = byAzimuth,
                 hitByRange = hitByRange,
                 rangeCurve = rangeCurve,
+                opening = inputs.openingM?.takeIf { it > 0 && it < rangeM }?.let { setup.pointAt(it, zeroElevationRad) },
             )
         }
 

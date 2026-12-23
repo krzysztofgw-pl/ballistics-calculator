@@ -204,6 +204,14 @@ data class Conditions(
     /** How well the wind and the distance are known (1 σ), for the hit probability. */
     val windUncertaintyMps: String = "1",
     val rangeUncertaintyM: String = "5",
+    /**
+     * An opening the shot goes through (window, loophole, gap in cover): its distance from the muzzle, blank when there
+     * is none, its size, and the extra room to leave around the bullet (blank: 2.5 calibres).
+     */
+    val openingDistanceM: String = "",
+    val openingWidthCm: String = "",
+    val openingHeightCm: String = "",
+    val openingMarginCm: String = "",
 ) {
     /** Everything the table depends on; the target settings are solved on the target screen. */
     fun withoutTarget(): Conditions {
@@ -212,6 +220,8 @@ data class Conditions(
             targetRangeM = d.targetRangeM, targetMoving = d.targetMoving, targetSpeedMps = d.targetSpeedMps, targetDirectionDeg = d.targetDirectionDeg,
             targetWidthCm = d.targetWidthCm, targetHeightCm = d.targetHeightCm, windMinMps = d.windMinMps,
             windMaxMps = d.windMaxMps, windFromMinDeg = d.windFromMinDeg, windFromMaxDeg = d.windFromMaxDeg, windUncertaintyMps = d.windUncertaintyMps, rangeUncertaintyM = d.rangeUncertaintyM,
+            openingDistanceM = d.openingDistanceM, openingWidthCm = d.openingWidthCm, openingHeightCm = d.openingHeightCm,
+            openingMarginCm = d.openingMarginCm,
         )
     }
 
