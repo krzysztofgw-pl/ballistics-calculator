@@ -162,7 +162,7 @@ data class Conditions(
     val openingDistanceM: String = "",
     val openingWidthCm: String = "",
     val openingHeightCm: String = "",
-    val openingMarginCm: String = "1",
+    val openingMarginCm: String = "",
 )
 
 @Serializable

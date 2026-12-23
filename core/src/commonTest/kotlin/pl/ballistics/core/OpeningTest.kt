@@ -49,4 +49,10 @@ class OpeningTest {
         assertNull(OpeningClearance.of(at(5.0), at(600.0), projectile.diameterM, 0.0, widthM = 0.3, heightM = 0.02)!!.zone)
         assertNull(OpeningClearance.of(at(600.0), at(300.0), projectile.diameterM, 0.0))
     }
+
+    @Test
+    fun recommendedMarginKeepsTheAxisThreeCalibresFromTheEdge() {
+        val d = projectile.diameterM
+        assertEquals(3 * d, d / 2 + OpeningClearance.recommendedMarginM(d), 1e-12)
+    }
 }

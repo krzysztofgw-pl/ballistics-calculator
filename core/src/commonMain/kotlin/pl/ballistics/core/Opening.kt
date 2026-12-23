@@ -49,6 +49,14 @@ data class OpeningClearance(
 
     companion object {
         /**
+         * Room to leave between the bullet and the frame so the air the bullet pushes ahead of it, squeezed against the
+         * edge, does not lift or turn it: its axis at least 3 calibres from the edge, i.e. 2.5 calibres from its side.
+         * CFD of rifle bullets at Mach 2 beside a wall (Sahoo et al., FME Transactions 51/1, 2023) finds the force from
+         * the wall largest at 1 calibre and small from 2.5–3 calibres.
+         */
+        fun recommendedMarginM(bulletDiameterM: Double): Double = 2.5 * bulletDiameterM
+
+        /**
          * @param atOpening the trajectory point [distanceM] from the muzzle (where the opening is).
          * @param atTarget the trajectory point at the target, which the shooter corrects for (dialed or held).
          * @param widthM opening width; null or not positive when unknown, then only the gaps are given.

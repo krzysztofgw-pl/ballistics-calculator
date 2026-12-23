@@ -206,12 +206,12 @@ data class Conditions(
     val rangeUncertaintyM: String = "5",
     /**
      * An opening the shot goes through (window, loophole, gap in cover): its distance from the muzzle, blank when there
-     * is none, its size, and the extra room to leave around the bullet.
+     * is none, its size, and the extra room to leave around the bullet (blank: 2.5 calibres).
      */
     val openingDistanceM: String = "",
     val openingWidthCm: String = "",
     val openingHeightCm: String = "",
-    val openingMarginCm: String = "1",
+    val openingMarginCm: String = "",
 ) {
     /** Everything the table depends on; the target settings are solved on the target screen. */
     fun withoutTarget(): Conditions {

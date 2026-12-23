@@ -2,25 +2,24 @@ package pl.ballistics.app.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import pl.ballistics.app.CalcResult
 import pl.ballistics.app.R
 import pl.ballistics.app.TargetAnalysis
@@ -51,35 +50,52 @@ fun OpeningCard(
     inputs: TargetInputs,
 ) {
     Collapsible(stringResource(R.string.section_opening)) {
+        val diameterM = result.setup.ammo.projectile.diameterM
         FieldRow { m ->
             NumberField(stringResource(R.string.label_opening_distance), conditions.openingDistanceM, "m", m, optional = true) { v ->
                 update { it.copy(openingDistanceM = v) }
             }
-            NumberField(stringResource(R.string.label_opening_margin), conditions.openingMarginCm, "cm", m) { v ->
-                update { it.copy(openingMarginCm = v) }
-            }
+            // Until one is typed, the margin is the one that keeps the bullet clear of the frame's airflow
+            // (see OpeningClearance), shown in the field and following the load.
+            NumberField(
+                stringResource(R.string.label_opening_margin),
+                conditions.openingMarginCm.ifBlank { cmText(OpeningClearance.recommendedMarginM(diameterM)) }, "cm", m,
+            ) { v -> update { it.copy(openingMarginCm = v) } }
         }
-        FieldRow { m ->
-            NumberField(stringResource(R.string.label_opening_width), conditions.openingWidthCm, "cm", m, optional = true) { v ->
-                update { it.copy(openingWidthCm = v) }
-            }
-            NumberField(stringResource(R.string.label_opening_height), conditions.openingHeightCm, "cm", m, optional = true) { v ->
+        val distance = conditions.openingDistanceM.toNumber()?.takeIf { it > 0 }
+        val target = analysis?.point
+        val widthM = conditions.openingWidthCm.toNumber()?.takeIf { it > 0 }?.div(100)
+        val heightM = conditions.openingHeightCm.toNumber()?.takeIf { it > 0 }?.div(100)
+        val atOpening = analysis?.opening?.takeIf { distance != null && abs(it.rangeM - distance) < 1e-6 }
+        val c = if (atOpening != null && target != null) OpeningClearance.of(
+            atOpening, target, diameterM,
+            conditions.openingMarginCm.toNumber()?.div(100) ?: OpeningClearance.recommendedMarginM(diameterM),
+            widthM, heightM, inputs.groupRad,
+        ) else null
+
+        // The size is typed on the sides of the drawn opening: height on the left, width under it.
+        val sideField = 112.dp
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            NumberField(stringResource(R.string.label_opening_height), conditions.openingHeightCm, "cm", Modifier.width(sideField), optional = true) { v ->
                 update { it.copy(openingHeightCm = v) }
             }
+            OpeningPicture(widthM, heightM, c, Modifier.weight(1f))
         }
-        val distance = conditions.openingDistanceM.toNumber()?.takeIf { it > 0 } ?: return@Collapsible
-        val target = analysis?.point ?: return@Collapsible
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.width(sideField))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                NumberField(stringResource(R.string.label_opening_width), conditions.openingWidthCm, "cm", Modifier.width(sideField), optional = true) { v ->
+                    update { it.copy(openingWidthCm = v) }
+                }
+            }
+        }
+
+        if (distance == null || target == null) return@Collapsible
         if (distance >= target.rangeM) {
             Text(stringResource(R.string.opening_beyond_target), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             return@Collapsible
         }
-        val atOpening = analysis.opening?.takeIf { abs(it.rangeM - distance) < 1e-6 } ?: return@Collapsible
-        val widthM = conditions.openingWidthCm.toNumber()?.takeIf { it > 0 }?.div(100)
-        val heightM = conditions.openingHeightCm.toNumber()?.takeIf { it > 0 }?.div(100)
-        val c = OpeningClearance.of(
-            atOpening, target, result.setup.ammo.projectile.diameterM,
-            (conditions.openingMarginCm.toNumber() ?: 1.0) / 100, widthM, heightM, inputs.groupRad,
-        ) ?: return@Collapsible
+        if (c == null) return@Collapsible
         val unit = result.turretUnit
         // Edges are judged by eye against the reticle: one decimal is plenty.
         val digits = minOf(unit.decimals, 1)
@@ -122,7 +138,6 @@ fun OpeningCard(
         }
 
         if (widthM != null && heightM != null) {
-            OpeningPicture(widthM, heightM, c)
             val zone = c.zone
             if (zone == null) {
                 Text(
@@ -158,40 +173,39 @@ private fun coverText(m: Double) = if (m < 10) m.f(1) else m.roundToInt().toStri
 
 /**
  * The opening to scale, seen from the rifle: the frame, the green zone the aim line may cross it in, and the bullet
- * (to size) under a hold point at the zone's centre.
+ * (to size) under a hold point at the zone's centre. Without a size, a dashed outline waits for one.
  */
 @Composable
-private fun OpeningPicture(widthM: Double, heightM: Double, c: OpeningClearance) {
+private fun OpeningPicture(widthM: Double?, heightM: Double?, c: OpeningClearance?, modifier: Modifier) {
     val frame = MaterialTheme.colorScheme.outline
     val wall = MaterialTheme.colorScheme.surfaceVariant
     val inside = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
     val bullet = MaterialTheme.colorScheme.error
-    val measurer = rememberTextMeasurer()
-    val label = TextStyle(fontSize = 12.sp, color = ink)
-    // Wide openings get a wide picture, tall ones stop at square so the card stays short.
-    val ratio = (widthM / heightM).toFloat().coerceIn(1f, 3f)
-    Canvas(Modifier.fillMaxWidth().aspectRatio(ratio)) {
-        // The sizes are written on the wall, left of and under the frame.
-        val wText = measurer.measure("${cmText(widthM)} cm", label)
-        val hText = measurer.measure("${cmText(heightM)} cm", label)
+    val sized = widthM != null && heightM != null
+    // Wide openings get a wide picture, tall ones stop near square so the card stays short.
+    val ratio = if (sized) (widthM!! / heightM!!).toFloat().coerceIn(0.8f, 2.5f) else 4f / 3
+    Canvas(modifier.aspectRatio(ratio)) {
         val pad = 10.dp.toPx()
-        val side = hText.size.width + 2 * pad
-        val under = wText.size.height + 2 * pad
-        val scale = minOf((size.width - 2 * side) / widthM, (size.height - pad - under) / heightM).toFloat()
+        drawRect(wall)
+        if (!sized) {
+            drawRect(
+                frame, Offset(pad, pad), Size(size.width - 2 * pad, size.height - 2 * pad),
+                style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
+            )
+            return@Canvas
+        }
+        val scale = minOf((size.width - 2 * pad) / widthM!!, (size.height - 2 * pad) / heightM!!).toFloat()
         val w = (widthM * scale).toFloat()
         val h = (heightM * scale).toFloat()
         val left = (size.width - w) / 2
-        val top = pad + (size.height - pad - under - h) / 2
-        drawRect(wall)
+        val top = (size.height - h) / 2
         drawRect(inside, Offset(left, top), Size(w, h))
         drawRect(frame, Offset(left, top), Size(w, h), style = Stroke(2.dp.toPx()))
         // Metres from the opening's centre (up and right +) to the canvas.
         fun x(m: Double) = left + w / 2 + (m * scale).toFloat()
         fun y(m: Double) = top + h / 2 - (m * scale).toFloat()
-        drawText(wText, topLeft = Offset(left + (w - wText.size.width) / 2, top + h + pad))
-        drawText(hText, topLeft = Offset(left - pad - hText.size.width, top + (h - hText.size.height) / 2))
-        val z = c.zone ?: return@Canvas
+        val z = c?.zone ?: return@Canvas
         val zl = x(z.leftM)
         val zt = y(z.topM)
         val zw = x(z.rightM) - zl
@@ -199,8 +213,8 @@ private fun OpeningPicture(widthM: Double, heightM: Double, c: OpeningClearance)
         drawRect(ZoneColor.copy(alpha = 0.22f), Offset(zl, zt), Size(zw, zh))
         drawRect(ZoneColor, Offset(zl, zt), Size(zw, zh), style = Stroke(1.5.dp.toPx()))
         // A hold point in the middle of the zone and the bullet where it passes with that hold.
-        val cx = (zl + zw / 2)
-        val cy = (zt + zh / 2)
+        val cx = zl + zw / 2
+        val cy = zt + zh / 2
         val arm = 8.dp.toPx()
         drawLine(ink, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx())
         drawLine(ink, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx())
