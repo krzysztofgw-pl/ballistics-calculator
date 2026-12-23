@@ -1,9 +1,29 @@
 package pl.ballistics.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
@@ -73,20 +93,14 @@ fun OpeningCard(
             widthM, heightM, inputs.groupRad,
         ) else null
 
-        // The size is typed on the sides of the drawn opening: height on the left, width under it.
-        val sideField = 112.dp
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            NumberField(stringResource(R.string.label_opening_height), conditions.openingHeightCm, "cm", Modifier.width(sideField), optional = true) { v ->
-                update { it.copy(openingHeightCm = v) }
+        // The size is written on the sides of the drawn opening, like a technical drawing; a tap types it in place.
+        Box {
+            OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth().padding(start = SizeSide, bottom = SizeUnder))
+            Box(Modifier.matchParentSize().padding(bottom = SizeUnder), contentAlignment = Alignment.CenterStart) {
+                SizeTag(conditions.openingHeightCm, stringResource(R.string.label_opening_height)) { v -> update { it.copy(openingHeightCm = v) } }
             }
-            OpeningPicture(widthM, heightM, c, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Spacer(Modifier.width(sideField))
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                NumberField(stringResource(R.string.label_opening_width), conditions.openingWidthCm, "cm", Modifier.width(sideField), optional = true) { v ->
-                    update { it.copy(openingWidthCm = v) }
-                }
+            Box(Modifier.matchParentSize().padding(start = SizeSide), contentAlignment = Alignment.BottomCenter) {
+                SizeTag(conditions.openingWidthCm, stringResource(R.string.label_opening_width)) { v -> update { it.copy(openingWidthCm = v) } }
             }
         }
 
@@ -170,6 +184,62 @@ fun OpeningCard(
 }
 
 private fun coverText(m: Double) = if (m < 10) m.f(1) else m.roundToInt().toString()
+
+private val SizeSide = 60.dp
+private val SizeUnder = 32.dp
+
+/**
+ * One size of the opening on the drawing: "25 cm" in a tonal tag, or [label] while blank; a tap makes it a small field
+ * that starts empty (typing replaces the value) and keeps the old value until a number is typed.
+ */
+@Composable
+private fun SizeTag(value: String, label: String, onChange: (String) -> Unit) {
+    var editing by remember { mutableStateOf(false) }
+    var typed by remember { mutableStateOf("") }
+    val shape = RoundedCornerShape(8.dp)
+    val text = MaterialTheme.typography.titleSmall.copy(color = MaterialTheme.colorScheme.onSurface)
+    if (!editing) {
+        Text(
+            if (value.isBlank()) label else "$value cm",
+            Modifier
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.secondaryContainer)
+                .clickable(onClickLabel = label) { typed = ""; editing = true }
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            style = text,
+            color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        return
+    }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    var focused by remember { mutableStateOf(false) }
+    BasicTextField(
+        value = typed,
+        onValueChange = { v ->
+            typed = v
+            if (v.toNumber() != null || v.isBlank()) onChange(v.ifBlank { value })
+        },
+        textStyle = text,
+        singleLine = true,
+        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { editing = false }),
+        modifier = Modifier
+            .width(52.dp)
+            .focusRequester(focus)
+            .onFocusChanged { f -> if (f.isFocused) focused = true else if (focused) editing = false }
+            .border(2.dp, MaterialTheme.colorScheme.primary, shape)
+            .background(MaterialTheme.colorScheme.surface, shape)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        decorationBox = { inner ->
+            Box {
+                if (typed.isEmpty()) Text(value, style = text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                inner()
+            }
+        },
+    )
+}
 
 /**
  * The opening to scale, seen from the rifle: the frame, the green zone the aim line may cross it in, and the bullet
