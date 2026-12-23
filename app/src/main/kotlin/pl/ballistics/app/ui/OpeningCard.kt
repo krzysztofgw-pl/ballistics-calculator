@@ -24,8 +24,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -93,13 +94,14 @@ fun OpeningCard(
             widthM, heightM, inputs.groupRad,
         ) else null
 
-        // The size is written on the sides of the drawn opening, like a technical drawing; a tap types it in place.
-        Box {
-            OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth().padding(start = SizeSide, bottom = SizeUnder))
-            Box(Modifier.matchParentSize().padding(bottom = SizeUnder), contentAlignment = Alignment.CenterStart) {
+        // Dimensioned like a technical drawing: dimension lines left of and under the opening, both sizes under it;
+        // a tap on a size types it in place.
+        OpeningPicture(widthM, heightM, c, Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth()) {
+            Box(Modifier.align(Alignment.CenterStart)) {
                 SizeTag(conditions.openingHeightCm, stringResource(R.string.label_opening_height)) { v -> update { it.copy(openingHeightCm = v) } }
             }
-            Box(Modifier.matchParentSize().padding(start = SizeSide), contentAlignment = Alignment.BottomCenter) {
+            Box(Modifier.fillMaxWidth().padding(start = DimSide), contentAlignment = Alignment.Center) {
                 SizeTag(conditions.openingWidthCm, stringResource(R.string.label_opening_width)) { v -> update { it.copy(openingWidthCm = v) } }
             }
         }
@@ -185,8 +187,9 @@ fun OpeningCard(
 
 private fun coverText(m: Double) = if (m < 10) m.f(1) else m.roundToInt().toString()
 
-private val SizeSide = 60.dp
-private val SizeUnder = 32.dp
+/** Room left of and under the opening for its dimension lines. */
+private val DimSide = 36.dp
+private val DimUnder = 24.dp
 
 /**
  * One size of the opening on the drawing: "25 cm" in a tonal tag, or [label] while blank; a tap makes it a small field
@@ -243,7 +246,8 @@ private fun SizeTag(value: String, label: String, onChange: (String) -> Unit) {
 
 /**
  * The opening to scale, seen from the rifle: the frame, the green zone the aim line may cross it in, and the bullet
- * (to size) under a hold point at the zone's centre. Without a size, a dashed outline waits for one.
+ * (to size) under a hold point at the zone's centre, with dimension lines for its height and width. Without a size, a
+ * dashed outline waits for one.
  */
 @Composable
 private fun OpeningPicture(widthM: Double?, heightM: Double?, c: OpeningClearance?, modifier: Modifier) {
@@ -252,46 +256,74 @@ private fun OpeningPicture(widthM: Double?, heightM: Double?, c: OpeningClearanc
     val inside = MaterialTheme.colorScheme.surface
     val ink = MaterialTheme.colorScheme.onSurface
     val bullet = MaterialTheme.colorScheme.error
+    val dim = MaterialTheme.colorScheme.primary
     val sized = widthM != null && heightM != null
     // Wide openings get a wide picture, tall ones stop near square so the card stays short.
     val ratio = if (sized) (widthM!! / heightM!!).toFloat().coerceIn(0.8f, 2.5f) else 4f / 3
-    Canvas(modifier.aspectRatio(ratio)) {
-        val pad = 10.dp.toPx()
-        drawRect(wall)
-        if (!sized) {
-            drawRect(
-                frame, Offset(pad, pad), Size(size.width - 2 * pad, size.height - 2 * pad),
-                style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
-            )
-            return@Canvas
+    BoxWithConstraints(modifier) {
+        val pictureH = (maxWidth - DimSide) / ratio
+        Canvas(Modifier.fillMaxWidth().height(pictureH + DimUnder)) {
+            val band = 10.dp.toPx()
+            val areaL = DimSide.toPx()
+            val areaW = size.width - areaL
+            val areaH = size.height - DimUnder.toPx()
+            val scale = if (sized) minOf((areaW - 2 * band) / widthM!!, (areaH - 2 * band) / heightM!!).toFloat() else 0f
+            val w = if (sized) (widthM!! * scale).toFloat() else areaW - 2 * band
+            val h = if (sized) (heightM!! * scale).toFloat() else areaH - 2 * band
+            val left = areaL + (areaW - w) / 2
+            val top = (areaH - h) / 2
+            drawRect(wall, Offset(left - band, top - band), Size(w + 2 * band, h + 2 * band))
+            if (sized) {
+                drawRect(inside, Offset(left, top), Size(w, h))
+                drawRect(frame, Offset(left, top), Size(w, h), style = Stroke(2.dp.toPx()))
+            } else {
+                drawRect(
+                    frame, Offset(left, top), Size(w, h),
+                    style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))),
+                )
+            }
+
+            // Dimension lines: extension lines from the frame's corners, the line between them, a bar at each end.
+            val line = 1.dp.toPx()
+            val bar = 5.dp.toPx()
+            val gap = 3.dp.toPx()
+            val dx = areaL / 2
+            drawLine(dim, Offset(left - gap, top), Offset(dx - bar, top), line)
+            drawLine(dim, Offset(left - gap, top + h), Offset(dx - bar, top + h), line)
+            drawLine(dim, Offset(dx, top), Offset(dx, top + h), line)
+            drawLine(dim, Offset(dx - bar, top), Offset(dx + bar, top), 2 * line)
+            drawLine(dim, Offset(dx - bar, top + h), Offset(dx + bar, top + h), 2 * line)
+            val dy = top + h + band + (size.height - top - h - band) / 2
+            drawLine(dim, Offset(left, top + h + gap), Offset(left, dy + bar), line)
+            drawLine(dim, Offset(left + w, top + h + gap), Offset(left + w, dy + bar), line)
+            drawLine(dim, Offset(left, dy), Offset(left + w, dy), line)
+            drawLine(dim, Offset(left, dy - bar), Offset(left, dy + bar), 2 * line)
+            drawLine(dim, Offset(left + w, dy - bar), Offset(left + w, dy + bar), 2 * line)
+            // The height line runs on down to its size, which sits under the drawing beside the width.
+            drawLine(dim, Offset(dx, top + h), Offset(dx, size.height), line)
+
+            if (!sized) return@Canvas
+            // Metres from the opening's centre (up and right +) to the canvas.
+            fun x(m: Double) = left + w / 2 + (m * scale).toFloat()
+            fun y(m: Double) = top + h / 2 - (m * scale).toFloat()
+            val z = c?.zone ?: return@Canvas
+            val zl = x(z.leftM)
+            val zt = y(z.topM)
+            val zw = x(z.rightM) - zl
+            val zh = y(z.bottomM) - zt
+            drawRect(ZoneColor.copy(alpha = 0.22f), Offset(zl, zt), Size(zw, zh))
+            drawRect(ZoneColor, Offset(zl, zt), Size(zw, zh), style = Stroke(1.5.dp.toPx()))
+            // A hold point in the middle of the zone and the bullet where it passes with that hold.
+            val cx = zl + zw / 2
+            val cy = zt + zh / 2
+            val arm = 8.dp.toPx()
+            drawLine(ink, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx())
+            drawLine(ink, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx())
+            val bx = cx + (c.bulletRightM * scale).toFloat()
+            val by = cy - (c.bulletUpM * scale).toFloat()
+            drawLine(ink.copy(alpha = 0.5f), Offset(cx, cy), Offset(bx, by), 1.dp.toPx())
+            drawCircle(bullet, max(2.5.dp.toPx(), (c.clearRadiusM * scale).toFloat()), Offset(bx, by), style = Stroke(1.dp.toPx()))
+            drawCircle(bullet, 2.5.dp.toPx(), Offset(bx, by))
         }
-        val scale = minOf((size.width - 2 * pad) / widthM!!, (size.height - 2 * pad) / heightM!!).toFloat()
-        val w = (widthM * scale).toFloat()
-        val h = (heightM * scale).toFloat()
-        val left = (size.width - w) / 2
-        val top = (size.height - h) / 2
-        drawRect(inside, Offset(left, top), Size(w, h))
-        drawRect(frame, Offset(left, top), Size(w, h), style = Stroke(2.dp.toPx()))
-        // Metres from the opening's centre (up and right +) to the canvas.
-        fun x(m: Double) = left + w / 2 + (m * scale).toFloat()
-        fun y(m: Double) = top + h / 2 - (m * scale).toFloat()
-        val z = c?.zone ?: return@Canvas
-        val zl = x(z.leftM)
-        val zt = y(z.topM)
-        val zw = x(z.rightM) - zl
-        val zh = y(z.bottomM) - zt
-        drawRect(ZoneColor.copy(alpha = 0.22f), Offset(zl, zt), Size(zw, zh))
-        drawRect(ZoneColor, Offset(zl, zt), Size(zw, zh), style = Stroke(1.5.dp.toPx()))
-        // A hold point in the middle of the zone and the bullet where it passes with that hold.
-        val cx = zl + zw / 2
-        val cy = zt + zh / 2
-        val arm = 8.dp.toPx()
-        drawLine(ink, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx())
-        drawLine(ink, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx())
-        val bx = cx + (c.bulletRightM * scale).toFloat()
-        val by = cy - (c.bulletUpM * scale).toFloat()
-        drawLine(ink.copy(alpha = 0.5f), Offset(cx, cy), Offset(bx, by), 1.dp.toPx())
-        drawCircle(bullet, max(2.5.dp.toPx(), (c.clearRadiusM * scale).toFloat()), Offset(bx, by), style = Stroke(1.dp.toPx()))
-        drawCircle(bullet, 2.5.dp.toPx(), Offset(bx, by))
     }
 }
