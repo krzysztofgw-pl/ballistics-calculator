@@ -351,9 +351,9 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
     stops.minByOrNull { abs(it - raw) }?.takeIf { abs(it - raw) < play } ?: raw
 
 /**
- * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Dragging, each thumb stops for a moment at
- * the ends of its own range from the rifle ([innerRange], [outerRange]; a fixed insert's range is its one value); the
- * lock beside it keeps them inside those ranges, the way it was before.
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), each thumb moves
+ * smoothly inside its own range from the rifle ([innerRange], [outerRange]; a fixed insert's range is its one value);
+ * unlocked, both run over [fullRange] and stop for a moment at those ranges' ends.
  */
 @Composable
 private fun RingSlider(
@@ -364,7 +364,7 @@ private fun RingSlider(
     fullRange: ClosedFloatingPointRange<Double>,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
-    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     val lo = minOf(innerRange.start, outerRange.start)
     val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
     val r = if (locked) lo..hi else fullRange
@@ -377,8 +377,9 @@ private fun RingSlider(
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
-                var a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
-                var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
+                // Locked, each thumb moves freely inside its own range; unlocked, it runs the whole way and stops briefly at those ends.
+                var a = if (locked) v.start.toDouble() else detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
+                var b = if (locked) v.endInclusive.toDouble() else detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
                 if (locked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
                 onChange(a, maxOf(a, b), false)
             },
@@ -393,13 +394,13 @@ private fun RingSlider(
     }
 }
 
-/** Keeps a slider inside the rifle's range (closed) or lets it run the whole way with play at the rifle's values (open). */
+/** Keeps a slider inside the rifle's range (closed, the default) or lets it run to the program's limits (open). */
 @Composable
 private fun LockToggle(locked: Boolean, onChange: (Boolean) -> Unit) {
     androidx.compose.material3.IconToggleButton(checked = locked, onCheckedChange = onChange) {
         androidx.compose.material3.Icon(
             androidx.compose.ui.res.painterResource(if (locked) R.drawable.ic_lock else R.drawable.ic_lock_open),
-            androidx.compose.ui.res.stringResource(R.string.action_lock_range),
+            androidx.compose.ui.res.stringResource(R.string.action_unlock_range),
         )
     }
 }
@@ -407,9 +408,9 @@ private fun LockToggle(locked: Boolean, onChange: (Boolean) -> Unit) {
 private fun fmtMm(v: Double, decimals: Int) = String.format(java.util.Locale.US, "%.${decimals}f", v)
 
 /**
- * A labelled slider over [fullRange] in steps of [step]. Dragging, it stops for a moment ([PLAY]) at each of [snaps]
- * and at the ends of the rifle's [range], whose name the label then shows; with a lock ([lockable]) it can be kept
- * inside [range] instead.
+ * A labelled slider in steps of [step] that stops for a moment ([PLAY]) at each of [snaps], whose name the label then
+ * shows. With a lock ([lockable], locked by default) it moves smoothly inside the rifle's [range]; unlocked, it runs
+ * over [fullRange] and stops for a moment at [range]'s ends too (Krzysiek).
  */
 @Composable
 private fun GeometrySlider(
@@ -422,10 +423,11 @@ private fun GeometrySlider(
     snaps: List<Pair<Double, String>> = emptyList(),
     onChange: (Double, done: Boolean) -> Unit,
 ) {
-    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     val r = if (locked) range else fullRange
     val play = (r.endInclusive - r.start).coerceAtLeast(step) * PLAY
-    val stops = snaps.map { it.first } + if (lockable) listOf(range.start, range.endInclusive) else emptyList()
+    // The rifle's positions always stop the finger briefly; the range's ends do once unlocked, as the way past them.
+    val stops = snaps.map { it.first } + if (lockable && !locked) listOf(range.start, range.endInclusive) else emptyList()
     val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
     val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
     androidx.compose.material3.Text(
