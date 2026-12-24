@@ -45,9 +45,15 @@ data class WeaponProfile(
     val rightHandTwist: Boolean = true,
     val barrelLengthCm: String = "",
     val barrelInches: Boolean = true,
+    /**
+     * SCOPE, RED_DOT, HOLOGRAPHIC or DIOPTER, as in the Android app. The web version only keeps it (and [clickAtM])
+     * so an exported file round-trips; it solves every sight as a scope.
+     */
+    val sightType: String = "SCOPE",
     val scopeName: String = "",
     val turretUnit: TurretUnit = TurretUnit.MRAD,
     val clickValue: String = "0.1",
+    val clickAtM: String = "50",
     /** Turret correction: measured ÷ dialled; blank is 1. */
     val turretFactor: String = "",
     val sightHeightCm: String = "4.5",

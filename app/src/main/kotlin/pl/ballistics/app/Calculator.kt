@@ -5,7 +5,7 @@ import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.DragType
 import pl.ballistics.app.data.STANDARD_POWDER_SENSITIVITY
-import pl.ballistics.app.data.TurretUnit
+import pl.ballistics.app.data.TurretScale
 import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.core.Ammunition
 import pl.ballistics.core.Atmosphere
@@ -31,7 +31,7 @@ sealed interface CalcResult {
         val setup: Setup,
     ) : CalcResult {
         /** The unit corrections are shown in: the turret's. */
-        val turretUnit: TurretUnit get() = weapon.turretUnit
+        val turretUnit: TurretScale get() = weapon.turretScale
         val elevationTurret: Turret get() = weapon.elevationTurret
         val windageTurret: Turret get() = weapon.windageTurret
     }
@@ -132,8 +132,8 @@ object Calculator {
         val shift = w.suppressorShift()
         return Setup(
             rifle, ammo, conditions, zeroAtmosphere, options,
-            shiftUpRad = (shift?.first ?: 0.0) * w.turretUnit.radians,
-            shiftRightRad = (shift?.second ?: 0.0) * w.turretUnit.radians,
+            shiftUpRad = (shift?.first ?: 0.0) * w.turretScale.radians,
+            shiftRightRad = (shift?.second ?: 0.0) * w.turretScale.radians,
         )
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.text.SpanStyle
@@ -52,7 +53,7 @@ class BracketHold(val x: Double, val hold: String, val wind: String, val strong:
  * Hold positions are in reticle units, on the side the reticle shows them, as in the reticle view above.
  */
 @Composable
-fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: String?) {
+fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: String?, minWidth: Double? = null) {
     val text = rememberTextMeasurer()
     val colors = scopeColors()
     val ink = colors.ink
@@ -66,7 +67,7 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
             val top = labelRoom.toPx()
             val stripH = size.height - top
             val pad = 12.dp.toPx()
-            val (a, b) = window(reticle, holds.map { it.x })
+            val (a, b) = window(reticle, holds.map { it.x }, minWidth)
             val px = (size.width - 2 * pad) / (b - a)
             fun sx(v: Double) = (pad + (v - a) * px).toFloat()
             val cy = top + stripH * 0.45f
@@ -79,7 +80,11 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                     val r = sx(max(holds[0].x, holds[1].x))
                     drawRect(spread.copy(alpha = 0.3f), Offset(l, cy - 28.dp.toPx()), Size(r - l, 56.dp.toPx()))
                 }
-                reticle.marks.forEach { m ->
+                // No windage marks to hold on (a diopter, or a red dot / holo whose dots sit on the vertical only and
+                // whose centre is far above the hold): a fine line marks the centre the holds are counted from.
+                val marks = if (reticle.sight.collimator) emptyList() else reticle.marks
+                if (marks.isEmpty()) drawLine(ink, Offset(sx(0.0), top), Offset(sx(0.0), size.height - 26.dp.toPx()), 1.5.dp.toPx())
+                marks.forEach { m ->
                     when (m) {
                         is Mark.Line -> drawLine(
                             ink, Offset(sx(m.x1), sy(m.y1)), Offset(sx(m.x2), sy(m.y2)),
@@ -92,6 +97,10 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                         )
                         is Mark.Dot -> drawCircle(ink, max((m.r * px).toFloat(), 2.dp.toPx()), Offset(sx(m.x), sy(m.y)))
                         is Mark.Label -> centred(text, m.text, Offset(sx(m.x), sy(m.y)), ink, 11)
+                        is Mark.Ring -> drawCircle(
+                            ink, (m.r * px).toFloat(), Offset(sx(m.x), sy(m.y)),
+                            style = Stroke(max((m.width * px).toFloat(), 1.5.dp.toPx())),
+                        )
                     }
                 }
                 // Scale numbers along the bottom of the strip, so the zoom is readable on any reticle.
@@ -131,32 +140,21 @@ fun WindBracketView(reticle: Reticle, holds: List<BracketHold>, spreadText: Stri
                 drawText(layout, topLeft = Offset(left, top - layout.size.height - 4.dp.toPx()))
             }
         }
-        if (spreadText != null) {
-            Box(Modifier.padding(top = 8.dp)) {
-                Surface(shape = RoundedCornerShape(50), color = spread, contentColor = colors.onBracketSpread) {
-                    Text(
-                        spreadText,
-                        Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-        }
+        if (spreadText != null) SpreadPill(spreadText)
     }
 }
 
 /**
  * The stretch of the horizontal stem to show, in reticle units: the centre of the cross, always there for
- * reference, and both holds, with some margin.
+ * reference, and both holds, with some margin; at least [width] units across (1.5 mrad when null).
  */
-private fun window(reticle: Reticle, xs: List<Double>): Pair<Double, Double> {
+private fun window(reticle: Reticle, xs: List<Double>, width: Double?): Pair<Double, Double> {
     val mrad = AngularUnit.MRAD.radians / reticle.unit.radians
     var a = min(xs.minOrNull() ?: 0.0, 0.0)
     var b = max(xs.maxOrNull() ?: 0.0, 0.0)
-    val margin = max((b - a) * 0.2, 0.3 * mrad)
+    val margin = max((b - a) * 0.2, if (width != null) width / 5 else 0.3 * mrad)
     a -= margin; b += margin
-    val minWidth = 1.5 * mrad
+    val minWidth = width ?: (1.5 * mrad)
     if (b - a < minWidth) {
         val grow = (minWidth - (b - a)) / 2
         a -= grow; b += grow
@@ -172,4 +170,20 @@ private fun number(v: Double): String {
 private fun DrawScope.centred(measurer: TextMeasurer, s: String, center: Offset, color: Color, sizeSp: Int) {
     val layout = measurer.measure(s, TextStyle(fontSize = sizeSp.sp, color = color))
     drawText(layout, topLeft = center - Offset(layout.size.width / 2f, layout.size.height / 2f))
+}
+
+/** The orange pill under a wind bracket: how far apart the two holds are. */
+@Composable
+internal fun SpreadPill(text: String) {
+    val colors = scopeColors()
+    Box(Modifier.padding(top = 8.dp)) {
+        Surface(shape = RoundedCornerShape(50), color = colors.bracketSpread, contentColor = colors.onBracketSpread) {
+            Text(
+                text,
+                Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        }
+    }
 }

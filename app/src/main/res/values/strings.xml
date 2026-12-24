@@ -69,7 +69,7 @@
     <!-- Rifle editor -->
     <string name="title_new_rifle">New rifle</string>
     <string name="section_rifle">Rifle</string>
-    <string name="section_scope_mount">Scope and mount</string>
+    <string name="section_scope_mount">Sight and mount</string>
     <string name="section_zero">Zero</string>
     <string name="label_name">Name</string>
     <string name="label_caliber">Caliber</string>
@@ -277,6 +277,58 @@
     <string name="table_legend">Drop and drift in cm: where the bullet goes. Corrections in %1$s: up unless marked ↓, R/L right/left. One click = %2$s %1$s.</string>
 
     <!-- Reticle -->
+    <string name="sight_scope">Scope</string>
+    <string name="sight_red_dot">Red dot</string>
+    <string name="sight_holographic">Holo</string>
+    <string name="sight_diopter">Diopter</string>
+    <string name="label_sight_name">Sight name</string>
+    <string name="label_sight_height_open">Sight above bore axis</string>
+    <string name="label_click_at">at</string>
+    <string name="label_eye_to_peep">Eye to rear aperture</string>
+    <string name="label_peep_to_ring">Rear aperture to ring</string>
+    <string name="label_peep">Rear aperture</string>
+    <string name="label_ring_inner">Ring inside</string>
+    <string name="label_ring_outer">Ring outside</string>
+    <string name="label_tunnel">Front tunnel</string>
+    <string name="label_peep_from">Rear aperture</string>
+    <string name="label_range_to">to</string>
+    <string name="ring_fixed">Fixed</string>
+    <string name="ring_iris">Iris</string>
+    <string name="label_position_name">Name</string>
+    <string name="label_distance_short">Distance</string>
+    <string name="label_ring">Ring</string>
+    <string name="geometry_ring">Ring: %1$s – %2$s mm</string>
+    <string name="geometry_value">%1$s: %2$s mm</string>
+    <string name="geometry_value_position">%1$s: %2$s mm · %3$s</string>
+    <string name="action_unlock_range">Go past the sight\'s range</string>
+    <string name="title_sight_geometry">Sight geometry</string>
+    <string name="action_sight_geometry">Sight geometry</string>
+    <string name="action_done">Done</string>
+    <string name="diopter_clicks_per_ring">Clicks per ring: %1$s on the 10 m, %2$s on the 50 m, %3$s on the 300 m ISSF target.</string>
+    <string name="reticle_dot_1">Dot, 1 MOA</string>
+    <string name="reticle_dot_2">Dot, 2 MOA</string>
+    <string name="reticle_dot_3">Dot, 3 MOA</string>
+    <string name="reticle_circle_dot">Circle dot, 65 + 2 MOA</string>
+    <string name="reticle_holo_dot">1-Reticle</string>
+    <string name="reticle_holo_ring_dot">0-Reticle</string>
+    <string name="reticle_holo_ring_two_dots">2-Reticle</string>
+    <string name="reticle_holo_ring_four_dots">4-Reticle</string>
+    <string name="reticle_ebr_cqb">EBR-CQB</string>
+    <string name="reticle_holo_dcr">DCR</string>
+    <string name="label_issf_target">ISSF target</string>
+    <string name="label_diopter_hold">Hold</string>
+    <string name="diopter_hold_black">Black in ring</string>
+    <string name="diopter_hold_peep">Ring in aperture</string>
+    <string name="issf_target_10m">10 m</string>
+    <string name="issf_target_50m">50 m</string>
+    <string name="issf_target_300m">300 m</string>
+    <string name="diopter_click_ring">1 click = %1$s mm at %2$d m · %3$s clicks per ring</string>
+    <string name="diopter_shot">Black centred: %1$s · %2$s</string>
+    <string name="rings_high">%1$s rings high</string>
+    <string name="rings_low">%1$s rings low</string>
+    <string name="rings_right">%1$s right</string>
+    <string name="rings_left">%1$s left</string>
+    <string name="rings_centre">centred</string>
     <string name="reticle_mrad_hash">Hash, 0.2 MRAD</string>
     <string name="reticle_mrad_tree">Tree, MRAD</string>
     <string name="reticle_mil_dot">Mil-Dot</string>
@@ -300,6 +352,7 @@
     <string name="advice_dial">dial %1$s %2$s %3$s</string>
     <string name="advice_hold">hold %1$s %2$s %3$s</string>
     <string name="or_dial">Or dial %1$s %2$s %5$s, %3$s %4$s %5$s</string>
+    <string name="hold_outside_window">Hold point is outside the window.</string>
     <string name="hold_outside_reticle">Hold point is outside the reticle: dial the turrets.</string>
     <string name="above_center">above center</string>
     <string name="below_center">below center</string>
@@ -764,4 +817,7 @@
     <string name="offline_empty">No regions on this phone. The map works online without them.</string>
     <string name="offline_index_failed">Could not load the regions: %1$s</string>
     <string name="offline_stealth">Stealth mode: downloads are off, downloaded regions work.</string>
+    <string name="bracket_show_black">Black centred</string>
+    <string name="bracket_show_light">Light wind</string>
+    <string name="bracket_show_strong">Strong wind</string>
 </resources>
