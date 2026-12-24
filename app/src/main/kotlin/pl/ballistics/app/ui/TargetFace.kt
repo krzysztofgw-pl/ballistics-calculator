@@ -356,8 +356,11 @@ private val INSERT_HOLES = 2.8..8.0
 /** How thick (one side, mm) ready-made rings are: 1.0 to 1.4 mm in 0.1 mm steps (Krzysiek). */
 private val INSERT_WIDTH = 1.0..1.4
 
-/** How far a finger must go past a stop before the value moves on: the slider's play, as a share of its length. */
-private const val PLAY = 0.04
+/**
+ * How much a stop holds the finger, in steps of its slider: leaving a stop takes a little more than one step's
+ * movement, not a jump onto it from afar (Krzysiek: from 3.3 you don't fall into 4.0; 3.9 and 4.1 just take a bit more).
+ */
+private const val PLAY = 0.75
 
 /** [raw] held on the nearest of [stops] while within [play] of it (Krzysiek: some play, not a lock). */
 private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
@@ -391,7 +394,7 @@ private fun RingSlider(
         iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
         else -> holeRange.start..holeRange.endInclusive + thick
     }
-    val play = (r.endInclusive - r.start) * PLAY
+    val play = 0.1 * PLAY
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
@@ -456,7 +459,7 @@ private fun GeometrySlider(
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     val r = if (locked) range else fullRange
-    val play = (r.endInclusive - r.start).coerceAtLeast(step) * PLAY
+    val play = step * PLAY
     // The rifle's positions always stop the finger briefly; the range's ends do once unlocked, as the way past them.
     val stops = snaps.map { it.first } + if (lockable && !locked) listOf(range.start, range.endInclusive) else emptyList()
     val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
