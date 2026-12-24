@@ -1054,6 +1054,8 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
         val p = a.point
         val pointText = stringResource(R.string.spin_drift_point)
         val driftCm = drift.map { it.rangeM to abs(it.spinDriftM) * 100 }
+        // Under 1 cm in mm (Krzysiek), above it in cm to a tenth.
+        fun driftText(cm: Double) = if (cm < 0.95) "${(cm * 10).roundToInt()} mm" else "${cm.fmt(1)} cm"
         val series = drift.map { it.rangeM to abs(corr(it)) }
         LineChart(
             title = stringResource(R.string.chart_spin_drift, unit.label),
@@ -1067,14 +1069,14 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
                 ChartPoint(
                     p.rangeM, abs(corr(p)), chartColors[0],
                     AnnotatedString("${held(corr(p))} ${unit.label}"),
-                    stringResource(R.string.spin_drift_point, (abs(p.spinDriftM) * 100).fmt(1), p.rangeM.roundToInt()),
+                    stringResource(R.string.spin_drift_point, driftText(abs(p.spinDriftM) * 100), p.rangeM.roundToInt()),
                 ),
             ),
             readout = { x ->
                 listOfNotNull(series.valueAt(x)?.let { v ->
                     ChartPoint(
                         x, v, chartColors[0], AnnotatedString("${held(v * sign(corr(p)))} ${unit.label}"),
-                        pointText.format((driftCm.valueAt(x) ?: 0.0).fmt(1), x.roundToInt()),
+                        pointText.format(driftText(driftCm.valueAt(x) ?: 0.0), x.roundToInt()),
                     )
                 })
             },

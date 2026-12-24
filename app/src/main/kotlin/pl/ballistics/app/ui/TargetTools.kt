@@ -89,6 +89,9 @@ private fun inArc(deg: Double, from: Double, to: Double): Boolean {
 private fun Double.f(decimals: Int) = "%.${decimals}f".format(this)
 private fun cm(m: Double) = (m * 100).roundToInt().toString()
 
+/** A distance on the target with its unit: under 1 cm in whole mm, otherwise in whole cm (Krzysiek). */
+internal fun targetLength(m: Double): String = abs(m).let { if (it < 0.0095) "${(it * 1000).roundToInt()} mm" else "${cm(it)} cm" }
+
 /**
  * Wind bracket, range error, temperature, hit probability, ranging with the reticle, shooting through an opening and BC
  * truing, at the chosen distance.
@@ -140,7 +143,7 @@ fun TargetTools(
                 add(BracketHold(x(b.minRad), side(b.minRad), "", strong = false))
                 if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
-            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
+            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, targetLength(spread * analysis.point.rangeM))
             val pill = if (holds.size == 2) spreadText else null
             if (diopterFace != null) {
                 // Through a diopter: the black held in the ring (Krzysiek); a correction R lands the shot left, so the black goes left.
@@ -218,7 +221,7 @@ fun TargetTools(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text("${cm(abs(m.missM))} cm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(targetLength(m.missM), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
             if (ChartKind.RANGE_ERROR in charts && analysis.rangeCurve.size > 1) {
