@@ -347,6 +347,12 @@ internal fun DiopterGeometryFields(
     }
 }
 
+/**
+ * Holes front sight rings are made in: AHG's rings run 3.0 to 5.0 mm in 0.1 mm steps (1.1 to 1.3 mm wide); the slider
+ * for a plain insert, locked, keeps to them and to the insert's width (Krzysiek: "a sensible adjustment").
+ */
+private val INSERT_HOLES = 3.0..5.0
+
 /** How far a finger must go past a stop before the value moves on: the slider's play, as a share of its length. */
 private const val PLAY = 0.04
 
@@ -357,7 +363,7 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
 /**
  * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
  * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
- * [fullRange], so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * the holes rings are sold in ([INSERT_HOLES]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
  * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
@@ -376,8 +382,12 @@ private fun RingSlider(
     val holeRange = if (iris) {
         val from = maxOf(innerRange.start, outerRange.start - thick)
         from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
-    } else fullRange.start..maxOf(fullRange.start, fullRange.endInclusive - thick)
-    val r = if (locked && iris) minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1) else fullRange
+    } else minOf(INSERT_HOLES.start, inner)..maxOf(INSERT_HOLES.endInclusive, inner)
+    val r = when {
+        !locked -> fullRange
+        iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
+        else -> holeRange.start..holeRange.endInclusive + thick
+    }
     val play = (r.endInclusive - r.start) * PLAY
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
