@@ -348,10 +348,10 @@ internal fun DiopterGeometryFields(
 }
 
 /**
- * Holes front sight rings are made in: AHG's rings run 3.0 to 5.0 mm in 0.1 mm steps (1.1 to 1.3 mm wide); the slider
- * for a plain insert, locked, keeps to them and to the insert's width (Krzysiek: "a sensible adjustment").
+ * Holes front sight rings are made in: AHG's single rings run 2.8 to 8.0 mm in 0.1 mm steps (Krzysiek, from
+ * shootingequipment.de); the slider for a plain insert, locked, keeps to them and to the insert's width.
  */
-private val INSERT_HOLES = 3.0..5.0
+private val INSERT_HOLES = 2.8..8.0
 
 /** How far a finger must go past a stop before the value moves on: the slider's play, as a share of its length. */
 private const val PLAY = 0.04
