@@ -305,12 +305,15 @@ internal fun DiopterGeometryFields(
 ) {
     var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.WeaponProfile?>(null) }
     val weapon = draft ?: saved
+    // After the finger lifts, the saved value stays shown until the rifle comes back with it (the screen takes the
+    // rifle from the next solution, a moment later); dropping it at once flashed the old value up (Krzysiek).
+    var committed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(saved) {
+        if (committed) { committed = false; draft = null; onPreview(null) }
+    }
     fun edit(done: Boolean, change: (pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) {
-        if (done) {
-            onUpdateWeapon(change); draft = null; onPreview(null)
-        } else {
-            draft = change(weapon); onPreview(draft)
-        }
+        draft = change(weapon); onPreview(draft)
+        if (done) { committed = true; onUpdateWeapon(change) }
     }
     val g = weapon.diopterGeometry
     val stopsFrom = saved.diopterGeometry
@@ -335,9 +338,10 @@ internal fun DiopterGeometryFields(
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
         ) { v, done -> edit(done) { it.copy(peepMm = fmtMm(v, if (done) 2 else 3)) } }
         // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
+        // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer, done ->
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris) { inner, outer, done ->
             edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
@@ -351,9 +355,10 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
     stops.minByOrNull { abs(it - raw) }?.takeIf { abs(it - raw) < play } ?: raw
 
 /**
- * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), each thumb moves
- * smoothly inside its own range from the rifle ([innerRange], [outerRange]; a fixed insert's range is its one value);
- * unlocked, both run over [fullRange] and stop for a moment at those ranges' ends.
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
+ * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
+ * [fullRange], so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
 private fun RingSlider(
@@ -362,12 +367,17 @@ private fun RingSlider(
     innerRange: ClosedFloatingPointRange<Double>,
     outerRange: ClosedFloatingPointRange<Double>,
     fullRange: ClosedFloatingPointRange<Double>,
+    iris: Boolean,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-    val lo = minOf(innerRange.start, outerRange.start)
-    val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
-    val r = if (locked) lo..hi else fullRange
+    val thick = (outer - inner).coerceAtLeast(0.0)
+    // Locked, where the hole may go so that the ring of this thickness stays in its ranges.
+    val holeRange = if (iris) {
+        val from = maxOf(innerRange.start, outerRange.start - thick)
+        from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
+    } else fullRange.start..maxOf(fullRange.start, fullRange.endInclusive - thick)
+    val r = if (locked && iris) minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1) else fullRange
     val play = (r.endInclusive - r.start) * PLAY
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
@@ -377,15 +387,21 @@ private fun RingSlider(
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
-                // Locked, each thumb moves freely inside its own range; unlocked, it runs the whole way and stops briefly at those ends.
-                var a = if (locked) v.start.toDouble() else detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
-                var b = if (locked) v.endInclusive.toDouble() else detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
-                if (locked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
-                onChange(a, maxOf(a, b), false)
+                if (locked) {
+                    // The thumb that moved takes the other along at the same distance.
+                    val hole = if (abs(v.start - inner) >= abs(v.endInclusive - outer)) v.start.toDouble() else v.endInclusive - thick
+                    val a = hole.coerceIn(holeRange)
+                    onChange(a, a + thick, false)
+                } else {
+                    val a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
+                    val b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
+                    onChange(a, maxOf(a, b), false)
+                }
             },
             onValueChangeFinished = {
                 val a = Math.round(inner * 10) / 10.0
-                onChange(a, maxOf(a, Math.round(outer * 10) / 10.0), true)
+                val b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                onChange(a, maxOf(a, b), true)
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
