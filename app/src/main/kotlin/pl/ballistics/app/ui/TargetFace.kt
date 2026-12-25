@@ -118,17 +118,9 @@ internal fun SightPictureView(
         val c = if (inPeep && shot != null) view + off(shot.rightMm, shot.upMm) else view
 
         // The rear sight's square body, with the turrets standing on it (Krzysiek); the aperture is round inside it.
-        // Its outline is out of focus, being right in front of the eye (Krzysiek): soft edges, not a hard line.
+        // Its outer edge is sharp, to sit cleanly against the turrets (Krzysiek); only the round window is soft.
         val blur = 6.dp.toPx()
-        val steps = 6
-        for (i in 0 until steps) {
-            val inset = blur * i / steps
-            drawRoundRect(
-                colors.rim.copy(alpha = colors.rim.alpha * (i + 1) / steps),
-                Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
-                CornerRadius(12.dp.toPx() + blur - inset),
-            )
-        }
+        drawRoundRect(colors.rim, Offset.Zero, size, CornerRadius(12.dp.toPx()))
         val lens = Path().apply { addOval(Rect(view, lensR)) }
         clipPath(lens) {
             drawRect(colors.tunnel)
