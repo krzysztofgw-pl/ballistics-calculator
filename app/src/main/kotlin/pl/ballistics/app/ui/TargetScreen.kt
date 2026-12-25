@@ -100,6 +100,7 @@ import pl.ballistics.app.lead
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.ChartKind
+import pl.ballistics.app.data.TargetShape
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.Correction
 import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
@@ -203,7 +204,11 @@ fun TargetScreen(
         windMinMps = conditions.windMinMps.toNumber()?.takeIf { it >= 0 },
         windMaxMps = conditions.windMaxMps.toNumber()?.takeIf { it >= 0 },
         widthM = (conditions.targetWidthCm.toNumber()?.takeIf { it > 0 } ?: 50.0) / 100,
-        heightM = (conditions.targetHeightCm.toNumber()?.takeIf { it > 0 } ?: 50.0) / 100,
+        heightM = (
+            (if (conditions.targetShape == TargetShape.CIRCLE) conditions.targetWidthCm else conditions.targetHeightCm)
+                .toNumber()?.takeIf { it > 0 } ?: 50.0
+            ) / 100,
+        shape = conditions.targetShape,
         velocitySdMps = result.ammo.velocitySd.toNumber()?.takeIf { it >= 0 } ?: TargetInputs.DEFAULT_VELOCITY_SD,
         windSdMps = conditions.windUncertaintyMps.toNumber()?.takeIf { it >= 0 } ?: 1.0,
         rangeSdM = conditions.rangeUncertaintyM.toNumber()?.takeIf { it >= 0 } ?: 5.0,

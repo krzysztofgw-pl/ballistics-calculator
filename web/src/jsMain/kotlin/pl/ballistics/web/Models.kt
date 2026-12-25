@@ -160,6 +160,8 @@ data class Conditions(
     val targetDirectionDeg: String = "90",
     val targetWidthCm: String = "50",
     val targetHeightCm: String = "50",
+    /** Android's target shape (RECTANGLE / DIAMOND / CIRCLE), kept so a save here does not drop it. */
+    val targetShape: String = "RECTANGLE",
     val windMinMps: String = "",
     val windMaxMps: String = "",
     val windUncertaintyMps: String = "1",
@@ -183,6 +185,7 @@ data class SavedTarget(
     val directionDeg: String = "90",
     val widthCm: String = "50",
     val heightCm: String = "50",
+    val shape: String = "RECTANGLE",
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

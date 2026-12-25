@@ -1,6 +1,7 @@
 package pl.ballistics.app
 
 import pl.ballistics.app.data.ChartKind
+import pl.ballistics.app.data.TargetShape
 import pl.ballistics.core.Ammunition
 import pl.ballistics.core.Atmosphere
 import pl.ballistics.core.BallisticCoefficient
@@ -102,4 +103,19 @@ class TargetAnalysisTest {
         assertTrue(a.rangeCurve.isEmpty())
         assertEquals(null, a.bracketSweep)
     }
+
+    @Test
+    fun hitChanceByShape() {
+        val sd = 0.1
+        // Round spread on a circle: 1 − exp(−R²/2σ²).
+        val circle = TargetAnalysis.hitOn(TargetShape.CIRCLE, 0.3, 0.3, sd, sd)
+        assertEquals(1 - Math.exp(-0.15 * 0.15 / (2 * sd * sd)), circle, 1e-4)
+        val rect = TargetAnalysis.hitOn(TargetShape.RECTANGLE, 0.3, 0.3, sd, sd)
+        val diamond = TargetAnalysis.hitOn(TargetShape.DIAMOND, 0.3, 0.3, sd, sd)
+        // The diamond fits in the circle, the circle in the square.
+        assertTrue(diamond < circle && circle < rect, "diamond $diamond circle $circle rect $rect")
+        // A tiny spread hits any shape.
+        assertEquals(1.0, TargetAnalysis.hitOn(TargetShape.DIAMOND, 0.3, 0.2, 1e-4, 1e-4), 1e-6)
+    }
 }
+
