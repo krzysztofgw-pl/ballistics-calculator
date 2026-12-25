@@ -327,6 +327,8 @@ data class Conditions(
     val targetDirectionDeg: String = "90",
     val targetWidthCm: String = "50",
     val targetHeightCm: String = "50",
+    /** For the hit probability; a circle's diameter is [targetWidthCm]. */
+    val targetShape: TargetShape = TargetShape.RECTANGLE,
     /** Lightest and strongest wind expected; the forecast fills them in. Blank means not given. */
     val windMinMps: String = "",
     val windMaxMps: String = "",
@@ -350,17 +352,18 @@ data class Conditions(
         val d = Conditions()
         return copy(
             targetRangeM = d.targetRangeM, targetMoving = d.targetMoving, targetSpeedMps = d.targetSpeedMps, targetDirectionDeg = d.targetDirectionDeg,
-            targetWidthCm = d.targetWidthCm, targetHeightCm = d.targetHeightCm, windMinMps = d.windMinMps,
+            targetWidthCm = d.targetWidthCm, targetHeightCm = d.targetHeightCm, targetShape = d.targetShape, windMinMps = d.windMinMps,
             windMaxMps = d.windMaxMps, windFromMinDeg = d.windFromMinDeg, windFromMaxDeg = d.windFromMaxDeg, windUncertaintyMps = d.windUncertaintyMps, rangeUncertaintyM = d.rangeUncertaintyM,
             openingDistanceM = d.openingDistanceM, openingWidthCm = d.openingWidthCm, openingHeightCm = d.openingHeightCm,
             openingMarginCm = d.openingMarginCm,
         )
     }
 
-    /** The conditions with [t]'s distance, angles, motion and size. */
+    /** The conditions with [t]'s distance, angles, motion, size and shape. */
     fun withTarget(t: SavedTarget) = copy(
         targetRangeM = t.rangeM, lookAngleDeg = t.lookAngleDeg, azimuthDeg = t.azimuthDeg,
         targetMoving = t.moving, targetSpeedMps = t.speedMps, targetDirectionDeg = t.directionDeg, targetWidthCm = t.widthCm, targetHeightCm = t.heightCm,
+        targetShape = t.shape,
     )
 }
 
@@ -377,12 +380,21 @@ data class SavedTarget(
     val directionDeg: String = "90",
     val widthCm: String = "50",
     val heightCm: String = "50",
+    val shape: TargetShape = TargetShape.RECTANGLE,
 ) {
     /** This target with the values currently set in [c]. */
     fun from(c: Conditions) = copy(
         rangeM = c.targetRangeM, lookAngleDeg = c.lookAngleDeg, azimuthDeg = c.azimuthDeg,
         moving = c.targetMoving, speedMps = c.targetSpeedMps, directionDeg = c.targetDirectionDeg, widthCm = c.targetWidthCm, heightCm = c.targetHeightCm,
+        shape = c.targetShape,
     )
+}
+
+/** Shape of the target the hit probability is worked out for; unknown values from newer versions read as a rectangle. */
+enum class TargetShape(@StringRes val label: Int) {
+    RECTANGLE(R.string.shape_rectangle),
+    DIAMOND(R.string.shape_diamond),
+    CIRCLE(R.string.shape_circle),
 }
 
 enum class ThemeMode(@StringRes val label: Int) {
