@@ -1,8 +1,10 @@
 package pl.ballistics.app
 
 import pl.ballistics.app.data.ChartKind
+import pl.ballistics.app.data.TargetShape
 import pl.ballistics.core.TrajectoryPoint
 import pl.ballistics.core.Wind
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -17,6 +19,8 @@ data class TargetInputs(
     val windMaxMps: Double? = null,
     val widthM: Double = 0.5,
     val heightM: Double = 0.5,
+    /** A circle's diameter is [widthM] (and [heightM] then the same). */
+    val shape: TargetShape = TargetShape.RECTANGLE,
     val velocitySdMps: Double = DEFAULT_VELOCITY_SD,
     val windSdMps: Double = 1.0,
     val rangeSdM: Double = 5.0,
@@ -107,6 +111,8 @@ data class TargetAnalysis(
         val TEMPERATURE_STEPS = listOf(-10.0, 0.0, 10.0)
         val RANGE_CURVE = (-10..10).map { it * 5.0 }
         const val HIT_SAMPLES = 16
+        /** Strips (even) a diamond or circle target is summed over for the hit chance. */
+        const val HIT_STRIPS = 200
         /** Point spacing of the trajectories the sweeps by distance read from. */
         const val SWEEP_STEP_M = 1.0
         /** Distance error, muzzle velocity change and crosswind the hit spread is worked out from, by finite differences. */
@@ -254,7 +260,7 @@ data class TargetAnalysis(
             val sv = sqrt(fromVelocity * fromVelocity + fromRange * fromRange + fromRifle * fromRifle)
             val sh = hypot(fromWind, fromRifle)
             return HitChance(
-                probability = within(inputs.heightM / 2, sv) * within(inputs.widthM / 2, sh),
+                probability = hitOn(inputs.shape, inputs.widthM, inputs.heightM, sh, sv),
                 verticalSdM = sv, horizontalSdM = sh,
                 fromVelocityM = fromVelocity, fromRangeM = fromRange, fromWindM = fromWind, fromRifleM = fromRifle,
             )
@@ -274,6 +280,33 @@ data class TargetAnalysis(
         }
 
         /** Probability that a normal error with standard deviation [sd] stays within ±[half]. */
+        /**
+         * Chance that a shot with spread [sdX] across and [sdY] up and down (1 σ, centred on the target) lands on it.
+         * A rectangle splits into the two axes; a diamond and a circle are summed over thin vertical strips.
+         */
+        internal fun hitOn(shape: TargetShape, widthM: Double, heightM: Double, sdX: Double, sdY: Double): Double {
+            val a = widthM / 2
+            val b = heightM / 2
+            // The half height of the shape at x from its centre.
+            val halfAt: (Double) -> Double = when (shape) {
+                TargetShape.RECTANGLE -> return within(b, sdY) * within(a, sdX)
+                TargetShape.DIAMOND -> { x -> b * (1 - abs(x) / a) }
+                TargetShape.CIRCLE -> { x -> sqrt((a * a - x * x).coerceAtLeast(0.0)) }
+            }
+            if (a <= 0) return 0.0
+            if (sdX <= 0) return within(halfAt(0.0), sdY)
+            // Simpson's rule across the width, weighted by the spread across.
+            val n = HIT_STRIPS
+            val h = 2 * a / n
+            var sum = 0.0
+            for (i in 0..n) {
+                val x = -a + i * h
+                val f = exp(-x * x / (2 * sdX * sdX)) * within(halfAt(x), sdY)
+                sum += f * when (i) { 0, n -> 1.0; else -> if (i % 2 == 1) 4.0 else 2.0 }
+            }
+            return (sum * h / 3 / (sdX * sqrt(2 * PI))).coerceIn(0.0, 1.0)
+        }
+
         private fun within(half: Double, sd: Double): Double = if (sd <= 0) 1.0 else erf(half / (sd * sqrt(2.0)))
 
         /** Abramowitz and Stegun 7.1.26; error below 1.5e-7. */
