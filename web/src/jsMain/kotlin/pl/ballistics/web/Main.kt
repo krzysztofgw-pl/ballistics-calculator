@@ -38,6 +38,7 @@ object App {
         content = root.el("main", "content")
         tabs = root.el("nav", "tabs glass")
         applyTheme()
+        BulletLibrary.start()
         showTab(tab)
         registerServiceWorker()
     }
@@ -67,8 +68,8 @@ object App {
     /** Back to the tab that was open before an editor or the settings. */
     fun closeEditor() = showTab(tab)
 
-    /** Opens a full-screen editor over the tabs; [back] returns from it. */
-    fun openEditor(name: String, render: (HTMLElement) -> Unit) = open(name, back = { closeEditor() }, render = render)
+    /** Opens a full-screen editor over the tabs; its back button returns to the tab, or does [back]. */
+    fun openEditor(name: String, back: () -> Unit = { closeEditor() }, render: (HTMLElement) -> Unit) = open(name, back = back, render = render)
 
     private fun open(name: String, back: (() -> Unit)?, render: (HTMLElement) -> Unit) {
         Store.clearListeners()
