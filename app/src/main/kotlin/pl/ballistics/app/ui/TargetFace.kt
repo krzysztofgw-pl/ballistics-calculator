@@ -346,13 +346,13 @@ private val INSERT_HOLES = 2.8..8.0
 private val INSERT_HOLES_M22 = 2.8..10.0
 
 /**
- * The widest a ring's outer edge may be in an M18 tunnel, locked or not: AHG's biggest single ring, an 8.0 mm hole
- * at 1.4 mm (Krzysiek's AHG data; Centra's High End Circle tops out lower in M18, 7.5 mm at 1.4 = 10.3 mm).
+ * The widest a ring's outer edge may be in an M18 tunnel, locked or not: Centra's High End Circle at its biggest in
+ * M18, a 7.5 mm hole at 1.4 mm (Krzysiek).
  */
-private const val RING_OUTER_MAX_M18 = 10.8
+private const val RING_OUTER_MAX_M18 = 10.3
 
-/** The same for M22: MEC's High End Circle at its biggest, a 10.0 mm hole at 1.2 mm (Krzysiek). */
-private const val RING_OUTER_MAX_M22 = 12.4
+/** The same for M22: MEC's High End Circle at its biggest, a 10.0 mm hole at 1.4 mm (Krzysiek). */
+private const val RING_OUTER_MAX_M22 = 12.8
 
 /**
  * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
