@@ -1,5 +1,6 @@
 package pl.ballistics.app
 
+import pl.ballistics.core.Setup
 import androidx.annotation.StringRes
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.Conditions

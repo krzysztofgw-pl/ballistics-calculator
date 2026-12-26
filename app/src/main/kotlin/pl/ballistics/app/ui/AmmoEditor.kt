@@ -1,5 +1,6 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TargetInputs
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
@@ -31,7 +32,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import pl.ballistics.app.R
-import pl.ballistics.app.TargetInputs
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.Bullet

@@ -1,5 +1,8 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TargetAnalysis
+import pl.ballistics.core.TargetInputs
+import pl.ballistics.core.rangeFromSize
 import pl.ballistics.app.data.label
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
@@ -54,14 +57,11 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import pl.ballistics.app.CalcResult
 import pl.ballistics.app.R
-import pl.ballistics.app.TargetAnalysis
-import pl.ballistics.app.TargetInputs
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.TargetShape
-import pl.ballistics.app.rangeFromSize
 import pl.ballistics.core.Reticle
 import pl.ballistics.app.toNumber
 import kotlin.math.abs

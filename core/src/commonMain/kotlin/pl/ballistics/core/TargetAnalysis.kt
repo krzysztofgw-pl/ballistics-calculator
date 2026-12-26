@@ -1,9 +1,5 @@
-package pl.ballistics.app
+package pl.ballistics.core
 
-import pl.ballistics.app.data.ChartKind
-import pl.ballistics.app.data.TargetShape
-import pl.ballistics.core.TrajectoryPoint
-import pl.ballistics.core.Wind
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -133,7 +129,7 @@ data class TargetAnalysis(
             }
             val tolerance = RangeTolerance(misses, edge(misses.filter { it.errorM < 0 }, inputs.heightM), edge(misses.filter { it.errorM > 0 }, inputs.heightM))
 
-            val windFrom = setup.conditions.winds.firstOrNull()?.takeIf { it.speedMps > 0 }?.fromRad?.let { Math.toDegrees(it) } ?: 90.0
+            val windFrom = setup.conditions.winds.firstOrNull()?.takeIf { it.speedMps > 0 }?.fromRad?.let { (it * 180 / PI) } ?: 90.0
             val bracket = if (inputs.windMinMps != null || inputs.windMaxMps != null) {
                 val now = setup.conditions.winds.firstOrNull()?.speedMps ?: 0.0
                 val lo = inputs.windMinMps ?: now
@@ -163,7 +159,7 @@ data class TargetAnalysis(
             val byAzimuth = if ((ChartKind.AZIMUTH_WINDAGE in charts || ChartKind.AZIMUTH_ELEVATION in charts) && setup.conditions.latitudeRad != null) {
                 fun at(azDeg: Double) = setup.pointAt(
                     rangeM, zeroElevationRad, emptyList(),
-                    conditions = setup.conditions.copy(azimuthRad = Math.toRadians(azDeg)),
+                    conditions = setup.conditions.copy(azimuthRad = (azDeg * PI / 180)),
                 )
                 val north = at(0.0)
                 if (north == null) emptyList()
@@ -284,7 +280,7 @@ data class TargetAnalysis(
          * Chance that a shot with spread [sdX] across and [sdY] up and down (1 σ, centred on the target) lands on it.
          * A rectangle splits into the two axes; a diamond and a circle are summed over thin vertical strips.
          */
-        internal fun hitOn(shape: TargetShape, widthM: Double, heightM: Double, sdX: Double, sdY: Double): Double {
+        fun hitOn(shape: TargetShape, widthM: Double, heightM: Double, sdX: Double, sdY: Double): Double {
             val a = widthM / 2
             val b = heightM / 2
             // The half height of the shape at x from its centre.
@@ -329,8 +325,8 @@ data class Lead(val point: TrajectoryPoint, val leadM: Double) {
  * The bullet meets it where it will be after the time of flight, so the distance is iterated with that time.
  */
 fun Setup.lead(rangeM: Double, zeroElevationRad: Double, speedMps: Double, directionDeg: Double): Lead? {
-    val radial = speedMps * cos(Math.toRadians(directionDeg))
-    val crossing = speedMps * sin(Math.toRadians(directionDeg))
+    val radial = speedMps * cos((directionDeg * PI / 180))
+    val crossing = speedMps * sin((directionDeg * PI / 180))
     var p = pointAt(rangeM, zeroElevationRad) ?: return null
     repeat(3) {
         if (abs(radial) < 1e-3) return@repeat

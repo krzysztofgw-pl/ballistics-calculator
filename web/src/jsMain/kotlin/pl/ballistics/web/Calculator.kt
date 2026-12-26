@@ -38,44 +38,7 @@ sealed interface CalcResult {
     data class Error(val message: String) : CalcResult
 }
 
-/** The parsed solver inputs, kept so a screen can solve the same shot again at another distance. */
-data class Setup(
-    val rifle: Rifle,
-    val ammo: Ammunition,
-    val conditions: ShotConditions,
-    val zeroAtmosphere: Atmosphere,
-    val options: SolverOptions,
-    /** Impact shift (up, right) from a suppressor put on or taken off since zeroing. */
-    val shiftUpRad: Double = 0.0,
-    val shiftRightRad: Double = 0.0,
-) {
-    fun shifted(p: TrajectoryPoint): TrajectoryPoint =
-        if (shiftUpRad == 0.0 && shiftRightRad == 0.0) p
-        else p.copy(dropM = p.dropM + tan(shiftUpRad) * p.rangeM, windageM = p.windageM + tan(shiftRightRad) * p.rangeM)
-
-    /** The point at exactly [rangeM]; [zeroElevationRad] from an earlier solution skips zeroing. */
-    fun pointAt(rangeM: Double, zeroElevationRad: Double): TrajectoryPoint? =
-        Solver(options.copy(maxRangeM = rangeM, stepM = rangeM))
-            .solve(rifle, ammo, conditions, zeroAtmosphere, zeroElevationRad)
-            .points.lastOrNull()?.takeIf { abs(it.rangeM - rangeM) < 1e-6 }?.let(::shifted)
-
-    /** A target moving at [speedMps] in [directionDeg] from the line of fire (0 = away, 90 = to the right). */
-    fun lead(rangeM: Double, zeroElevationRad: Double, speedMps: Double, directionDeg: Double): Lead? {
-        val radial = speedMps * cos(directionDeg * PI / 180)
-        val crossing = speedMps * sin(directionDeg * PI / 180)
-        var p = pointAt(rangeM, zeroElevationRad) ?: return null
-        repeat(3) {
-            if (abs(radial) < 1e-3) return@repeat
-            p = pointAt(rangeM + radial * p.timeS, zeroElevationRad) ?: return null
-        }
-        return Lead(p, crossing * p.timeS)
-    }
-}
-
-/** The impact where a moving target will be, and how far to lead it. */
-data class Lead(val point: TrajectoryPoint, val leadM: Double) {
-    val leadRad: Double get() = atan2(leadM, point.rangeM)
-}
+// Setup (the parsed solver inputs), Lead and the target tools' analysis are shared with Android in core.
 
 private class InputError(message: String) : Exception(message)
 

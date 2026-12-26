@@ -1,5 +1,6 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TargetInputs
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +28,6 @@ import pl.ballistics.app.R
 import pl.ballistics.app.data.label
 import pl.ballistics.app.reticle.familyRes
 import pl.ballistics.app.reticle.nameRes
-import pl.ballistics.app.TargetInputs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.AmmoProfile

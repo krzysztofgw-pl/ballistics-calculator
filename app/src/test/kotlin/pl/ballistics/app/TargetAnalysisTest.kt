@@ -1,5 +1,9 @@
 package pl.ballistics.app
 
+import pl.ballistics.core.Setup
+import pl.ballistics.core.TargetAnalysis
+import pl.ballistics.core.TargetInputs
+import pl.ballistics.core.lead
 import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.TargetShape
 import pl.ballistics.core.Ammunition
