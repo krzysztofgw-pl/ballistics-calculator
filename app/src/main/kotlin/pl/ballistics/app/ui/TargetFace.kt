@@ -347,8 +347,11 @@ internal fun DiopterGeometryFields(
  */
 private val INSERT_HOLES = 2.8..8.0
 
-/** How thick (one side, mm) ready-made rings are: 1.0 to 1.4 mm in 0.1 mm steps (Krzysiek). */
-private val INSERT_WIDTH = 1.0..1.4
+/**
+ * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
+ * gives, (9.0 - 2.8) / 2 = 3.1 mm on AHG's Duo-Iris (Krzysiek).
+ */
+private val INSERT_WIDTH = 1.0..3.1
 
 /**
  * How much a stop holds the finger, in steps of its slider: leaving a stop takes a little more than one step's
@@ -404,7 +407,7 @@ private fun RingSlider(
                 } else {
                     val a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
                     var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
-                    // A ready-made ring is 1.0 to 1.4 mm thick (Krzysiek); an iris's rings are larger and go by its ranges.
+                    // A ring is 1.0 to 3.1 mm thick ([INSERT_WIDTH]); an iris goes by its own ranges.
                     if (!iris) b = b.coerceIn(a + 2 * INSERT_WIDTH.start, a + 2 * INSERT_WIDTH.endInclusive)
                     onChange(a, maxOf(a, b), false)
                 }
