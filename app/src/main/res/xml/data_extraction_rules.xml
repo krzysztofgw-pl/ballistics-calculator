@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: profiles go to cloud backup and to device-to-device transfer. -->
+<!-- Android 12+: rifles, loads and settings (profile.xml) go to cloud backup and device-to-device transfer; conditions and targets (session.xml) stay on the phone. -->
 <data-extraction-rules>
     <cloud-backup>
         <include domain="sharedpref" path="profile.xml" />

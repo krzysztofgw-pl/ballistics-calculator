@@ -2,7 +2,7 @@ package pl.ballistics.app.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertSame
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MergeWithCloudTest {
@@ -20,7 +20,7 @@ class MergeWithCloudTest {
         // A new install holds the sample rifle and was touched after the cloud copy was made.
         val local = AppData.sample().copy(modifiedAt = 5_000)
         val merged = local.mergedWithCloud(cloud, now = 9_000)
-        assertSame(cloud, merged)
+        assertEquals(cloud.copy(conditions = local.conditions), merged)
     }
 
     @Test
@@ -30,7 +30,8 @@ class MergeWithCloudTest {
         val merged = local.mergedWithCloud(cloud, now = 9_000)
         assertEquals(listOf(rifle.id, ownRifle.id), merged.weapons.map { it.id })
         assertEquals(listOf(load.id), merged.ammo.map { it.id })
-        assertEquals(rifle.id, merged.activeWeaponId)
+        // The rifle picked on this phone stays picked.
+        assertEquals(ownRifle.id, merged.activeWeaponId)
         assertEquals(9_000, merged.modifiedAt)
     }
 
@@ -38,7 +39,7 @@ class MergeWithCloudTest {
     fun theCloudWinsForTheSameProfile() {
         val local = AppData(weapons = listOf(rifle.copy(name = "old name")), modifiedAt = 5_000)
         val merged = local.mergedWithCloud(cloud, now = 9_000)
-        assertSame(cloud, merged)
+        assertEquals(cloud, merged)
     }
 
     @Test
@@ -49,5 +50,41 @@ class MergeWithCloudTest {
         assertTrue(merged.weapons.any { it.name == "My .308" })
         // Its load is the untouched sample load, which is dropped, so the rifle loses the link.
         assertTrue(merged.weapons.single { it.name == "My .308" }.ammoId == null)
+    }
+
+    @Test
+    fun conditionsTargetsAndThePickedRifleStayOnThePhone() {
+        val other = WeaponProfile(name = "Tikka T3x")
+        val target = SavedTarget(name = "Gong", rangeM = "420")
+        val local = AppData(
+            weapons = listOf(rifle, other),
+            activeWeaponId = other.id,
+            conditions = Conditions(windSpeed = "4"),
+            targets = listOf(target),
+            activeTargetId = target.id,
+        )
+        val merged = local.mergedWithCloud(cloud.copy(weapons = listOf(rifle, other)), now = 9_000)
+        assertEquals(other.id, merged.activeWeaponId)
+        assertEquals("4", merged.conditions.windSpeed)
+        assertEquals(listOf(target), merged.targets)
+        assertEquals(target.id, merged.activeTargetId)
+    }
+
+    @Test
+    fun theSyncedCopyHoldsNoConditionsOrTargets() {
+        val data = cloud.copy(conditions = Conditions(windSpeed = "4"), targets = listOf(SavedTarget(name = "Gong")))
+        val text = Repository.encodeShared(data)
+        assertFalse(Repository.hasLocalPart(text))
+        assertTrue(Repository.hasLocalPart(Repository.encode(data)))
+        val back = Repository.decode(text)!!
+        assertEquals(data.weapons, back.weapons)
+        assertEquals(Conditions(), back.conditions)
+        assertTrue(back.targets.isEmpty())
+    }
+
+    @Test
+    fun onlyRiflesLoadsAndSettingsCountAsSharedChanges() {
+        assertEquals(cloud.shared(), cloud.copy(conditions = Conditions(windSpeed = "7"), activeWeaponId = null, modifiedAt = 1).shared())
+        assertTrue(cloud.shared() != cloud.copy(ui = UiSettings(keepScreenOn = true)).shared())
     }
 }

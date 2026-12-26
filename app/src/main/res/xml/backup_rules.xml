@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: back up the profiles to the user's Google account. -->
+<!-- Android 11 and older: back up rifles, loads and settings (profile.xml) to the user's Google account; conditions and targets (session.xml) stay on the phone. -->
 <full-backup-content>
     <include domain="sharedpref" path="profile.xml" />
 </full-backup-content>

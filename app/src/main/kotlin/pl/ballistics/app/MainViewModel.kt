@@ -29,6 +29,9 @@ import pl.ballistics.app.data.UiSettings
 import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.app.data.ChronographFiles
 import pl.ballistics.app.data.newId
+import pl.ballistics.app.data.localData
+import pl.ballistics.app.data.shared
+import pl.ballistics.app.data.withLocal
 import pl.ballistics.core.ChronographFormatException
 import pl.ballistics.core.ShotSeries
 
@@ -96,7 +99,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var pushJob: Job? = null
 
     private val cloud = CloudSync(application, ::onRemoteData).also { c ->
-        c.pendingFirstPush = { c.push(_data.value) }
+        c.pendingPush = { c.push(_data.value) }
     }
     val syncState: StateFlow<SyncState> = cloud.state
 
@@ -117,9 +120,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // The range-card target being edited follows what is set on the screens.
             d.copy(targets = d.targets.map { if (it.id == d.activeTargetId) it.from(d.conditions) else it })
         }
-        _data.value = after.copy(modifiedAt = System.currentTimeMillis())
+        if (after == before) return
+        // Only rifles, loads and settings are synced: the conditions and targets change all the time and stay here.
+        val shared = after.shared() != before.shared()
+        _data.value = if (shared) after.copy(modifiedAt = System.currentTimeMillis()) else after
         repository.save(_data.value)
         if (tableInputs(before) != tableInputs(after)) recalculate(debounce = true)
+        if (!shared) return
         pushJob?.cancel()
         pushJob = viewModelScope.launch {
             delay(1500)
@@ -138,13 +145,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _data.value = merged
             repository.save(merged)
             recalculate(debounce = false)
-            if (merged !== remote) cloud.push(merged)
+            if (merged.shared() != remote.shared()) cloud.push(merged)
             return
         }
         when {
             remote.modifiedAt > local.modifiedAt -> {
-                _data.value = remote
-                repository.save(remote)
+                _data.value = remote.withLocal(local.localData())
+                repository.save(_data.value)
                 recalculate(debounce = false)
             }
             remote.modifiedAt < local.modifiedAt -> cloud.push(local)
