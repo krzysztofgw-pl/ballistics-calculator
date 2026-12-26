@@ -231,7 +231,8 @@ code with Android through `core/`. It covers:
   and bullets for handloads from the [community database](https://github.com/krzysztofgw-pl/ballistics-bullets),
   built in and refreshed once a day.
 - **Conditions**, the **DOPE** and the **Target** screen, with the sights: a diopter (clicks, ISSF score, the
-  true-scale sight picture and ring trials) and red dot or holographic reticles.
+  true-scale sight picture and ring trials), red dot or holographic reticles, and scope reticles at true scale
+  with the trajectory dots, the turrets turned by hand and the zoom.
 - **Sync** (Settings): Google sign-in syncs rifles, loads and settings with the Android app through the same
   Firestore document, both ways. The newer copy wins; the first sign-in on a browser merges both sides' rifles
   and loads, as on Android. Conditions and targets stay on the device. Sign-in is a Google redirect (it works from
@@ -240,7 +241,7 @@ code with Android through `core/`. It covers:
   a field a newer app wrote.
 - **Export and import** (Settings): the same file as the Android app's, both ways.
 
-Garmin pressure, the forecast, maps, scope reticle drawing, the Target tools and charts are Android only for now.
+Garmin pressure, the forecast, maps, the Target tools and charts are Android only for now.
 Sync needs the Pages origin allowed in Firebase Authentication (authorized domains) and in the OAuth web client
 (JavaScript origin and redirect URI).
 
