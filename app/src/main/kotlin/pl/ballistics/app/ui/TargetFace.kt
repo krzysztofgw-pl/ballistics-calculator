@@ -118,17 +118,9 @@ internal fun SightPictureView(
         val c = if (inPeep && shot != null) view + off(shot.rightMm, shot.upMm) else view
 
         // The rear sight's square body, with the turrets standing on it (Krzysiek); the aperture is round inside it.
-        // Its outline is out of focus, being right in front of the eye (Krzysiek): soft edges, not a hard line.
+        // Its outer edge is sharp, to sit cleanly against the turrets (Krzysiek); only the round window is soft.
         val blur = 6.dp.toPx()
-        val steps = 6
-        for (i in 0 until steps) {
-            val inset = blur * i / steps
-            drawRoundRect(
-                colors.rim.copy(alpha = colors.rim.alpha * (i + 1) / steps),
-                Offset(inset, inset), Size(size.width - 2 * inset, size.height - 2 * inset),
-                CornerRadius(12.dp.toPx() + blur - inset),
-            )
-        }
+        drawRoundRect(colors.rim, Offset.Zero, size, CornerRadius(12.dp.toPx()))
         val lens = Path().apply { addOval(Rect(view, lensR)) }
         clipPath(lens) {
             drawRect(colors.tunnel)
@@ -276,20 +268,22 @@ internal fun DiopterGeometryBubble(
 
 /** The bubble itself: see-through, rounded, with its tail up towards the button. */
 @Composable
-internal fun GeometryBubbleSurface(alpha: Float = 0.93f, content: @Composable () -> Unit) {
+internal fun GeometryBubbleSurface(alpha: Float = 1f, content: @Composable () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val tail = with(density) { 10.dp.toPx() }
-    val tailX = with(density) { 22.dp.toPx() }
+    // Under the button in the picture's bottom right corner (Krzysiek's pick).
+    val tailFromRight = with(density) { 23.dp.toPx() }
     val color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha)
     androidx.compose.foundation.layout.Box(
         Modifier
             .width(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp)
             .drawBehind {
+                val tailX = size.width - tailFromRight
                 drawPath(Path().apply { moveTo(tailX - tail, tail + 1); lineTo(tailX, 0f); lineTo(tailX + tail, tail + 1); close() }, color)
             }
             .padding(top = 10.dp)
             .background(color, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) { content() }
 }
 
@@ -305,12 +299,15 @@ internal fun DiopterGeometryFields(
 ) {
     var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.WeaponProfile?>(null) }
     val weapon = draft ?: saved
+    // After the finger lifts, the saved value stays shown until the rifle comes back with it (the screen takes the
+    // rifle from the next solution, a moment later); dropping it at once flashed the old value up (Krzysiek).
+    var committed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(saved) {
+        if (committed) { committed = false; draft = null; onPreview(null) }
+    }
     fun edit(done: Boolean, change: (pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) {
-        if (done) {
-            onUpdateWeapon(change); draft = null; onPreview(null)
-        } else {
-            draft = change(weapon); onPreview(draft)
-        }
+        draft = change(weapon); onPreview(draft)
+        if (done) { committed = true; onUpdateWeapon(change) }
     }
     val g = weapon.diopterGeometry
     val stopsFrom = saved.diopterGeometry
@@ -319,41 +316,55 @@ internal fun DiopterGeometryFields(
     val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
     val names = if (positions.size > 1) positions else positions.map { it.first to "" }
     // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
-    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+    androidx.compose.foundation.layout.Column {
         // Any distance, not only the rifle's: 600–1200 mm covers air rifles (system at most 850 mm long) to
         // free rifles with long front sight extensions (no length limit), widened to the rifle's own values.
         val lo = minOf(600.0, (positions.minOfOrNull { it.first } ?: g.peepToRingMm) - 50)
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
+            androidx.compose.ui.res.stringResource(R.string.short_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
         ) { v, done -> edit(done) { it.copy(currentPeepToRingMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
+            androidx.compose.ui.res.stringResource(R.string.short_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
         ) { v, done -> edit(done) { it.copy(eyeToPeepMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
             (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
         ) { v, done -> edit(done) { it.copy(peepMm = fmtMm(v, if (done) 2 else 3)) } }
         // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
+        // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0) { inner, outer, done ->
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris) { inner, outer, done ->
             edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
 }
 
-/** How far a finger must go past a stop before the value moves on: the slider's play, as a share of its length. */
-private const val PLAY = 0.04
+/**
+ * Holes front sight rings are made in: AHG's single rings run 2.8 to 8.0 mm in 0.1 mm steps (Krzysiek, from
+ * shootingequipment.de); the slider for a plain insert, locked, keeps to them and to the insert's width.
+ */
+private val INSERT_HOLES = 2.8..8.0
+
+/** How thick (one side, mm) ready-made rings are: 1.0 to 1.4 mm in 0.1 mm steps (Krzysiek). */
+private val INSERT_WIDTH = 1.0..1.4
+
+/**
+ * How much a stop holds the finger, in steps of its slider: leaving a stop takes a little more than one step's
+ * movement, not a jump onto it from afar (Krzysiek: from 3.3 you don't fall into 4.0; 3.9 and 4.1 just take a bit more).
+ */
+private const val PLAY = 0.75
 
 /** [raw] held on the nearest of [stops] while within [play] of it (Krzysiek: some play, not a lock). */
 private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
     stops.minByOrNull { abs(it - raw) }?.takeIf { abs(it - raw) < play } ?: raw
 
 /**
- * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), each thumb moves
- * smoothly inside its own range from the rifle ([innerRange], [outerRange]; a fixed insert's range is its one value);
- * unlocked, both run over [fullRange] and stop for a moment at those ranges' ends.
+ * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
+ * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
+ * the holes rings are sold in ([INSERT_HOLES]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
 private fun RingSlider(
@@ -362,30 +373,46 @@ private fun RingSlider(
     innerRange: ClosedFloatingPointRange<Double>,
     outerRange: ClosedFloatingPointRange<Double>,
     fullRange: ClosedFloatingPointRange<Double>,
+    iris: Boolean,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
-    val lo = minOf(innerRange.start, outerRange.start)
-    val hi = maxOf(innerRange.endInclusive, outerRange.endInclusive, lo + 0.1)
-    val r = if (locked) lo..hi else fullRange
-    val play = (r.endInclusive - r.start) * PLAY
-    androidx.compose.material3.Text(
-        androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
-        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-    )
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    val thick = (outer - inner).coerceAtLeast(0.0)
+    // Locked, where the hole may go so that the ring of this thickness stays in its ranges.
+    val holeRange = if (iris) {
+        val from = maxOf(innerRange.start, outerRange.start - thick)
+        from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
+    } else minOf(INSERT_HOLES.start, inner)..maxOf(INSERT_HOLES.endInclusive, inner)
+    val r = when {
+        !locked -> fullRange
+        iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
+        else -> holeRange.start..holeRange.endInclusive + thick
+    }
+    val play = 0.1 * PLAY
+    GeometryRow(
+        androidx.compose.ui.res.stringResource(R.string.label_ring),
+        androidx.compose.ui.res.stringResource(R.string.geometry_ring_mm, fmtMm(inner, 1), fmtMm(outer, 1)),
+    ) {
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
-                // Locked, each thumb moves freely inside its own range; unlocked, it runs the whole way and stops briefly at those ends.
-                var a = if (locked) v.start.toDouble() else detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
-                var b = if (locked) v.endInclusive.toDouble() else detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
-                if (locked) { a = a.coerceIn(innerRange); b = b.coerceIn(outerRange) }
-                onChange(a, maxOf(a, b), false)
+                if (locked) {
+                    // The thumb that moved takes the other along at the same distance.
+                    val hole = if (abs(v.start - inner) >= abs(v.endInclusive - outer)) v.start.toDouble() else v.endInclusive - thick
+                    val a = hole.coerceIn(holeRange)
+                    onChange(a, a + thick, false)
+                } else {
+                    val a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
+                    var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
+                    // A ready-made ring is 1.0 to 1.4 mm thick (Krzysiek); an iris's rings are larger and go by its ranges.
+                    if (!iris) b = b.coerceIn(a + 2 * INSERT_WIDTH.start, a + 2 * INSERT_WIDTH.endInclusive)
+                    onChange(a, maxOf(a, b), false)
+                }
             },
             onValueChangeFinished = {
                 val a = Math.round(inner * 10) / 10.0
-                onChange(a, maxOf(a, Math.round(outer * 10) / 10.0), true)
+                val b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                onChange(a, maxOf(a, b), true)
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
@@ -425,17 +452,16 @@ private fun GeometrySlider(
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     val r = if (locked) range else fullRange
-    val play = (r.endInclusive - r.start).coerceAtLeast(step) * PLAY
+    val play = step * PLAY
     // The rifle's positions always stop the finger briefly; the range's ends do once unlocked, as the way past them.
     val stops = snaps.map { it.first } + if (lockable && !locked) listOf(range.start, range.endInclusive) else emptyList()
     val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
     val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
-    androidx.compose.material3.Text(
-        if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_value_position, label, fmtMm(value, decimals), name)
-        else androidx.compose.ui.res.stringResource(R.string.geometry_value, label, fmtMm(value, decimals)),
-        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-    )
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    GeometryRow(
+        label,
+        if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_mm_position, fmtMm(value, decimals), name)
+        else androidx.compose.ui.res.stringResource(R.string.geometry_mm, fmtMm(value, decimals)),
+    ) {
         androidx.compose.material3.Slider(
             value = value.coerceIn(r).toFloat(),
             onValueChange = { f -> onChange(detent(f.toDouble(), stops, play), false) },
@@ -443,7 +469,22 @@ private fun GeometrySlider(
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
         )
-        if (lockable) LockToggle(locked) { locked = it }
+        if (lockable) LockToggle(locked) { locked = it } else androidx.compose.foundation.layout.Spacer(Modifier.width(48.dp))
+    }
+}
+
+/** One compact line of the panel: what and how much on the left, the slider (and its lock) beside it (Krzysiek's pick). */
+@Composable
+private fun GeometryRow(label: String, value: String, controls: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Column(Modifier.width(118.dp)) {
+            androidx.compose.material3.Text(
+                label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+            androidx.compose.material3.Text(value, style = androidx.compose.material3.MaterialTheme.typography.titleSmall, maxLines = 1)
+        }
+        controls()
     }
 }
 

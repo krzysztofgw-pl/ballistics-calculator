@@ -469,11 +469,12 @@ fun TargetScreen(
                     inPeep = holdInPeep,
                     modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
                 )
-                // The sight's geometry, in a see-through bubble under the picture so its effect shows as it moves (Krzysiek).
+                // The sight's geometry, in a panel under the picture so its effect shows as it moves; its button sits in the
+                // free bottom right corner under the windage drum (Krzysiek's pick), the reset button above it.
                 var geometryOpen by remember { mutableStateOf(false) }
                 FilledTonalIconButton(
                     onClick = { geometryOpen = true },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(40.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).size(TURRET_DEPTH),
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
                 if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon, { geometryPreview = it }) { geometryOpen = false; geometryPreview = null }
             } else ReticleView(
@@ -531,7 +532,7 @@ fun TargetScreen(
                 if (manualUp != null || manualRight != null) {
                     FilledTonalIconButton(
                         onClick = { manualUp = null; manualRight = null },
-                        modifier = Modifier.align(Alignment.BottomEnd).size(TURRET_DEPTH),
+                        modifier = Modifier.align(Alignment.BottomEnd).offset(y = if (diopter) -(TURRET_DEPTH + 6.dp) else 0.dp).size(TURRET_DEPTH),
                     ) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.action_reset_turrets))
                     }
@@ -1063,6 +1064,8 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
         val p = a.point
         val pointText = stringResource(R.string.spin_drift_point)
         val driftCm = drift.map { it.rangeM to abs(it.spinDriftM) * 100 }
+        // Under 1 cm in mm (Krzysiek), above it in cm to a tenth.
+        fun driftText(cm: Double) = if (cm < 0.95) "${(cm * 10).roundToInt()} mm" else "${cm.fmt(1)} cm"
         val series = drift.map { it.rangeM to abs(corr(it)) }
         LineChart(
             title = stringResource(R.string.chart_spin_drift, unit.label),
@@ -1076,14 +1079,14 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
                 ChartPoint(
                     p.rangeM, abs(corr(p)), chartColors[0],
                     AnnotatedString("${held(corr(p))} ${unit.label}"),
-                    stringResource(R.string.spin_drift_point, (abs(p.spinDriftM) * 100).fmt(1), p.rangeM.roundToInt()),
+                    stringResource(R.string.spin_drift_point, driftText(abs(p.spinDriftM) * 100), p.rangeM.roundToInt()),
                 ),
             ),
             readout = { x ->
                 listOfNotNull(series.valueAt(x)?.let { v ->
                     ChartPoint(
                         x, v, chartColors[0], AnnotatedString("${held(v * sign(corr(p)))} ${unit.label}"),
-                        pointText.format((driftCm.valueAt(x) ?: 0.0).fmt(1), x.roundToInt()),
+                        pointText.format(driftText(driftCm.valueAt(x) ?: 0.0), x.roundToInt()),
                     )
                 })
             },

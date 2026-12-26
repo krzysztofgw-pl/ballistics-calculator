@@ -296,9 +296,11 @@
     <string name="label_position_name">Name</string>
     <string name="label_distance_short">Distance</string>
     <string name="label_ring">Ring</string>
-    <string name="geometry_ring">Ring: %1$s – %2$s mm</string>
-    <string name="geometry_value">%1$s: %2$s mm</string>
-    <string name="geometry_value_position">%1$s: %2$s mm · %3$s</string>
+    <string name="short_peep_to_ring">Aperture to ring</string>
+    <string name="short_eye_to_peep">Eye to aperture</string>
+    <string name="geometry_ring_mm">%1$s – %2$s mm</string>
+    <string name="geometry_mm">%1$s mm</string>
+    <string name="geometry_mm_position">%1$s mm · %2$s</string>
     <string name="action_unlock_range">Go past the sight\'s range</string>
     <string name="title_sight_geometry">Sight geometry</string>
     <string name="action_sight_geometry">Sight geometry</string>
@@ -421,7 +423,7 @@
     <string name="chart_kind_spin_drift">Spin drift (gyroscopic drift)</string>
     <string name="chart_kind_azimuth_windage">Coriolis effect by azimuth</string>
     <string name="chart_kind_azimuth_elevation">Eötvös effect by azimuth</string>
-    <string name="spin_drift_point">%1$s cm · %2$d m</string>
+    <string name="spin_drift_point">%1$s · %2$d m</string>
     <string name="spin_drift_needs_data">Spin drift needs the bullet length and the barrel twist.</string>
     <string name="spin_drift_off">Spin drift is off in Settings → Ballistic model.</string>
     <string name="shape_rectangle">Rectangle</string>
@@ -466,7 +468,7 @@
     <string name="label_wind_min">Lightest wind</string>
     <string name="label_wind_max">Strongest wind</string>
     <string name="action_type_value">Type the value</string>
-    <string name="wind_bracket_spread">↔ %1$s %2$s · %3$s cm</string>
+    <string name="wind_bracket_spread">↔ %1$s %2$s · %3$s</string>
     <string name="section_range_error">Range error</string>
     <string name="range_error_row">%1$s m</string>
     <string name="range_error_window">Hits a %3$s cm tall target from %1$s to %2$s m</string>
