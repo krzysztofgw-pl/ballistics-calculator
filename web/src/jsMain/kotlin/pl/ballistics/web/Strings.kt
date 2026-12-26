@@ -159,6 +159,13 @@ object S {
     const val dialed = "dialed"
     const val holdOutsideWindow = "Hold point is outside the window."
     const val labelMagnifier = "Magnifier"
+    const val labelMagnification = "Magnification"
+    const val holdOutsideLens = "Hold point is outside the field of view."
+    const val aboveCentre = "above centre"
+    const val belowCentre = "below centre"
+    fun holdBy(value: String, unit: String, where: String) = "hold $value $unit $where"
+    fun leadHold(value: String, side: String) = "Moving: $side$value"
+    fun orDialUnit(up: String, right: String, unit: String) = "Or dial $up, $right $unit"
     fun holdBelow(v: String, unit: String) = "hold $v $unit below the dot"
     fun holdAbove(v: String, unit: String) = "hold $v $unit above the dot"
 
