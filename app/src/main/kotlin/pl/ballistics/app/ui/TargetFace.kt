@@ -31,55 +31,16 @@ import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.ln
 
-/**
- * The ISSF rifle targets (ISSF General Technical Rules 6.3.4: 300 m, 50 m and 10 m rifle targets), in mm.
- * The rings are [stepMm] apart in radius, from the 10 ring of [tenMm] across out to the 1 ring.
- *
- * @param blackMm the aiming black's diameter.
- * @param innerTenMm the inner ten (X) used to break ties; null on the air rifle target, whose 10 is a dot.
- * @param blackFromRing the outermost ring printed on the black.
- * @param cardMm the side of the white target card (or the 300 m target frame).
- */
-enum class IssfTarget(
-    @StringRes val label: Int,
-    val distanceM: Double,
-    val tenMm: Double,
-    val stepMm: Double,
-    val blackMm: Double,
-    val innerTenMm: Double?,
-    val blackFromRing: Int,
-    val cardMm: Double,
-) {
-    AIR_10M(R.string.issf_target_10m, 10.0, 0.5, 2.5, 30.5, null, 4, 80.0),
-    RIFLE_50M(R.string.issf_target_50m, 50.0, 10.4, 8.0, 112.4, 5.0, 4, 250.0),
-    RIFLE_300M(R.string.issf_target_300m, 300.0, 100.0, 50.0, 600.0, 50.0, 5, 1300.0),
-    ;
+typealias IssfTarget = pl.ballistics.core.IssfTarget
+typealias FaceShot = pl.ballistics.core.FaceShot
 
-    /** The outer diameter of ring [n] (1…10). */
-    fun ringMm(n: Int): Double = tenMm + 2 * stepMm * (10 - n)
-
-    /**
-     * The ring a shot [offMm] from the centre scores with a bullet [bulletMm] across: a hole touching a ring's
-     * outer line scores that ring (gauged by the hole's edge); 0 off the scoring rings.
-     */
-    fun score(offMm: Double, bulletMm: Double): Int =
-        (10 downTo 1).firstOrNull { offMm - bulletMm / 2 <= ringMm(it) / 2 + 1e-9 } ?: 0
-
-    /** An inner ten (X): the whole hole's edge touches the inner ten ring. */
-    fun innerTen(offMm: Double, bulletMm: Double): Boolean =
-        innerTenMm != null && offMm - bulletMm / 2 <= innerTenMm / 2 + 1e-9
-
-    companion object {
-        /** The target shot at about [distanceM]: 10, 50 or 300 m, whichever is nearest in ratio. */
-        fun nearest(distanceM: Double): IssfTarget =
-            entries.minBy { abs(ln(maxOf(distanceM, 1.0) / it.distanceM)) }
+@get:StringRes
+val IssfTarget.label: Int
+    get() = when (this) {
+        IssfTarget.AIR_10M -> R.string.issf_target_10m
+        IssfTarget.RIFLE_50M -> R.string.issf_target_50m
+        IssfTarget.RIFLE_300M -> R.string.issf_target_300m
     }
-}
-
-/** Where the shot lands on the face, in mm from the centre: right and up positive. */
-class FaceShot(val rightMm: Double, val upMm: Double) {
-    val offMm: Double get() = hypot(rightMm, upMm)
-}
 
 /**
  * What the shooter sees through a diopter, to true angular scale from [geometry] (Krzysiek): the rear aperture's

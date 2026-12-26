@@ -1,10 +1,6 @@
-package pl.ballistics.app.reticle
+package pl.ballistics.core
 
-import androidx.annotation.StringRes
-import pl.ballistics.app.R
-import pl.ballistics.app.data.AngularUnit
-import pl.ballistics.app.data.FocalPlane
-import pl.ballistics.app.data.SightType
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -36,11 +32,12 @@ sealed interface Mark {
  */
 data class Reticle(
     val id: String,
-    @StringRes val name: Int,
+    /** Key of the reticle's name in the apps' string tables (Android resource name). */
+    val name: String,
     val unit: AngularUnit,
     val extent: Double,
     val marks: List<Mark>,
-    @StringRes val family: Int = name,
+    val family: String = name,
     val focalPlane: FocalPlane? = null,
     val calibratedMagnification: Double? = null,
     val graduation: Double? = null,
@@ -57,12 +54,12 @@ object Reticles {
             mradHash(), moaHash(),
             mradTree(), moaTree(),
             milDot(),
-            duplex, inUnit(duplex, "duplex-mrad", R.string.reticle_duplex_mrad, AngularUnit.MRAD),
+            duplex, inUnit(duplex, "duplex-mrad", "reticle_duplex_mrad", AngularUnit.MRAD),
             dls1(), dls3(),
             dlr3(),
-            redDot("rd-dot-1", R.string.reticle_dot_1, 1.0),
-            redDot("rd-dot-2", R.string.reticle_dot_2, 2.0),
-            redDot("rd-dot-3", R.string.reticle_dot_3, 3.0),
+            redDot("rd-dot-1", "reticle_dot_1", 1.0),
+            redDot("rd-dot-2", "reticle_dot_2", 2.0),
+            redDot("rd-dot-3", "reticle_dot_3", 3.0),
             circleDot(),
             holoRingDot(),
             holoDot(),
@@ -76,7 +73,7 @@ object Reticles {
     fun byId(id: String): Reticle = all.find { it.id == id } ?: all.first()
 
     /** A diopter's "reticle": nothing to draw; it only carries the unit (MRAD) the target screen works in. */
-    val none: Reticle = Reticle("none", R.string.sight_diopter, AngularUnit.MRAD, 12.0, emptyList(), sight = SightType.DIOPTER)
+    val none: Reticle = Reticle("none", "sight_diopter", AngularUnit.MRAD, 12.0, emptyList(), sight = SightType.DIOPTER)
 
     /** Reticles whose scale can be redrawn with another step, by id. */
     private val regraduate: Map<String, (Double) -> Reticle> = mapOf(
@@ -118,7 +115,7 @@ object Reticles {
     fun variant(reticle: Reticle, unit: AngularUnit): Reticle = variants(reticle).find { it.unit == unit } ?: reticle
 
     /** The same plain design measured in another unit; only for reticles without a scale. */
-    private fun inUnit(r: Reticle, id: String, @StringRes name: Int, unit: AngularUnit): Reticle {
+    private fun inUnit(r: Reticle, id: String, name: String, unit: AngularUnit): Reticle {
         val k = r.unit.radians / unit.radians
         return Reticle(id, name, unit, r.extent * k, r.marks.map { m ->
             when (m) {
@@ -168,7 +165,7 @@ object Reticles {
         add(Mark.Line(0.0, -from, 0.0, -to, Weight.HEAVY))
     }
 
-    private fun mradHash(g: Double = 0.2) = Reticle("mrad-hash", R.string.reticle_mrad_hash, AngularUnit.MRAD, 12.0, family = R.string.reticle_family_hash, graduation = g, marks = buildList<Mark> {
+    private fun mradHash(g: Double = 0.2) = Reticle("mrad-hash", "reticle_mrad_hash", AngularUnit.MRAD, 12.0, family = "reticle_family_hash", graduation = g, marks = buildList<Mark> {
         tickedCross(10.0, 10.0, 10.0, 6.0, minor = g, half = 0.5, major = 1.0, labelEvery = 2.0, tick = 0.3)
         add(Mark.Line(10.0, 0.0, 12.0, 0.0, Weight.HEAVY))
         add(Mark.Line(-10.0, 0.0, -12.0, 0.0, Weight.HEAVY))
@@ -177,7 +174,7 @@ object Reticles {
     })
 
     /** Holdover grid: a dot every 1 mil, rows widening with drop, like modern "tree" reticles. */
-    private fun mradTree(g: Double = 0.2) = Reticle("mrad-tree", R.string.reticle_mrad_tree, AngularUnit.MRAD, 12.0, family = R.string.reticle_family_tree, graduation = g, marks = buildList<Mark> {
+    private fun mradTree(g: Double = 0.2) = Reticle("mrad-tree", "reticle_mrad_tree", AngularUnit.MRAD, 12.0, family = "reticle_family_tree", graduation = g, marks = buildList<Mark> {
         tickedCross(10.0, 10.0, 12.0, 6.0, minor = g, half = 0.5, major = 1.0, labelEvery = 2.0, tick = 0.25)
         for (row in 1..11) {
             val y = -row.toDouble()
@@ -194,7 +191,7 @@ object Reticles {
         add(Mark.Line(0.0, 6.0, 0.0, 12.0, Weight.HEAVY))
     })
 
-    private fun milDot() = Reticle("mil-dot", R.string.reticle_mil_dot, AngularUnit.MRAD, 8.0, graduation = 1.0, marks = buildList<Mark> {
+    private fun milDot() = Reticle("mil-dot", "reticle_mil_dot", AngularUnit.MRAD, 8.0, graduation = 1.0, marks = buildList<Mark> {
         add(Mark.Line(-5.0, 0.0, 5.0, 0.0))
         add(Mark.Line(0.0, -5.0, 0.0, 5.0))
         for (k in 1..4) {
@@ -205,12 +202,12 @@ object Reticles {
         posts(5.0, 8.0)
     })
 
-    private fun moaHash(g: Double = 2.0) = Reticle("moa-hash", R.string.reticle_moa_hash, AngularUnit.MOA, 40.0, family = R.string.reticle_family_hash, graduation = g, marks = buildList<Mark> {
+    private fun moaHash(g: Double = 2.0) = Reticle("moa-hash", "reticle_moa_hash", AngularUnit.MOA, 40.0, family = "reticle_family_hash", graduation = g, marks = buildList<Mark> {
         tickedCross(30.0, 30.0, 34.0, 20.0, minor = g, half = 10.0, major = 10.0, labelEvery = 10.0, tick = 1.0)
         posts(34.0, 40.0)
     })
 
-    private fun moaTree(g: Double = 2.0) = Reticle("moa-tree", R.string.reticle_moa_tree, AngularUnit.MOA, 40.0, family = R.string.reticle_family_tree, graduation = g, marks = buildList<Mark> {
+    private fun moaTree(g: Double = 2.0) = Reticle("moa-tree", "reticle_moa_tree", AngularUnit.MOA, 40.0, family = "reticle_family_tree", graduation = g, marks = buildList<Mark> {
         tickedCross(30.0, 30.0, 38.0, 20.0, minor = g, half = 10.0, major = 10.0, labelEvery = 10.0, tick = 0.9)
         for (row in 1..9) {
             val y = -4.0 * row
@@ -230,7 +227,7 @@ object Reticles {
      * Delta publishes 0.2 and 1 MRAD markings, 0.005 MRAD lines and a 0.03 MRAD
      * centre point; the extent of the scale is drawn to the published diagram.
      */
-    private fun dls1(g: Double = 0.2) = Reticle("dls-1", R.string.reticle_dls_1, AngularUnit.MRAD, 12.0, family = R.string.reticle_family_dls_1_3,
+    private fun dls1(g: Double = 0.2) = Reticle("dls-1", "reticle_dls_1", AngularUnit.MRAD, 12.0, family = "reticle_family_dls_1_3",
         focalPlane = FocalPlane.SFP, calibratedMagnification = 40.0, graduation = g, marks = buildList<Mark> {
         tickedCross(10.0, 10.0, 10.0, 5.0, minor = g, half = 0.5, major = 1.0, labelEvery = 5.0, tick = 0.25)
         add(Mark.Dot(0.0, 0.0, 0.015))
@@ -241,7 +238,7 @@ object Reticles {
     })
 
     /** DLS-3: the DLS-1 layout scaled in MOA, with 1 and 5 MOA markings. */
-    private fun dls3(g: Double = 1.0) = Reticle("dls-3", R.string.reticle_dls_3, AngularUnit.MOA, 40.0, family = R.string.reticle_family_dls_1_3,
+    private fun dls3(g: Double = 1.0) = Reticle("dls-3", "reticle_dls_3", AngularUnit.MOA, 40.0, family = "reticle_family_dls_1_3",
         focalPlane = FocalPlane.SFP, calibratedMagnification = 40.0, graduation = g, marks = buildList<Mark> {
         tickedCross(34.0, 34.0, 34.0, 17.0, minor = g, half = 5.0, major = 5.0, labelEvery = 10.0, tick = 0.9)
         add(Mark.Dot(0.0, 0.0, 0.05))
@@ -257,7 +254,7 @@ object Reticles {
      * 0.2 MRAD ticks out to 1 ([g] when the scope's reticle differs), then 0.5 MRAD ticks, numbered at 5 and 10, a
      * T-bar at 3 MRAD up and heavy side posts from 5.5 MRAD.
      */
-    private fun dlr3(g: Double = 0.2) = Reticle("dlr-3", R.string.reticle_dlr_3, AngularUnit.MRAD, 10.5, focalPlane = FocalPlane.FFP, graduation = g, marks = buildList<Mark> {
+    private fun dlr3(g: Double = 0.2) = Reticle("dlr-3", "reticle_dlr_3", AngularUnit.MRAD, 10.5, focalPlane = FocalPlane.FFP, graduation = g, marks = buildList<Mark> {
         // Broken centre: two short dashes on each arm around a fine dot.
         for ((from, to) in listOf(0.08 to 0.18, 0.26 to 0.34)) {
             add(Mark.Line(from, 0.0, to, 0.0)); add(Mark.Line(-from, 0.0, -to, 0.0))
@@ -293,7 +290,7 @@ object Reticles {
     })
 
     /** Classic hunting duplex: fine centre, heavy outer posts. */
-    private fun duplex() = Reticle("duplex", R.string.reticle_duplex, AngularUnit.MOA, 40.0, family = R.string.reticle_family_duplex, marks = buildList<Mark> {
+    private fun duplex() = Reticle("duplex", "reticle_duplex", AngularUnit.MOA, 40.0, family = "reticle_family_duplex", marks = buildList<Mark> {
         add(Mark.Line(-12.0, 0.0, 12.0, 0.0))
         add(Mark.Line(0.0, -12.0, 0.0, 12.0))
         posts(12.0, 40.0)
@@ -312,11 +309,11 @@ object Reticles {
     private const val DOT_FIELD = COLLIMATOR_FIELD
 
     /** A plain dot [size] MOA across. */
-    private fun redDot(id: String, @StringRes name: Int, size: Double) =
+    private fun redDot(id: String, name: String, size: Double) =
         Reticle(id, name, AngularUnit.MOA, DOT_FIELD, listOf(Mark.Dot(0.0, 0.0, size / 2)), sight = SightType.RED_DOT)
 
     /** A 2 MOA dot inside a 65 MOA circle, the common red dot multi-reticle. */
-    private fun circleDot() = Reticle("rd-circle-dot", R.string.reticle_circle_dot, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.RED_DOT, marks = listOf(
+    private fun circleDot() = Reticle("rd-circle-dot", "reticle_circle_dot", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.RED_DOT, marks = listOf(
         Mark.Dot(0.0, 0.0, 1.0),
         Mark.Ring(0.0, 0.0, 32.5, 1.0),
     ))
@@ -325,7 +322,7 @@ object Reticles {
     private const val HOLO_LINE = 1.0
 
     /** A 1 MOA dot inside a 68 MOA ring with short marks at 3, 6, 9 and 12 o'clock: the classic holographic pattern. */
-    private fun holoRingDot() = Reticle("holo-ring-dot", R.string.reticle_holo_ring_dot, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+    private fun holoRingDot() = Reticle("holo-ring-dot", "reticle_holo_ring_dot", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))
         for ((x, y) in listOf(1.0 to 0.0, -1.0 to 0.0, 0.0 to 1.0, 0.0 to -1.0)) {
@@ -337,7 +334,7 @@ object Reticles {
      * The holographic ring with a second 1 MOA dot under the centre (EOTech's 2-reticle): the centre zeroed at 50/200 yd,
      * the lower dot for 500 yd, 10.0 MOA down by this app's solution for .223 62 gr at 2,900 fps (G7 0.151, sight 6.6 cm).
      */
-    private fun holoRingTwoDots() = Reticle("holo-ring-2-dots", R.string.reticle_holo_ring_two_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+    private fun holoRingTwoDots() = Reticle("holo-ring-2-dots", "reticle_holo_ring_two_dots", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         add(Mark.Dot(0.0, -10.0, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))
@@ -348,22 +345,22 @@ object Reticles {
 
     /** A lone 1 MOA holographic dot (EOTech's 1-reticle). */
     private fun holoDot() =
-        Reticle("holo-dot-1", R.string.reticle_holo_dot, AngularUnit.MOA, DOT_FIELD, listOf(Mark.Dot(0.0, 0.0, 0.5)), sight = SightType.HOLOGRAPHIC)
+        Reticle("holo-dot-1", "reticle_holo_dot", AngularUnit.MOA, DOT_FIELD, listOf(Mark.Dot(0.0, 0.0, 0.5)), sight = SightType.HOLOGRAPHIC)
 
     /**
      * EOTech's DCR: a 1 MOA dot zeroed at 50 yd, the 68 MOA ring with its top cut away and ticks at 3 and 9 o'clock, and a
      * chevron in place of the ring's bottom whose point is the 7 yd hold: 30.5 MOA down by this app's solution for .223
      * 62 gr at 2,900 fps with the sight 6.6 cm over the bore (EOTech says it covers about 2.5" height over bore).
      */
-    private fun holoDangerClose() = Reticle("holo-dcr", R.string.reticle_holo_dcr, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+    private fun holoDangerClose() = Reticle("holo-dcr", "reticle_holo_dcr", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         // The ring's sides: from 40° off the top round to 35° off the bottom, in short chords, both sides.
         val r = 34.0
         val steps = 24
         for (side in listOf(1.0, -1.0)) {
             for (i in 0 until steps) {
-                val a1 = Math.toRadians(40.0 + (145.0 - 40.0) * i / steps)
-                val a2 = Math.toRadians(40.0 + (145.0 - 40.0) * (i + 1) / steps)
+                val a1 = (40.0 + (145.0 - 40.0) * i / steps) * PI / 180
+                val a2 = (40.0 + (145.0 - 40.0) * (i + 1) / steps) * PI / 180
                 add(Mark.Line(side * r * sin(a1), r * cos(a1), side * r * sin(a2), r * cos(a2), Weight.MEDIUM, HOLO_LINE))
             }
             add(Mark.Line(side * 34.0, 0.0, side * 43.0, 0.0, Weight.MEDIUM, HOLO_LINE))
@@ -378,7 +375,7 @@ object Reticles {
      * and a CQB triangle below whose point marks impact at 10 yd: 19.0 MOA down by this app's solution for .223 62 gr at
      * 2,900 fps with the sight 6.6 cm over the bore (Vortex gives no figure for it).
      */
-    private fun ebrCqb() = Reticle("holo-ebr-cqb", R.string.reticle_ebr_cqb, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+    private fun ebrCqb() = Reticle("holo-ebr-cqb", "reticle_ebr_cqb", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         val r = 32.5
         val steps = 10
@@ -386,8 +383,8 @@ object Reticles {
             val from = 90.0 * q + 12.0
             val to = 90.0 * (q + 1) - 12.0
             for (i in 0 until steps) {
-                val a1 = Math.toRadians(from + (to - from) * i / steps)
-                val a2 = Math.toRadians(from + (to - from) * (i + 1) / steps)
+                val a1 = (from + (to - from) * i / steps) * PI / 180
+                val a2 = (from + (to - from) * (i + 1) / steps) * PI / 180
                 add(Mark.Line(r * sin(a1), r * cos(a1), r * sin(a2), r * cos(a2), Weight.MEDIUM, HOLO_LINE))
             }
         }
@@ -402,7 +399,7 @@ object Reticles {
      * for 400, 500 and 600 yd. The maker gives only the yards (M855 62 gr at about 2,680 fps from a 14.5" barrel), so the
      * angles are this app's solution for that load (G7 0.151, sight 6.6 cm over the bore, standard atmosphere).
      */
-    private fun holoRingFourDots() = Reticle("holo-ring-4-dots", R.string.reticle_holo_ring_four_dots, AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
+    private fun holoRingFourDots() = Reticle("holo-ring-4-dots", "reticle_holo_ring_four_dots", AngularUnit.MOA, COLLIMATOR_FIELD, sight = SightType.HOLOGRAPHIC, marks = buildList {
         add(Mark.Dot(0.0, 0.0, 0.5))
         for (y in listOf(7.1, 12.1, 18.4)) add(Mark.Dot(0.0, -y, 0.5))
         add(Mark.Ring(0.0, 0.0, 34.0, HOLO_LINE))

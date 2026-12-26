@@ -61,7 +61,7 @@ import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.data.TargetShape
 import pl.ballistics.app.rangeFromSize
-import pl.ballistics.app.reticle.Reticle
+import pl.ballistics.core.Reticle
 import pl.ballistics.app.toNumber
 import kotlin.math.abs
 import kotlin.math.roundToInt

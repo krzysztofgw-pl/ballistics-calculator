@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import pl.ballistics.app.R
+import pl.ballistics.app.data.label
+import pl.ballistics.app.reticle.familyRes
+import pl.ballistics.app.reticle.nameRes
 import pl.ballistics.app.TargetInputs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
@@ -38,7 +41,7 @@ import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.app.data.caliberGroup
 import pl.ballistics.app.data.diameterInOrMax
 import pl.ballistics.app.data.fits
-import pl.ballistics.app.reticle.Reticles
+import pl.ballistics.core.Reticles
 import pl.ballistics.app.toNumber
 import pl.ballistics.core.ScopeMount
 import java.util.Locale
@@ -185,7 +188,7 @@ fun WeaponEditor(
                     placeholder = "1", onHelp = { help = true },
                 ) { w = w.copy(turretFactor = it) }
             }
-            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.family) }, sight) {
+            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.familyRes) }, sight) {
                 w = w.copy(
                     reticleId = it.id,
                     reticleGraduation = "",

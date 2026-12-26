@@ -8,16 +8,26 @@ import pl.ballistics.core.Turret
 import pl.ballistics.core.Units
 import java.util.UUID
 
-enum class FocalPlane(@StringRes val label: Int) {
-    FFP(R.string.focal_plane_ffp),
-    SFP(R.string.focal_plane_sfp),
-}
+typealias FocalPlane = pl.ballistics.core.FocalPlane
+typealias AngularUnit = pl.ballistics.core.AngularUnit
+typealias SightType = pl.ballistics.core.SightType
+typealias DiopterGeometry = pl.ballistics.core.DiopterGeometry
 
-/** A reticle's unit, and how a turret unit is stored (see [TurretUnit]). */
-enum class AngularUnit(val label: String, val radians: Double) {
-    MRAD("MRAD", Units.MRAD),
-    MOA("MOA", Units.MOA),
-}
+@get:StringRes
+val FocalPlane.label: Int
+    get() = when (this) {
+        FocalPlane.FFP -> R.string.focal_plane_ffp
+        FocalPlane.SFP -> R.string.focal_plane_sfp
+    }
+
+@get:StringRes
+val SightType.label: Int
+    get() = when (this) {
+        SightType.SCOPE -> R.string.sight_scope
+        SightType.RED_DOT -> R.string.sight_red_dot
+        SightType.HOLOGRAPHIC -> R.string.sight_holographic
+        SightType.DIOPTER -> R.string.sight_diopter
+    }
 
 /**
  * The unit marked on a scope's turrets; SMOA is shooter's MOA (1 in at 100 yd).
@@ -27,22 +37,6 @@ enum class TurretUnit(val label: String, val radians: Double, val reticleUnit: A
     MRAD("MRAD", Units.MRAD, AngularUnit.MRAD, "0.1", 2),
     MOA("MOA", Units.MOA, AngularUnit.MOA, "0.25", 1),
     SMOA("SMOA", Units.SMOA, AngularUnit.MOA, "0.25", 1),
-}
-
-/**
- * What the rifle is aimed with. A scope has a magnified reticle; a red dot and a holographic sight show their mark
- * at 1×; a diopter (an aperture rear sight with a ring front sight, as on ISSF rifles) has no reticle at all, and
- * its clicks are counted on a target face instead.
- */
-enum class SightType(@StringRes val label: Int) {
-    SCOPE(R.string.sight_scope),
-    RED_DOT(R.string.sight_red_dot),
-    HOLOGRAPHIC(R.string.sight_holographic),
-    DIOPTER(R.string.sight_diopter),
-    ;
-
-    /** A red dot or holographic sight: an illuminated mark seen at 1×. */
-    val collimator: Boolean get() = this == RED_DOT || this == HOLOGRAPHIC
 }
 
 /**
@@ -65,39 +59,6 @@ data class SightPosition(val name: String = "", val peepToRingMm: String = "") {
     companion object {
         const val MAX = 3
         const val NAME_LENGTH = 20
-    }
-}
-
-/**
- * A diopter as the eye sees it, in mm. Seen from the eye everything is an angle: half a size over its distance.
- * The rear aperture is out of focus right in front of the eye, so it shows as a bright field with a soft edge.
- */
-data class DiopterGeometry(
-    val eyeToPeepMm: Double,
-    val peepToRingMm: Double,
-    val peepMm: Double,
-    val ringInnerMm: Double,
-    val ringOuterMm: Double,
-    val tunnelThreadMm: Double,
-) {
-    private val toRing get() = eyeToPeepMm + peepToRingMm
-
-    /**
-     * Light through a small hole near the eye: every direction whose ray bundle through the hole still meets the
-     * pupil is seen. Fully lit out to |pupil − hole| / 2 off axis, dark from (pupil + hole) / 2 (over the eye distance).
-     */
-    val fieldFullRad get() = kotlin.math.abs(PUPIL_MM - peepMm) / 2 / eyeToPeepMm
-    val fieldEdgeRad get() = (PUPIL_MM + peepMm) / 2 / eyeToPeepMm
-
-    /** The tunnel's clear bore (about 1 mm under the insert thread) and its outer wall (about 4 mm over). */
-    val tunnelBoreRad get() = (tunnelThreadMm - 1) / 2 / toRing
-    val tunnelWallRad get() = (tunnelThreadMm + 4) / 2 / toRing
-    val ringInnerRad get() = ringInnerMm / 2 / toRing
-    val ringOuterRad get() = ringOuterMm / 2 / toRing
-
-    companion object {
-        /** A daylight pupil. */
-        const val PUPIL_MM = 3.0
     }
 }
 
