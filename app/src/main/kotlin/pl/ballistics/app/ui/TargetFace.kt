@@ -326,7 +326,7 @@ internal fun DiopterGeometryFields(
         // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris) { inner, outer, done ->
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris, if (g.tunnelThreadMm >= 22) INSERT_HOLES_M22 else INSERT_HOLES) { inner, outer, done ->
             edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
@@ -337,6 +337,9 @@ internal fun DiopterGeometryFields(
  * shootingequipment.de); the slider for a plain insert, locked, keeps to them and to the insert's width.
  */
 private val INSERT_HOLES = 2.8..8.0
+
+/** An M22 tunnel takes bigger rings: MEC's High End Circle runs to 10.0 mm there (7.6 to 10.0 mm M22 only). */
+private val INSERT_HOLES_M22 = 2.8..10.0
 
 /**
  * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
@@ -357,7 +360,7 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
 /**
  * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
  * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
- * the holes rings are sold in ([INSERT_HOLES]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * the holes rings are sold in for its tunnel ([holes]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
  * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
@@ -368,6 +371,7 @@ private fun RingSlider(
     outerRange: ClosedFloatingPointRange<Double>,
     fullRange: ClosedFloatingPointRange<Double>,
     iris: Boolean,
+    holes: ClosedFloatingPointRange<Double>,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -376,7 +380,7 @@ private fun RingSlider(
     val holeRange = if (iris) {
         val from = maxOf(innerRange.start, outerRange.start - thick)
         from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
-    } else minOf(INSERT_HOLES.start, inner)..maxOf(INSERT_HOLES.endInclusive, inner)
+    } else minOf(holes.start, inner)..maxOf(holes.endInclusive, inner)
     val r = when {
         !locked -> fullRange
         iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
