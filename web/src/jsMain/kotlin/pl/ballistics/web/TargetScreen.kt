@@ -5,6 +5,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import pl.ballistics.core.DiopterGeometry
 import pl.ballistics.core.FaceShot
+import pl.ballistics.core.FocalPlane
 import pl.ballistics.core.IssfTarget
 import pl.ballistics.core.Reticles
 import pl.ballistics.core.RingInserts
@@ -12,6 +13,7 @@ import pl.ballistics.core.SightType
 import pl.ballistics.core.TrajectoryPoint
 import pl.ballistics.core.Turret
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** One shot: the corrections to dial or hold at the chosen distance. */
@@ -28,6 +30,10 @@ object TargetScreen {
     private var manualUp: Int? = null
     private var manualRight: Int? = null
     private var magnification = 1.0
+    private var scopeMagnification: Double? = null
+    private var magnificationUnlocked = false
+    private var manualUpFigure: Double? = null
+    private var manualRightFigure: Double? = null
     val trials = mutableMapOf<String, DiopterGeometry>()
 
     fun render(root: HTMLElement) {
@@ -39,6 +45,10 @@ object TargetScreen {
             pickedFace = null
             manualUp = null
             manualRight = null
+            scopeMagnification = null
+            magnificationUnlocked = false
+            manualUpFigure = null
+            manualRightFigure = null
         }
         val sight = weapon?.sightType ?: SightType.SCOPE
         val diopter = sight == SightType.DIOPTER
@@ -126,18 +136,128 @@ object TargetScreen {
         }
     }
 
+    /**
+     * A scope, as on Android: the turrets set as Settings say (the computed figure on a dialed axis, zero on a held one)
+     * and turned by hand with − and +, what is left to hold on the reticle, and the lens at true scale with the
+     * reticle, a dot per table distance where the bullet goes, and the zoom (SFP holds change with it).
+     */
     private fun scope(root: HTMLElement, result: CalcResult.Ok, point: TrajectoryPoint, lead: Lead?) {
+        val w = result.weapon
         val unit = result.unit
-        val correction = Store.data.ui.correction(correctionKey(result.weapon))
-        val up = -point.dropRad / unit.radians
-        val right = (-point.windageRad + (lead?.leadRad ?: 0.0)) / unit.radians
-        root.card {
-            el("div", "advice") {
-                adviceRow(S.labelElevation, if (up >= 0) "↑" else "↓", abs(up), unit, result.elevationTurret, correction.dialElevation)
-                adviceRow(S.labelWindage, TableScreen.side(right).ifEmpty { "" }, abs(right), unit, result.windageTurret, correction.dialWindage)
+        val reticle = Reticles.byId(w.reticleId, w.reticleGraduation.toNumber()).takeIf { it.sight == SightType.SCOPE }
+            ?: Reticles.defaultFor(SightType.SCOPE)
+        val ru = reticle.unit.radians
+        val correction = Store.data.ui.correction(correctionKey(w))
+        val et = result.elevationTurret
+        val wt = result.windageTurret
+        val sfp = w.focalPlane == FocalPlane.SFP
+        val maxMag = w.maxMagnification.toNumber()?.takeIf { it > 1 } ?: 25.0
+        val minMag = w.minMagnification.toNumber()?.takeIf { it > 0 && it < maxMag } ?: 1.0
+        val calMag = w.calibratedMagnification.toNumber()?.takeIf { it > 0 } ?: maxMag
+        // Where the reticle reads true and looks as designed: SFP at its calibrated power, FFP at full power.
+        var mag = scopeMagnification ?: if (sfp) calMag.coerceIn(minMag, maxMag) else maxMag
+        // The moving target's lead is held, never dialed, as on Android.
+        val upDial = et.dial(-point.dropRad)
+        val rightDial = wt.dial(-point.windageRad)
+        val points = (result.solution.points.filter { it.rangeM > 0 } + point).distinctBy { it.rangeM }.sortedBy { it.rangeM }
+        val step = { t: Turret -> t.click ?: 0.1 }
+
+        val advice = root.card {}
+        val lensCard = root.card(S.reticle(reticle.name)) {}
+        val picture = lensCard.el("div", "sight-picture")
+        val note = lensCard.el("p", "hint")
+        lateinit var drawAll: () -> Unit
+        fun drawAdvice(holdUp: Double, holdRight: Double, setUp: Double, setRight: Double) {
+            advice.clear()
+            advice.el("div", "advice") {
+                fun figure(v: Double, pos: String, neg: String, click: Double?) =
+                    if (abs(v) < 1e-9) "0" else (if (v > 0) pos else neg) + dialFmt(abs(v), click)
+                fun holdText(v: Double, pos: String, neg: String) =
+                    if (abs(v) < 0.025) S.dialed else S.holdBy(fmt((abs(v) / 0.05).roundToInt() * 0.05, 2), reticle.unit.label, if (v > 0) pos else neg)
+                turretRow(S.labelElevation, figure(setUp, "↑", "↓", et.click), unit.label, holdText(holdUp, S.aboveCentre, S.belowCentre),
+                    { manualUpFigure = setUp - step(et); drawAll() }, { manualUpFigure = setUp + step(et); drawAll() })
+                turretRow(S.labelWindage, figure(setRight, "R", "L", wt.click), unit.label, holdText(holdRight, S.right, S.left),
+                    { manualRightFigure = setRight - step(wt); drawAll() }, { manualRightFigure = setRight + step(wt); drawAll() })
             }
-            details(point, lead)
+            val manual = manualUpFigure != null || manualRightFigure != null
+            if (manual || !correction.dialElevation && !correction.dialWindage) advice.el("div", "advice-note") {
+                el("span", "hint", S.orDialUnit((if (upDial >= 0) "↑" else "↓") + dialFmt(abs(upDial), et.click),
+                    (if (rightDial > 0) "R" else if (rightDial < 0) "L" else "") + dialFmt(abs(rightDial), wt.click), unit.label))
+                if (manual) button(S.actionResetTurrets, "btn text") { manualUpFigure = null; manualRightFigure = null; drawAll() }
+            }
+            advice.details(point, lead)
         }
+        drawAll = {
+            val setUp = manualUpFigure ?: if (correction.dialElevation) upDial else 0.0
+            val setRight = manualRightFigure ?: if (correction.dialWindage) rightDial else 0.0
+            // In an SFP scope the reticle's angular size scales with calibrated / current power; in FFP it zooms with the target.
+            val scale = if (sfp) mag / calMag else 1.0
+            val field = if (sfp) reticle.extent else reticle.extent * maxMag / mag
+            val dialX = -wt.angle(setRight) / ru * scale
+            val dialY = -et.angle(setUp) / ru * scale
+            val holds = points.map { p -> SightPicture.Hold(p.rangeM, p.windageRad / ru * scale - dialX, p.dropRad / ru * scale - dialY) }
+            val aim = holds.first { it.rangeM == point.rangeM }
+            val leadHold = lead?.let { l -> SightPicture.Hold(l.point.rangeM, (l.point.windageRad - l.leadRad) / ru * scale - dialX, aim.y) }
+            val leadText = leadHold?.let { h ->
+                S.leadHold(fmt((abs(h.x) / 0.05).roundToInt() * 0.05, 2), if (h.x >= 0) "R" else "L")
+            }
+            // A hold is the reticle mark the target goes on: where the bullet goes after the turrets, as on Android.
+            drawAdvice(aim.y, (leadHold ?: aim).x, setUp, setRight)
+            picture.clear()
+            SightPicture.scope(picture, reticle, field, holds, aim, leadHold, leadText, windFlag(result).takeIf { Store.data.ui.windFlagOnLens })
+            val outside = abs((leadHold ?: aim).x) > field || abs(aim.y) > field
+            note.textContent = if (outside) S.holdOutsideLens else ""
+            note.style.display = if (outside) "" else "none"
+        }
+        lensCard.lockedMagnification(minMag, maxMag, mag) { v -> mag = v; scopeMagnification = v; drawAll() }
+        drawAll()
+    }
+
+    /** The wind as a flag in the lens: speed and side from Conditions, the forecast's range under it (as on Android). */
+    private fun windFlag(result: CalcResult.Ok): SightPicture.WindFlag {
+        val c = Store.data.conditions
+        fun one(v: Double) = if (v % 1.0 == 0.0) fmt(v, 0) else fmt(v, 1)
+        val w = result.setup.conditions.winds.firstOrNull()
+        val speed = w?.speedMps ?: 0.0
+        val lo = c.windMinMps.toNumber()?.takeIf { it >= 0 }
+        val hi = c.windMaxMps.toNumber()?.takeIf { it >= 0 }
+        return SightPicture.WindFlag(
+            speed, w?.fromRad ?: 0.0, "${one(speed)} m/s",
+            if (lo != null || hi != null) "${one(lo ?: speed)}–${one(hi ?: speed)} m/s" else null,
+        )
+    }
+
+    /** The zoom: the scope's range, locked; unlocked, from 1× to twice its top power (as on Android). */
+    private fun HTMLElement.lockedMagnification(minMag: Double, maxMag: Double, value: Double, onMove: (Double) -> Unit) {
+        val box = el("div", "rows")
+        fun build() {
+            box.clear()
+            val lo = if (magnificationUnlocked) minOf(1.0, minMag) else minMag
+            val hi = if (magnificationUnlocked) maxMag * 2 else maxMag
+            val now = (scopeMagnification ?: value).coerceIn(lo, hi)
+            box.sliderRow(S.labelMagnification, lo, hi, 0.1, now, { v -> onMove(v); "${fmt(v, 1)}×" },
+                lock = !magnificationUnlocked to { magnificationUnlocked = !magnificationUnlocked; build() }) { "${fmt(now, 1)}×" }
+        }
+        build()
+    }
+
+    /** One turret: the figure set, what is left to hold, and − and + to turn it by hand one click. */
+    private fun HTMLElement.turretRow(label: String, figure: String, unit: String, sub: String, minus: () -> Unit, plus: () -> Unit) {
+        el("div", "advice-row") {
+            el("span", "advice-label", label)
+            el("span", "advice-value", figure.ifEmpty { "0" }) { el("span", "advice-unit", unit) }
+            el("div", "drum") {
+                button("−", "btn tonal small", minus)
+                el("span", "advice-sub", sub)
+                button("+", "btn tonal small", plus)
+            }
+        }
+    }
+
+    /** A turret figure with as many decimals as the click needs, as on Android. */
+    private fun dialFmt(v: Double, click: Double?): String {
+        val decimals = click?.let { c -> (0..3).firstOrNull { d -> val k = c * 10.0.pow(d); abs(k - k.roundToInt()) < 1e-6 } } ?: 1
+        return fmt(v, decimals)
     }
 
     private fun HTMLElement.details(point: TrajectoryPoint, lead: Lead?) {
