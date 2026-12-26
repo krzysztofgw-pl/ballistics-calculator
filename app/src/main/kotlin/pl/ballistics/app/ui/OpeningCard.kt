@@ -151,9 +151,8 @@ fun OpeningCard(
                 append(stringResource(R.string.opening_bullet))
                 append(" ")
                 append(if (up < 0) "↓" else "↑")
-                append(cmText(abs(up)))
-                if (abs(right) >= 0.005) append("  ").append(if (right < 0) "←" else "→").append(cmText(abs(right)))
-                append(" cm")
+                append(lengthText(abs(up)))
+                if (abs(right) >= 0.005) append("  ").append(if (right < 0) "←" else "→").append(lengthText(abs(right)))
             },
             style = MaterialTheme.typography.titleMedium,
         )
@@ -174,7 +173,7 @@ fun OpeningCard(
                 if (gap.first <= 0) {
                     Text(stringResource(R.string.opening_edge_view), style = MaterialTheme.typography.bodyLarge)
                 } else {
-                    Text("≥ ${cmText(gap.first)} cm", Modifier.width(88.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("≥ ${lengthText(gap.first)}", Modifier.width(88.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("${(gap.second / unit.radians).f(digits)} ${unit.label}", style = MaterialTheme.typography.titleMedium)
                 }
             }
@@ -184,7 +183,7 @@ fun OpeningCard(
             val zone = c.zone
             if (zone == null) {
                 Text(
-                    stringResource(R.string.opening_too_small, cmText(c.leftM + c.rightM), cmText(c.belowM + c.aboveM)),
+                    stringResource(R.string.opening_too_small, lengthText(c.leftM + c.rightM), lengthText(c.belowM + c.aboveM)),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.titleSmall,
                 )

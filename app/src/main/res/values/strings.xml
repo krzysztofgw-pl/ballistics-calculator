@@ -480,7 +480,7 @@
     <string name="assumed">(assumed)</string>
     <string name="hit_inputs">Velocity SD %1$s m/s, group %2$s MOA</string>
     <string name="hit_result">First-round hit: %1$d%%</string>
-    <string name="hit_breakdown">Vertical spread %1$s cm (velocity %2$s, distance %3$s, rifle %4$s). Horizontal %5$s cm (wind %6$s, rifle %7$s).</string>
+    <string name="hit_breakdown">Vertical spread %1$s (velocity %2$s, distance %3$s, rifle %4$s). Horizontal %5$s (wind %6$s, rifle %7$s).</string>
     <string name="section_ranging">Ranging with the reticle</string>
     <string name="label_ranging_size">Target size</string>
     <string name="label_ranging_reading">Reads</string>
@@ -498,7 +498,7 @@
     <string name="opening_edge_right">Right</string>
     <string name="opening_edge_sides">Sides</string>
     <string name="opening_edge_view">in view</string>
-    <string name="opening_too_small">Too small: the bullet needs %1$s × %2$s cm</string>
+    <string name="opening_too_small">Too small: the bullet needs %1$s × %2$s</string>
     <string name="opening_swing">Swing ↔ %1$s°  ↕ %2$s°</string>
     <string name="opening_covers">At %1$d m: %2$s × %3$s m</string>
     <string name="opening_beyond_target">The opening must be nearer than the target.</string>
