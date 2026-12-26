@@ -170,7 +170,7 @@ fun TargetTools(
                 add(BracketHold(x(b.minRad), side(b.minRad), "", strong = false))
                 if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
-            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
+            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, lengthText(spread * analysis.point.rangeM))
             val pill = if (holds.size == 2) spreadText else null
             if (diopterFace != null) {
                 // Through a diopter: the black held in the ring (Krzysiek); a correction R lands the shot left, so the black goes left.
@@ -248,7 +248,7 @@ fun TargetTools(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text("${cm(abs(m.missM))} cm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(lengthText(abs(m.missM)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
             if (ChartKind.RANGE_ERROR in charts && analysis.rangeCurve.size > 1) {
@@ -269,7 +269,7 @@ fun TargetTools(
                         val curve = analysis.rangeCurve.map { it.errorM to it.missM * 100 }
                         listOfNotNull(curve.valueAt(x)?.let { v ->
                             val signed = if (x > 0.5) "+" + x.roundToInt() else if (x < -0.5) "−" + abs(x).roundToInt() else "0"
-                            ChartPoint(x, v, chartColors[1], AnnotatedString((if (v >= 0) "↑" else "↓") + "${abs(v).roundToInt()} cm"), "$signed m")
+                            ChartPoint(x, v, chartColors[1], AnnotatedString((if (v >= 0) "↑" else "↓") + lengthText(abs(v) / 100)), "$signed m")
                         })
                     },
                 )
@@ -345,8 +345,8 @@ fun TargetTools(
             Text(
                 stringResource(
                     R.string.hit_breakdown,
-                    cm(h.verticalSdM), cm(h.fromVelocityM), cm(h.fromRangeM), cm(h.fromRifleM),
-                    cm(h.horizontalSdM), cm(h.fromWindM), cm(h.fromRifleM),
+                    lengthText(h.verticalSdM), lengthText(h.fromVelocityM), lengthText(h.fromRangeM), lengthText(h.fromRifleM),
+                    lengthText(h.horizontalSdM), lengthText(h.fromWindM), lengthText(h.fromRifleM),
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
