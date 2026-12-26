@@ -7,6 +7,7 @@ import pl.ballistics.app.toNumber
 import pl.ballistics.app.ui.DeviceSensors
 import java.util.Locale
 import kotlin.math.roundToInt
+import pl.ballistics.core.withForecast
 
 /**
  * One tap fills the conditions from every source set in Settings at once: the forecast (wind for the
@@ -111,25 +112,8 @@ object ConditionsRefresh {
      * The forecast's wind (brought down to the line of fire by [factor]) as relative directions, and with
      * [atmosphere] its temperature, humidity and, if [qnh], its sea-level pressure.
      */
-    fun withForecast(c: Conditions, s: WindSummary, factor: Double, atmosphere: Boolean, qnh: Boolean): Conditions {
-        val az = c.azimuthDeg.toNumber() ?: 0.0
-        fun rel(deg: Double) = (deg - az).mod(360.0).roundToInt().mod(360).toString()
-        var next = c.copy(
-            windSpeed = one(s.speedMps * factor),
-            windMinMps = one(s.minSpeedMps * factor),
-            // Gusts count for the bracket: the strongest wind is the higher of the hourly speeds and gusts.
-            windMaxMps = one(maxOf(s.maxSpeedMps, s.gustMps ?: 0.0) * factor),
-            windFromDeg = rel(s.fromDeg),
-            windFromMinDeg = rel(s.fromDeg + s.fromSpreadDeg.start),
-            windFromMaxDeg = rel(s.fromDeg + s.fromSpreadDeg.endInclusive),
-        )
-        if (atmosphere) {
-            s.temperatureC?.let { next = next.copy(temperatureC = one(it)) }
-            s.humidityPct?.let { next = next.copy(humidityPct = it.roundToInt().toString()) }
-            if (qnh) s.pressureMslHpa?.let { next = next.copy(pressureHpa = one(it), pressureIsQnh = true) }
-        }
-        return next
-    }
+    fun withForecast(c: Conditions, s: WindSummary, factor: Double, atmosphere: Boolean, qnh: Boolean): Conditions =
+        c.withForecast(s, factor, atmosphere, qnh)
 
     /** [now] with the [items] a refresh filled put back as they were in [before]; other edits stay. */
     fun restore(now: Conditions, before: Conditions, items: Set<Item>): Conditions = items.fold(now) { c, item ->

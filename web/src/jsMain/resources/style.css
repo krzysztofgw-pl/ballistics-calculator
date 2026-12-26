@@ -307,3 +307,15 @@ textarea {
 .tool-sub { color: var(--muted); flex: 1; }
 .tool-row.now .tool-label, .tool-row.now .tool-value { color: var(--tint); }
 .tool-row .btn { margin-left: auto; }
+
+/* The wind forecast (ForecastScreen.kt). */
+.forecast-chart { margin: 8px 0 0; }
+.forecast-nav { display: flex; align-items: center; justify-content: space-between; padding: 0 0 6px; }
+.forecast-page { font-size: 28px; padding: 4px 16px; }
+.forecast-page[disabled] { opacity: .3; }
+.forecast-window { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.forecast-result { display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 0; border-bottom: 0.5px solid var(--line); }
+.forecast-dial { flex: none; }
+.forecast-speed { font-size: 30px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.forecast-from { font-weight: 600; font-size: 15px; }
+.tight { padding: 2px 0 0 !important; }

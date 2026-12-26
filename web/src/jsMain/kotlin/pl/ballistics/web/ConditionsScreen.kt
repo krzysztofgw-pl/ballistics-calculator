@@ -27,6 +27,7 @@ object ConditionsScreen {
                 numberField(S.labelWindFrom, c.windFromDeg, "°") { v -> Store.updateConditions { it.copy(windFromDeg = v) } }
             }
             el("p", "hint", S.hintWindFrom)
+            button(S.actionForecast, "btn tonal") { ForecastScreen.open() }
         }
         root.card(S.sectionShot) {
             shotAngle(this)
