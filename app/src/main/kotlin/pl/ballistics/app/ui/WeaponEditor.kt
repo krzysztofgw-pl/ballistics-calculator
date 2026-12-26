@@ -101,7 +101,7 @@ fun WeaponEditor(
                 // Makers give a diopter's click as the impact's move at a distance: "1 mm at 50 m".
                 FieldRow { m ->
                     NumberField(stringResource(R.string.label_click_value), w.clickValue, "mm", m) { w = w.copy(clickValue = it) }
-                    NumberField(stringResource(R.string.label_click_at), w.clickAtM, "m", m) { w = w.copy(clickAtM = it) }
+                    ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_click_at), w.clickAtM, "m", m) { w = w.copy(clickAtM = it) } }
                 }
                 NumberField(
                     stringResource(R.string.label_turret_correction), w.turretFactor, "", optional = true,
@@ -126,7 +126,7 @@ fun WeaponEditor(
                 }
                 // The sizes the sight picture starts from; the sliders beside it only try others (Krzysiek).
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.label_eye_to_peep), w.eyeToPeepMm, "mm", m) { w = w.copy(eyeToPeepMm = it) }
+                    ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_eye_to_peep), w.eyeToPeepMm, "mm", m) { w = w.copy(eyeToPeepMm = it) } }
                     NumberField(stringResource(R.string.label_peep_in_use), w.peepMm, "mm", m) { w = w.copy(peepMm = it) }
                 }
                 TwoOptions(stringResource(R.string.label_ring), stringResource(R.string.ring_fixed), stringResource(R.string.ring_iris), !w.ringIris) {
@@ -161,8 +161,10 @@ fun WeaponEditor(
                         TextInput(stringResource(R.string.label_position_name), r.name, Modifier.weight(1f)) {
                             setRow(i, r.copy(name = it.take(SightPosition.NAME_LENGTH)))
                         }
-                        NumberField(stringResource(R.string.label_distance_short), r.peepToRingMm, "mm", Modifier.weight(1f), optional = i > 0) {
-                            setRow(i, r.copy(peepToRingMm = it))
+                        ReplaceOnFocus(true) {
+                            NumberField(stringResource(R.string.label_distance_short), r.peepToRingMm, "mm", Modifier.weight(1f), optional = i > 0) {
+                                setRow(i, r.copy(peepToRingMm = it))
+                            }
                         }
                     }
                 }
@@ -206,14 +208,16 @@ fun WeaponEditor(
             Choice(stringResource(R.string.label_focal_plane), w.focalPlane, FocalPlane.entries, { stringResource(it.label) }) { w = w.copy(focalPlane = it) }
             FieldRow { m ->
                 if (w.focalPlane == FocalPlane.SFP) {
-                    NumberField(stringResource(R.string.label_calibrated_mag), w.calibratedMagnification, "×", m) {
-                        w = w.copy(calibratedMagnification = it)
+                    ReplaceOnFocus(true) {
+                        NumberField(stringResource(R.string.label_calibrated_mag), w.calibratedMagnification, "×", m) {
+                            w = w.copy(calibratedMagnification = it)
+                        }
                     }
                 }
             }
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_min_mag), w.minMagnification, "×", m) { w = w.copy(minMagnification = it) }
-                NumberField(stringResource(R.string.label_max_mag), w.maxMagnification, "×", m) { w = w.copy(maxMagnification = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_min_mag), w.minMagnification, "×", m) { w = w.copy(minMagnification = it) } }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_max_mag), w.maxMagnification, "×", m) { w = w.copy(maxMagnification = it) } }
             }
             NumberField(stringResource(R.string.label_sight_height), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
@@ -246,9 +250,9 @@ fun WeaponEditor(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            NumberField(stringResource(R.string.label_zero_range), w.zeroRangeM, "m") { w = w.copy(zeroRangeM = it) }
+            ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_zero_range), w.zeroRangeM, "m") { w = w.copy(zeroRangeM = it) } }
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_temperature), w.zeroTemperatureC, "°C", m) { w = w.copy(zeroTemperatureC = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_temperature), w.zeroTemperatureC, "°C", m) { w = w.copy(zeroTemperatureC = it) } }
                 NumberField(
                     stringResource(if (w.zeroPressureIsQnh) R.string.label_pressure_qnh else R.string.label_pressure_station),
                     w.zeroPressureHpa, "hPa", m,
@@ -260,7 +264,7 @@ fun WeaponEditor(
                 w.zeroPressureIsQnh,
             ) { w = w.copy(zeroPressureIsQnh = it) }
             if (w.zeroPressureIsQnh) {
-                NumberField(stringResource(R.string.label_altitude), w.zeroAltitudeM, "m") { w = w.copy(zeroAltitudeM = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_altitude), w.zeroAltitudeM, "m") { w = w.copy(zeroAltitudeM = it) } }
             }
             // The suppressor switch sits with the rifle; how the zero relates to it shows here once it is on.
             if (w.suppressor) {

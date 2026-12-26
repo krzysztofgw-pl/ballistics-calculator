@@ -103,16 +103,16 @@ fun SuggestBulletDialog(
                 TextInput(stringResource(R.string.suggest_maker), maker) { maker = it.take(BulletSuggestion.MAX_MAKER) }
                 TextInput(stringResource(R.string.suggest_name), name) { name = it.take(BulletSuggestion.MAX_NAME) }
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.label_diameter), diameter, "in", m) { diameter = it }
-                    NumberField(stringResource(R.string.label_mass), weight, "gr", m) { weight = it }
+                    ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_diameter), diameter, "in", m) { diameter = it } }
+                    ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_mass), weight, "gr", m) { weight = it } }
                 }
                 FieldRow { m ->
-                    NumberField("G1", g1, "", m, optional = true) { g1 = it }
-                    NumberField("G7", g7, "", m, optional = true) { g7 = it }
+                    ReplaceOnFocus(false) { NumberField("G1", g1, "", m, optional = true) { g1 = it } }
+                    ReplaceOnFocus(false) { NumberField("G7", g7, "", m, optional = true) { g7 = it } }
                 }
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.suggest_length), length, "in", m, optional = true) { length = it }
-                    NumberField(stringResource(R.string.suggest_twist), twist, "in", m, optional = true) { twist = it }
+                    ReplaceOnFocus(false) { NumberField(stringResource(R.string.suggest_length), length, "in", m, optional = true) { length = it } }
+                    ReplaceOnFocus(false) { NumberField(stringResource(R.string.suggest_twist), twist, "in", m, optional = true) { twist = it } }
                 }
                 Choice(stringResource(R.string.suggest_source), sourceType, SourceType.entries, { sourceLabel(it) }) { sourceType = it }
                 OutlinedTextField(
