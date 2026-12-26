@@ -106,11 +106,11 @@ object TargetScreen {
             if (dial && click != null) {
                 // What to dial, after the turret correction; value is the true angle in the unit.
                 val clicks = turret.clicks(value * unit.radians)!!
-                el("span", "advice-value", "$direction${fmt(clicks * click, 2)} ${unit.label}")
+                el("span", "advice-value", "$direction${fmt(clicks * click, 2)}") { el("span", "advice-unit", unit.label) }
                 el("span", "advice-sub", S.dialClicks(clicks))
             } else {
                 // Holds to the nearest 0.05 of the unit, the finest a reticle can be read to.
-                el("span", "advice-value", "$direction${fmt((value / 0.05).roundToInt() * 0.05, 2)} ${unit.label}")
+                el("span", "advice-value", "$direction${fmt((value / 0.05).roundToInt() * 0.05, 2)}") { el("span", "advice-unit", unit.label) }
                 el("span", "advice-sub", S.hold)
             }
         }

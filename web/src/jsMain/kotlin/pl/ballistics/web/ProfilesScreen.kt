@@ -12,6 +12,7 @@ object ProfilesScreen {
         root.card(S.sectionRifles) {
             data.weapons.forEach { w ->
                 el("div", if (w.id == active?.id) "list-item active" else "list-item") {
+                    el("span", "list-check") { if (w.id == active?.id) innerHTML = Icons.CHECK }
                     el("div", "list-text") {
                         el("div", "list-title", w.name)
                         el("div", "list-sub", listOfNotNull(w.caliber.ifBlank { null }, data.ammoFor(w)?.name).joinToString(" · "))

@@ -52,25 +52,12 @@ object ConditionsScreen {
         }
     }
 
-    /** The shot angle and cant, with the camera to measure the angle; also on the target screen. */
+    /** The shot angle and cant; also on the target screen. */
     fun shotAngle(parent: HTMLElement) {
         val c = Store.data.conditions
-        lateinit var angle: HTMLInputElement
         parent.row {
-            angle = numberField(S.labelLookAngle, c.lookAngleDeg, "°") { v -> Store.updateConditions { it.copy(lookAngleDeg = v) } }
+            numberField(S.labelLookAngle, c.lookAngleDeg, "°") { v -> Store.updateConditions { it.copy(lookAngleDeg = v) } }
             numberField(S.labelCant, c.cantDeg, "°") { v -> Store.updateConditions { it.copy(cantDeg = v) } }
-        }
-        parent.el("button", "btn tonal") {
-            setAttribute("type", "button")
-            el("span", "btn-icon") { innerHTML = Icons.CAMERA }
-            el("span", text = S.actionMeasureAngle)
-            onclick = {
-                AngleCamera.open { deg ->
-                    angle.value = deg
-                    Store.updateConditions { it.copy(lookAngleDeg = deg) }
-                }
-                null
-            }
         }
     }
 }

@@ -5,7 +5,7 @@ package pl.ballistics.web
  * Wording follows the Android app's res/values/strings.xml.
  */
 object S {
-    const val tabProfiles = "Profiles"
+    const val tabProfiles = "Rifle"
     const val tabConditions = "Conditions"
     const val tabTable = "DOPE"
     const val tabTarget = "Target"
@@ -17,14 +17,12 @@ object S {
     const val actionSave = "Save"
     const val actionDelete = "Delete"
     const val actionCancel = "Cancel"
-    const val actionClose = "Close"
     const val actionEdit = "Edit"
     const val actionAddRifle = "Add rifle"
     const val actionAddLoad = "Add load"
     const val actionExport = "Export"
     const val actionImport = "Import"
     const val actionMyLocation = "Use my location"
-    const val actionMeasureAngle = "Measure with the camera"
     fun actionUseAngle(deg: String) = "Use $deg°"
 
     const val confirmDelete = "Delete this profile?"
@@ -87,7 +85,7 @@ object S {
     const val labelHumidity = "Humidity"
     const val labelPressure = "Pressure"
     const val labelAltitude = "Altitude"
-    const val labelPressureKind = "Pressure"
+    const val labelPressureKind = "Pressure type"
     const val optionQnh = "QNH"
     const val optionStation = "Station"
     const val labelWindSpeed = "Speed"
@@ -100,7 +98,6 @@ object S {
     const val labelCoriolis = "Coriolis and Eötvös effects"
     const val labelLatitude = "Latitude"
     const val labelAzimuth = "Azimuth of fire"
-    const val hintAngleCamera = "Put the crosshair on the target and hold the phone still."
 
     const val labelTableRange = "DOPE range"
     const val labelTableStep = "Step"
@@ -138,7 +135,7 @@ object S {
     const val hintBackup = "Profiles are stored in this browser only. The file is the same as the Android app's export, so profiles move both ways."
     const val aboutWeb = "Web version of KGW Labs Ballistics, for phones without Android. It uses the same solver as the Android app. Garmin watch pressure, the weather forecast and cloud sync are only in the Android app."
 
-    const val errorNoWeapon = "Add a rifle profile on the Profiles tab."
+    const val errorNoWeapon = "Add a rifle profile on the Rifle tab."
     fun errorNoAmmo(rifle: String) = "Choose a load for $rifle."
     const val errorCannotSolve = "Cannot compute the trajectory"
     fun errorInvalid(field: String) = "Invalid value: $field"
@@ -148,8 +145,6 @@ object S {
     const val errorCurveTooShort = "The Cd curve needs at least two points (Mach Cd)"
     const val errorImport = "This file is not a Ballistics export"
     const val errorNoLocation = "Location is not available"
-    const val errorNoCamera = "The camera is not available; the angle still follows the phone's tilt"
-    const val errorMotionDenied = "Motion access was denied. Allow it in Settings → Safari → Motion & Orientation Access."
 
     const val fieldMass = "bullet weight"
     const val fieldDiameter = "diameter"
