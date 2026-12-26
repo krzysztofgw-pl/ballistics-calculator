@@ -45,9 +45,15 @@ data class WeaponProfile(
     val rightHandTwist: Boolean = true,
     val barrelLengthCm: String = "",
     val barrelInches: Boolean = true,
+    /**
+     * SCOPE, RED_DOT, HOLOGRAPHIC or DIOPTER, as in the Android app. The web version only keeps it (and [clickAtM])
+     * so an exported file round-trips; it solves every sight as a scope.
+     */
+    val sightType: String = "SCOPE",
     val scopeName: String = "",
     val turretUnit: TurretUnit = TurretUnit.MRAD,
     val clickValue: String = "0.1",
+    val clickAtM: String = "50",
     /** Turret correction: measured ÷ dialled; blank is 1. */
     val turretFactor: String = "",
     val sightHeightCm: String = "4.5",
@@ -154,10 +160,17 @@ data class Conditions(
     val targetDirectionDeg: String = "90",
     val targetWidthCm: String = "50",
     val targetHeightCm: String = "50",
+    /** Android's target shape (RECTANGLE / DIAMOND / CIRCLE), kept so a save here does not drop it. */
+    val targetShape: String = "RECTANGLE",
     val windMinMps: String = "",
     val windMaxMps: String = "",
     val windUncertaintyMps: String = "1",
     val rangeUncertaintyM: String = "5",
+    /** Shooting through an opening (Android Target tab); kept so a save here does not drop them. */
+    val openingDistanceM: String = "",
+    val openingWidthCm: String = "",
+    val openingHeightCm: String = "",
+    val openingMarginCm: String = "",
 )
 
 @Serializable
@@ -172,6 +185,7 @@ data class SavedTarget(
     val directionDeg: String = "90",
     val widthCm: String = "50",
     val heightCm: String = "50",
+    val shape: String = "RECTANGLE",
 )
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }

@@ -7,6 +7,10 @@ import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -329,6 +333,19 @@ fun App(vm: MainViewModel = viewModel()) {
         // field scrolls into view instead of staying under the keyboard.
         val modifier = Modifier.fillMaxSize().imePadding()
         saved.SaveableStateProvider(page) {
+        // The keyboard's Next stays on this tab: past the last field it closes the keyboard (see nextFieldActions)
+        // instead of jumping to a field on the next tab, which would swipe the pager there.
+        Box(
+            Modifier
+                .focusProperties {
+                    onExit = {
+                        if (requestedFocusDirection == FocusDirection.Next || requestedFocusDirection == FocusDirection.Previous) {
+                            cancelFocusChange()
+                        }
+                    }
+                }
+                .focusGroup(),
+        ) {
         when (page) {
             RIFLE_TAB -> RifleScreen(
                 data = data,
@@ -349,8 +366,11 @@ fun App(vm: MainViewModel = viewModel()) {
             TARGET_TAB -> TargetScreen(
                 result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,
                 refresh, vm::refreshConditions, vm::undoRefresh, vm.highlightedRefresh, { vm.highlightedRefresh = it }, modifier,
+                sightTrial = data.activeWeapon?.id?.let { vm.sightTrials[it] },
+                onTrySight = vm::trySight,
             )
             else -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
+        }
         }
         }
         }

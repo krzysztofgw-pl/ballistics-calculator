@@ -29,6 +29,28 @@ enum class TurretUnit(val label: String, val radians: Double, val reticleUnit: A
     SMOA("SMOA", Units.SMOA, AngularUnit.MOA, "0.25", 1),
 }
 
+/**
+ * What the rifle is aimed with. A scope has a magnified reticle; a red dot and a holographic sight show their mark
+ * at 1×; a diopter (an aperture rear sight with a ring front sight, as on ISSF rifles) has no reticle at all, and
+ * its clicks are counted on a target face instead.
+ */
+enum class SightType(@StringRes val label: Int) {
+    SCOPE(R.string.sight_scope),
+    RED_DOT(R.string.sight_red_dot),
+    HOLOGRAPHIC(R.string.sight_holographic),
+    DIOPTER(R.string.sight_diopter),
+    ;
+
+    /** A red dot or holographic sight: an illuminated mark seen at 1×. */
+    val collimator: Boolean get() = this == RED_DOT || this == HOLOGRAPHIC
+}
+
+/**
+ * How corrections are counted and shown: in the turret's marked unit, or for a diopter in clicks.
+ * [radians] is one [label] unit; [defaultClick] is the click a new turret in this unit starts with.
+ */
+data class TurretScale(val label: String, val radians: Double, val decimals: Int, val defaultClick: String)
+
 /** G1…RA4 map to the standard drag functions; CUSTOM uses a pasted Cd(Mach) curve. */
 enum class DragType { G1, G7, G2, G5, G6, G8, GI, GS, RA4, CUSTOM }
 
@@ -36,6 +58,54 @@ fun newId(): String = UUID.randomUUID().toString()
 
 /** A turret correction as typed; blank, unreadable or not positive is 1. */
 private fun factor(text: String): Double = text.toNumber()?.takeIf { it > 0 } ?: 1.0
+
+/** A named rear aperture to front ring distance, e.g. for one position; at most [MAX] per rifle, names up to [NAME_LENGTH]. */
+@Serializable
+data class SightPosition(val name: String = "", val peepToRingMm: String = "") {
+    companion object {
+        const val MAX = 3
+        const val NAME_LENGTH = 20
+    }
+}
+
+/**
+ * A diopter as the eye sees it, in mm. Seen from the eye everything is an angle: half a size over its distance.
+ * The rear aperture is out of focus right in front of the eye, so it shows as a bright field with a soft edge.
+ */
+data class DiopterGeometry(
+    val eyeToPeepMm: Double,
+    val peepToRingMm: Double,
+    val peepMm: Double,
+    val ringInnerMm: Double,
+    val ringOuterMm: Double,
+    val tunnelThreadMm: Double,
+) {
+    private val toRing get() = eyeToPeepMm + peepToRingMm
+
+    /**
+     * Light through a small hole near the eye: every direction whose ray bundle through the hole still meets the
+     * pupil is seen. Fully lit out to |pupil − hole| / 2 off axis, dark from (pupil + hole) / 2 (over the eye distance).
+     */
+    val fieldFullRad get() = kotlin.math.abs(PUPIL_MM - peepMm) / 2 / eyeToPeepMm
+    val fieldEdgeRad get() = (PUPIL_MM + peepMm) / 2 / eyeToPeepMm
+
+    /** The tunnel's clear bore (about 1 mm under the insert thread) and its outer wall (about 4 mm over). */
+    val tunnelBoreRad get() = (tunnelThreadMm - 1) / 2 / toRing
+    val tunnelWallRad get() = (tunnelThreadMm + 4) / 2 / toRing
+    val ringInnerRad get() = ringInnerMm / 2 / toRing
+    val ringOuterRad get() = ringOuterMm / 2 / toRing
+
+    companion object {
+        /** A daylight pupil. */
+        const val PUPIL_MM = 3.0
+    }
+}
+
+/** The unit label of a diopter's corrections, which are counted in clicks. */
+const val CLICKS = "clicks"
+
+/** A typical match diopter click, 1 mm at 50 m (Anschütz 7002/20, Feinwerkbau), used until one is typed. */
+const val DEFAULT_DIOPTER_CLICK_RAD = 0.001 / 50
 
 /** Typical change of muzzle velocity with powder temperature, used when a load gives none: 0.5 m/s per °C (Prof. Ejsmond). */
 const val STANDARD_POWDER_SENSITIVITY = 0.5
@@ -58,9 +128,36 @@ data class WeaponProfile(
     /** The editor shows the barrel length in inches; off, in cm. */
     val barrelInches: Boolean = true,
 
+    val sightType: SightType = SightType.SCOPE,
     val scopeName: String = "",
     val turretUnit: TurretUnit = TurretUnit.MRAD,
+    /** One click in [turretUnit]; on a diopter, how far one click moves the impact in mm at [clickAtM]. */
     val clickValue: String = "0.1",
+    /** Diopter only: the distance its click is given for, as makers state it ("1 mm at 50 m"). */
+    val clickAtM: String = "50",
+    /*
+     * Diopter only: the sight's geometry, for the sight picture on the Target tab (all in mm). In the rifle: the front
+     * tunnel's insert thread (M18 or M22), the ranges of the adjustable rear aperture and front ring, and up to three
+     * named rear aperture to ring distances (e.g. one per position), the eye to the rear aperture, the rear aperture's
+     * hole and a plain ring's hole and outer edge. All typed in the rifle editor only: the sliders beside the sight
+     * picture try other sizes (a [DiopterGeometry] kept while the app runs) without changing the rifle (Krzysiek).
+     */
+    val tunnelThreadMm: Int = 18,
+    val peepMinMm: String = "0.5",
+    val peepMaxMm: String = "3.0",
+    // A plain ring insert (Krzysiek's: 4.0 mm hole, 1 mm thick, so 4/6 mm) or an adjustable iris, whose hole and outer
+    // edge each have their own range (his defaults after AHG 9750 Duo-Iris, 2.8–4.8 / 6.4–9.0 mm: 2.8–4.8 and 4.8–9).
+    val ringIris: Boolean = false,
+    val ringInnerMinMm: String = "2.8",
+    val ringInnerMaxMm: String = "4.8",
+    val ringOuterMinMm: String = "4.8",
+    val ringOuterMaxMm: String = "9.0",
+    val sightPositions: List<SightPosition> = listOf(SightPosition("Prone", "850")),
+    /** About 4–5 cm is what shooters are advised (Krzysiek). */
+    val eyeToPeepMm: String = "45",
+    val peepMm: String = "1.1",
+    val ringInnerMm: String = "4.0",
+    val ringOuterMm: String = "6.0",
     /** Turret correction: what the turrets really move per marked unit, measured ÷ dialled; blank is 1. */
     val turretFactor: String = "",
     val sightHeightCm: String = "4.5",
@@ -112,8 +209,42 @@ data class WeaponProfile(
         return copy(zeroSuppressed = suppressed, suppressorShiftUp = flip(suppressorShiftUp), suppressorShiftRight = flip(suppressorShiftRight))
     }
 
+    /** The angle one diopter click moves the impact; null until click and distance are typed. */
+    val diopterClickRad: Double?
+        get() {
+            val mm = clickValue.toNumber()?.takeIf { it > 0 } ?: return null
+            val at = clickAtM.toNumber()?.takeIf { it > 0 } ?: return null
+            return mm / 1000 / at
+        }
+
+    /** The diopter's geometry as numbers, typical values where a field is blank or unreadable. */
+    val diopterGeometry: DiopterGeometry
+        get() {
+            fun mm(v: String, d: Double) = v.toNumber()?.takeIf { it > 0 } ?: d
+            return DiopterGeometry(
+                eyeToPeepMm = mm(eyeToPeepMm, 45.0),
+                peepToRingMm = sightPositions.firstNotNullOfOrNull { it.peepToRingMm.toNumber()?.takeIf { v -> v > 0 } } ?: 850.0,
+                peepMm = mm(peepMm, 1.1),
+                ringInnerMm = mm(ringInnerMm, 4.0),
+                ringOuterMm = mm(ringOuterMm, 6.0).coerceAtLeast(mm(ringInnerMm, 4.0)),
+                tunnelThreadMm = tunnelThreadMm.toDouble(),
+            )
+        }
+
+    /** The unit corrections are shown in: the turret's, or clicks on a diopter. */
+    val turretScale: TurretScale
+        get() = if (sightType == SightType.DIOPTER) {
+            TurretScale(CLICKS, diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD, 0, "1")
+        } else {
+            TurretScale(turretUnit.label, turretUnit.radians, turretUnit.decimals, turretUnit.defaultClick)
+        }
+
     val elevationTurret: Turret
-        get() = Turret(turretUnit.radians, clickValue.toNumber()?.takeIf { it > 0 }, factor(turretFactor))
+        get() = if (sightType == SightType.DIOPTER) {
+            Turret(turretScale.radians, 1.0, factor(turretFactor))
+        } else {
+            Turret(turretUnit.radians, clickValue.toNumber()?.takeIf { it > 0 }, factor(turretFactor))
+        }
 
     /** The same click and correction as elevation: a different windage turret is too rare to ask about. */
     val windageTurret: Turret get() = elevationTurret
@@ -195,6 +326,8 @@ data class Conditions(
     val targetDirectionDeg: String = "90",
     val targetWidthCm: String = "50",
     val targetHeightCm: String = "50",
+    /** For the hit probability; a circle's diameter is [targetWidthCm]. */
+    val targetShape: TargetShape = TargetShape.RECTANGLE,
     /** Lightest and strongest wind expected; the forecast fills them in. Blank means not given. */
     val windMinMps: String = "",
     val windMaxMps: String = "",
@@ -204,21 +337,32 @@ data class Conditions(
     /** How well the wind and the distance are known (1 σ), for the hit probability. */
     val windUncertaintyMps: String = "1",
     val rangeUncertaintyM: String = "5",
+    /**
+     * An opening the shot goes through (window, loophole, gap in cover): its distance from the muzzle, blank when there
+     * is none, its size, and the extra room to leave around the bullet (blank: 2.5 calibres).
+     */
+    val openingDistanceM: String = "",
+    val openingWidthCm: String = "",
+    val openingHeightCm: String = "",
+    val openingMarginCm: String = "",
 ) {
     /** Everything the table depends on; the target settings are solved on the target screen. */
     fun withoutTarget(): Conditions {
         val d = Conditions()
         return copy(
             targetRangeM = d.targetRangeM, targetMoving = d.targetMoving, targetSpeedMps = d.targetSpeedMps, targetDirectionDeg = d.targetDirectionDeg,
-            targetWidthCm = d.targetWidthCm, targetHeightCm = d.targetHeightCm, windMinMps = d.windMinMps,
+            targetWidthCm = d.targetWidthCm, targetHeightCm = d.targetHeightCm, targetShape = d.targetShape, windMinMps = d.windMinMps,
             windMaxMps = d.windMaxMps, windFromMinDeg = d.windFromMinDeg, windFromMaxDeg = d.windFromMaxDeg, windUncertaintyMps = d.windUncertaintyMps, rangeUncertaintyM = d.rangeUncertaintyM,
+            openingDistanceM = d.openingDistanceM, openingWidthCm = d.openingWidthCm, openingHeightCm = d.openingHeightCm,
+            openingMarginCm = d.openingMarginCm,
         )
     }
 
-    /** The conditions with [t]'s distance, angles, motion and size. */
+    /** The conditions with [t]'s distance, angles, motion, size and shape. */
     fun withTarget(t: SavedTarget) = copy(
         targetRangeM = t.rangeM, lookAngleDeg = t.lookAngleDeg, azimuthDeg = t.azimuthDeg,
         targetMoving = t.moving, targetSpeedMps = t.speedMps, targetDirectionDeg = t.directionDeg, targetWidthCm = t.widthCm, targetHeightCm = t.heightCm,
+        targetShape = t.shape,
     )
 }
 
@@ -235,12 +379,21 @@ data class SavedTarget(
     val directionDeg: String = "90",
     val widthCm: String = "50",
     val heightCm: String = "50",
+    val shape: TargetShape = TargetShape.RECTANGLE,
 ) {
     /** This target with the values currently set in [c]. */
     fun from(c: Conditions) = copy(
         rangeM = c.targetRangeM, lookAngleDeg = c.lookAngleDeg, azimuthDeg = c.azimuthDeg,
         moving = c.targetMoving, speedMps = c.targetSpeedMps, directionDeg = c.targetDirectionDeg, widthCm = c.targetWidthCm, heightCm = c.targetHeightCm,
+        shape = c.targetShape,
     )
+}
+
+/** Shape of the target the hit probability is worked out for; unknown values from newer versions read as a rectangle. */
+enum class TargetShape(@StringRes val label: Int) {
+    RECTANGLE(R.string.shape_rectangle),
+    DIAMOND(R.string.shape_diamond),
+    CIRCLE(R.string.shape_circle),
 }
 
 enum class ThemeMode(@StringRes val label: Int) {
@@ -370,8 +523,18 @@ enum class AltitudeSource(@StringRes val label: Int) {
 @Serializable
 data class Correction(val dialElevation: Boolean = false, val dialWindage: Boolean = false) {
     companion object {
-        /** Tree reticles are made for holding both; on the others elevation is dialed and wind held. */
-        fun defaultFor(reticleId: String) = if (reticleId.endsWith("-tree")) Correction() else Correction(dialElevation = true)
+        /**
+         * Tree reticles and red dot / holographic marks are made for holding both; on a diopter both are dialed
+         * (ISSF shooters click); on the other reticles elevation is dialed and wind held.
+         */
+        fun defaultFor(reticleId: String) = when {
+            reticleId == DIOPTER_KEY -> Correction(dialElevation = true, dialWindage = true)
+            reticleId.endsWith("-tree") || reticleId.startsWith("rd-") || reticleId.startsWith("holo-") -> Correction()
+            else -> Correction(dialElevation = true)
+        }
+
+        /** A diopter has no reticle; its dial-or-hold choice is kept under this key, and both axes are dialed. */
+        const val DIOPTER_KEY = "diopter"
     }
 }
 

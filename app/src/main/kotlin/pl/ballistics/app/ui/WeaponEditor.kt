@@ -3,6 +3,7 @@ package pl.ballistics.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -27,7 +28,10 @@ import pl.ballistics.app.TargetInputs
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.data.AmmoProfile
+import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
+import pl.ballistics.app.data.SightPosition
+import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.RailPlatform
 import pl.ballistics.app.data.TurretUnit
 import pl.ballistics.app.data.WeaponProfile
@@ -89,22 +93,99 @@ fun WeaponEditor(
         }
 
         Section(stringResource(R.string.section_scope_mount)) {
-            TextInput(stringResource(R.string.label_scope), w.scopeName) { w = w.copy(scopeName = it) }
+            // Scope, red dot, holographic sight or diopter: the fields below follow the kind of sight.
+            ConnectedOptions(SightType.entries, w.sightType, { stringResource(it.label) }) { v -> w = withSight(w, v) }
+            val sight = w.sightType
+            TextInput(stringResource(if (sight == SightType.SCOPE) R.string.label_scope else R.string.label_sight_name), w.scopeName) { w = w.copy(scopeName = it) }
+            if (sight == SightType.DIOPTER) {
+                // Makers give a diopter's click as the impact's move at a distance: "1 mm at 50 m".
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_click_value), w.clickValue, "mm", m) { w = w.copy(clickValue = it) }
+                    ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_click_at), w.clickAtM, "m", m) { w = w.copy(clickAtM = it) } }
+                }
+                NumberField(
+                    stringResource(R.string.label_turret_correction), w.turretFactor, "", optional = true,
+                    placeholder = "1", onHelp = { help = true },
+                ) { w = w.copy(turretFactor = it) }
+                val click = w.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD
+                fun f(t: IssfTarget) = "%.1f".format(clicksPerRing(t, click))
+                Text(
+                    stringResource(R.string.diopter_clicks_per_ring, f(IssfTarget.AIR_10M), f(IssfTarget.RIFLE_50M), f(IssfTarget.RIFLE_300M)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                NumberField(stringResource(R.string.label_sight_height_open), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+                // The front tunnel's thread, the ranges of the adjustable rear aperture and ring, and the rear aperture to
+                // ring distance per position; the values in use are set beside the sight picture (Krzysiek).
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text(stringResource(R.string.label_tunnel), Modifier.weight(1f))
+                    ConnectedOptions(listOf(18, 22), w.tunnelThreadMm, { "M$it" }) { w = w.copy(tunnelThreadMm = it) }
+                }
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_peep_from), w.peepMinMm, "mm", m) { w = w.copy(peepMinMm = it) }
+                    NumberField(stringResource(R.string.label_range_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
+                }
+                // The sizes the sight picture starts from; the sliders beside it only try others (Krzysiek).
+                FieldRow { m ->
+                    ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_eye_to_peep), w.eyeToPeepMm, "mm", m) { w = w.copy(eyeToPeepMm = it) } }
+                    NumberField(stringResource(R.string.label_peep_in_use), w.peepMm, "mm", m) { w = w.copy(peepMm = it) }
+                }
+                TwoOptions(stringResource(R.string.label_ring), stringResource(R.string.ring_fixed), stringResource(R.string.ring_iris), !w.ringIris) {
+                    w = w.copy(ringIris = !it)
+                }
+                if (w.ringIris) {
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_inner), w.ringInnerMinMm, "mm", m) { w = w.copy(ringInnerMinMm = it) }
+                        NumberField(stringResource(R.string.label_range_to), w.ringInnerMaxMm, "mm", m) { w = w.copy(ringInnerMaxMm = it) }
+                    }
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_outer), w.ringOuterMinMm, "mm", m) { w = w.copy(ringOuterMinMm = it) }
+                        NumberField(stringResource(R.string.label_range_to), w.ringOuterMaxMm, "mm", m) { w = w.copy(ringOuterMaxMm = it) }
+                    }
+                } else {
+                    // A plain insert: its own sizes, set here once.
+                    FieldRow { m ->
+                        NumberField(stringResource(R.string.label_ring_inner), w.ringInnerMm, "mm", m) { w = w.copy(ringInnerMm = it) }
+                        NumberField(stringResource(R.string.label_ring_outer), w.ringOuterMm, "mm", m) { w = w.copy(ringOuterMm = it) }
+                    }
+                }
+                // Up to three named rear aperture to ring distances (e.g. prone, kneeling, standing); a row without a
+                // distance is dropped, the first stays.
+                Text(stringResource(R.string.label_peep_to_ring), style = MaterialTheme.typography.bodyMedium)
+                val rows = (w.sightPositions + List(SightPosition.MAX) { SightPosition() }).take(SightPosition.MAX)
+                fun setRow(i: Int, p: SightPosition) {
+                    val all = rows.toMutableList().also { it[i] = p }
+                    w = w.copy(sightPositions = all.filterIndexed { k, r -> k == 0 || r.name.isNotBlank() || r.peepToRingMm.isNotBlank() })
+                }
+                rows.forEachIndexed { i, r ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        TextInput(stringResource(R.string.label_position_name), r.name, Modifier.weight(1f)) {
+                            setRow(i, r.copy(name = it.take(SightPosition.NAME_LENGTH)))
+                        }
+                        ReplaceOnFocus(true) {
+                            NumberField(stringResource(R.string.label_distance_short), r.peepToRingMm, "mm", Modifier.weight(1f), optional = i > 0) {
+                                setRow(i, r.copy(peepToRingMm = it))
+                            }
+                        }
+                    }
+                }
+                return@Section
+            }
             val unit = w.turretUnit
-            Choice(stringResource(R.string.label_turret_units), unit, TurretUnit.entries, { it.label }) { v ->
+            // A red dot or holographic sight is only held: its turrets are for zeroing, so no click fields.
+            if (!sight.collimator) Choice(stringResource(R.string.label_turret_units), unit, TurretUnit.entries, { it.label }) { v ->
                 // MOA and SMOA share click sizes, so a click typed for one stays.
                 val keepClicks = v.reticleUnit == unit.reticleUnit
                 w = w.copy(turretUnit = v).let { if (keepClicks) it else it.copy(clickValue = v.defaultClick) }
             }
             // The click and the turret correction (measured ÷ dialled, blank is 1), explained in Help.
-            FieldRow { m ->
+            if (!sight.collimator) FieldRow { m ->
                 NumberField(stringResource(R.string.label_click_value), w.clickValue, unit.label, m) { w = w.copy(clickValue = it) }
                 NumberField(
                     stringResource(R.string.label_turret_correction), w.turretFactor, "", m, optional = true,
                     placeholder = "1", onHelp = { help = true },
                 ) { w = w.copy(turretFactor = it) }
             }
-            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.family) }) {
+            ReticleChoice(stringResource(R.string.label_reticle), Reticles.byId(w.reticleId), unit.reticleUnit, { stringResource(it.family) }, sight) {
                 w = w.copy(
                     reticleId = it.id,
                     reticleGraduation = "",
@@ -112,6 +193,11 @@ fun WeaponEditor(
                     calibratedMagnification = it.calibratedMagnification?.let { m -> if (m % 1.0 == 0.0) m.toInt().toString() else m.toString() }
                         ?: w.calibratedMagnification,
                 )
+            }
+            if (sight.collimator) {
+                NumberField(stringResource(R.string.label_sight_height_open), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
+                return@Section
             }
             Reticles.byId(w.reticleId).takeIf { Reticles.canRegraduate(it) }?.let { r ->
                 NumberField(
@@ -122,14 +208,16 @@ fun WeaponEditor(
             Choice(stringResource(R.string.label_focal_plane), w.focalPlane, FocalPlane.entries, { stringResource(it.label) }) { w = w.copy(focalPlane = it) }
             FieldRow { m ->
                 if (w.focalPlane == FocalPlane.SFP) {
-                    NumberField(stringResource(R.string.label_calibrated_mag), w.calibratedMagnification, "×", m) {
-                        w = w.copy(calibratedMagnification = it)
+                    ReplaceOnFocus(true) {
+                        NumberField(stringResource(R.string.label_calibrated_mag), w.calibratedMagnification, "×", m) {
+                            w = w.copy(calibratedMagnification = it)
+                        }
                     }
                 }
             }
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_min_mag), w.minMagnification, "×", m) { w = w.copy(minMagnification = it) }
-                NumberField(stringResource(R.string.label_max_mag), w.maxMagnification, "×", m) { w = w.copy(maxMagnification = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_min_mag), w.minMagnification, "×", m) { w = w.copy(minMagnification = it) } }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_max_mag), w.maxMagnification, "×", m) { w = w.copy(maxMagnification = it) } }
             }
             NumberField(stringResource(R.string.label_sight_height), w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
             FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { mountHelper = true }) { Text(stringResource(R.string.action_sight_height_helper)) }
@@ -162,9 +250,9 @@ fun WeaponEditor(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
-            NumberField(stringResource(R.string.label_zero_range), w.zeroRangeM, "m") { w = w.copy(zeroRangeM = it) }
+            ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_zero_range), w.zeroRangeM, "m") { w = w.copy(zeroRangeM = it) } }
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_temperature), w.zeroTemperatureC, "°C", m) { w = w.copy(zeroTemperatureC = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_temperature), w.zeroTemperatureC, "°C", m) { w = w.copy(zeroTemperatureC = it) } }
                 NumberField(
                     stringResource(if (w.zeroPressureIsQnh) R.string.label_pressure_qnh else R.string.label_pressure_station),
                     w.zeroPressureHpa, "hPa", m,
@@ -176,7 +264,7 @@ fun WeaponEditor(
                 w.zeroPressureIsQnh,
             ) { w = w.copy(zeroPressureIsQnh = it) }
             if (w.zeroPressureIsQnh) {
-                NumberField(stringResource(R.string.label_altitude), w.zeroAltitudeM, "m") { w = w.copy(zeroAltitudeM = it) }
+                ReplaceOnFocus(true) { NumberField(stringResource(R.string.label_altitude), w.zeroAltitudeM, "m") { w = w.copy(zeroAltitudeM = it) } }
             }
             // The suppressor switch sits with the rifle; how the zero relates to it shows here once it is on.
             if (w.suppressor) {
@@ -188,10 +276,10 @@ fun WeaponEditor(
                 // Where the impact goes in the other state than the zero; switching the zero flips the signs.
                 val other = stringResource(if (w.zeroSuppressed) R.string.option_bare else R.string.option_suppressed)
                 FieldRow { m ->
-                    NumberField(stringResource(R.string.label_poi_up_in, other), w.suppressorShiftUp, w.turretUnit.label, m, optional = true) {
+                    NumberField(stringResource(R.string.label_poi_up_in, other), w.suppressorShiftUp, w.turretScale.label, m, optional = true) {
                         w = w.copy(suppressorShiftUp = it)
                     }
-                    NumberField(stringResource(R.string.label_poi_right_in, other), w.suppressorShiftRight, w.turretUnit.label, m, optional = true) {
+                    NumberField(stringResource(R.string.label_poi_right_in, other), w.suppressorShiftRight, w.turretScale.label, m, optional = true) {
                         w = w.copy(suppressorShiftRight = it)
                     }
                 }
@@ -243,7 +331,7 @@ private fun fmtLength(cm: Double, inches: Boolean, unit: Boolean = false): Strin
 }
 
 @Composable
-fun TextInput(label: String, value: String, onChange: (String) -> Unit) {
+fun TextInput(label: String, value: String, modifier: Modifier = Modifier.fillMaxWidth(), onChange: (String) -> Unit) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
@@ -251,7 +339,7 @@ fun TextInput(label: String, value: String, onChange: (String) -> Unit) {
         singleLine = true,
         keyboardOptions = NextFieldOptions,
         keyboardActions = nextFieldActions(),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 
@@ -325,4 +413,33 @@ private fun MountHelperDialog(onDismiss: () -> Unit, onUse: (String) -> Unit) {
         },
         dismissButton = { FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
     )
+}
+
+/**
+ * [w] with its sight changed to [sight]: a red dot or holographic sight starts at 1× with its first mark and the
+ * usual ½ MOA click; a diopter with 1 mm at 50 m; back to a scope, the default reticle and click when they no longer fit.
+ */
+private fun withSight(w: WeaponProfile, sight: SightType): WeaponProfile {
+    if (sight == w.sightType) return w
+    val reticle = Reticles.byId(w.reticleId)
+    val keepReticle = reticle.sight == sight
+    return when (sight) {
+        SightType.DIOPTER -> w.copy(sightType = sight, clickValue = "1", clickAtM = "50")
+        SightType.SCOPE -> w.copy(
+            sightType = sight,
+            reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+            clickValue = if (w.sightType == SightType.DIOPTER || w.sightType.collimator) w.turretUnit.defaultClick else w.clickValue,
+            minMagnification = if (w.sightType == SightType.SCOPE) w.minMagnification else "1",
+            maxMagnification = if (w.sightType == SightType.SCOPE) w.maxMagnification else "25",
+        )
+        else -> w.copy(
+            sightType = sight,
+            reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+            turretUnit = TurretUnit.MOA,
+            clickValue = "0.5",
+            focalPlane = FocalPlane.FFP,
+            minMagnification = "1",
+            maxMagnification = "1",
+        )
+    }
 }

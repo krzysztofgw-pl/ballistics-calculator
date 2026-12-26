@@ -2,6 +2,9 @@ package pl.ballistics.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -35,6 +38,19 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
 import pl.ballistics.app.CalcResult
 import pl.ballistics.app.R
 import pl.ballistics.app.TargetAnalysis
@@ -43,6 +59,7 @@ import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.Conditions
+import pl.ballistics.app.data.TargetShape
 import pl.ballistics.app.rangeFromSize
 import pl.ballistics.app.reticle.Reticle
 import pl.ballistics.app.toNumber
@@ -70,7 +87,20 @@ fun Collapsible(title: String, initiallyOpen: Boolean = false, content: @Composa
             Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
         AnimatedVisibility(open) {
-            Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The keyboard's Next stays in the open card: past its last field it closes the keyboard.
+            Column(
+                Modifier
+                    .focusProperties {
+                        onExit = {
+                            if (requestedFocusDirection == FocusDirection.Next || requestedFocusDirection == FocusDirection.Previous) {
+                                cancelFocusChange()
+                            }
+                        }
+                    }
+                    .focusGroup()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 content()
             }
         }
@@ -90,7 +120,8 @@ private fun Double.f(decimals: Int) = "%.${decimals}f".format(this)
 private fun cm(m: Double) = (m * 100).roundToInt().toString()
 
 /**
- * Wind bracket, range error, temperature, hit probability, ranging with the reticle and BC truing, at the chosen distance.
+ * Wind bracket, range error, temperature, hit probability, ranging with the reticle, shooting through an opening and BC
+ * truing, at the chosen distance.
  * [dialedRad] is the windage the turret is set to (dialed or turned by hand): the wind bracket shows the holds left over
  * after it, so it follows the turret like the gust marks in the reticle above.
  */
@@ -108,6 +139,8 @@ fun TargetTools(
     onUseDistance: (Double) -> Unit,
     onSaveAmmo: (AmmoProfile) -> Unit,
     onAddAmmoCopy: (from: AmmoProfile, copy: AmmoProfile) -> Unit,
+    diopterFace: Pair<IssfTarget, pl.ballistics.app.data.DiopterGeometry>? = null,
+    openingScope: OpeningScope? = null,
 ) {
     val unit = result.turretUnit
     val digits = unit.decimals
@@ -131,13 +164,20 @@ fun TargetTools(
             val b = forecast.copy(minRad = forecast.minRad - dialedRad, maxRad = forecast.maxRad - dialedRad)
             val spread = abs(b.maxRad - b.minRad)
             // The reticle shows a hold on the side the bullet drifts to, opposite the correction.
-            fun x(rad: Double) = -rad / reticle.unit.radians * reticleScale
+            // A diopter has no reticle: the strip counts clicks of correction, R on the right (Krzysiek's sights).
+            val diopter = reticle.sight == pl.ballistics.app.data.SightType.DIOPTER
+            fun x(rad: Double) = if (diopter) rad / unit.radians else -rad / reticle.unit.radians * reticleScale
             val holds = buildList {
                 add(BracketHold(x(b.minRad), side(b.minRad), "", strong = false))
                 if (abs(b.maxRad - b.minRad) > 1e-9) add(BracketHold(x(b.maxRad), side(b.maxRad), "", strong = true))
             }.filter { it.x.isFinite() }
-            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, cm(spread * analysis.point.rangeM))
-            if (holds.isNotEmpty()) WindBracketView(reticle, holds, if (holds.size == 2) spreadText else null)
+            val spreadText = stringResource(R.string.wind_bracket_spread, (spread / unit.radians).f(digits), unit.label, lengthText(spread * analysis.point.rangeM))
+            val pill = if (holds.size == 2) spreadText else null
+            if (diopterFace != null) {
+                // Through a diopter: the black held in the ring (Krzysiek); a correction R lands the shot left, so the black goes left.
+                val blacks = holds.map { BracketHold(-it.x * unit.radians, it.hold, it.wind, it.strong) }
+                DiopterBracketView(diopterFace.first, diopterFace.second, analysis.point.rangeM, blacks, pill)
+            } else if (holds.isNotEmpty()) WindBracketView(reticle, holds, pill, minWidth = if (diopter) 10.0 else null)
             if (ChartKind.BRACKET_DIRECTION in charts) analysis.bracketSweep?.let { sw ->
                 val light = sw.light.map { (d, c) -> d to c - dialedRad }
                 val strong = sw.strong.map { (d, c) -> d to c - dialedRad }
@@ -209,7 +249,7 @@ fun TargetTools(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    Text("${cm(abs(m.missM))} cm", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(lengthText(abs(m.missM)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
             if (ChartKind.RANGE_ERROR in charts && analysis.rangeCurve.size > 1) {
@@ -230,7 +270,7 @@ fun TargetTools(
                         val curve = analysis.rangeCurve.map { it.errorM to it.missM * 100 }
                         listOfNotNull(curve.valueAt(x)?.let { v ->
                             val signed = if (x > 0.5) "+" + x.roundToInt() else if (x < -0.5) "−" + abs(x).roundToInt() else "0"
-                            ChartPoint(x, v, chartColors[1], AnnotatedString((if (v >= 0) "↑" else "↓") + "${abs(v).roundToInt()} cm"), "$signed m")
+                            ChartPoint(x, v, chartColors[1], AnnotatedString((if (v >= 0) "↑" else "↓") + lengthText(abs(v) / 100)), "$signed m")
                         })
                     },
                 )
@@ -260,14 +300,27 @@ fun TargetTools(
     }
 
     Collapsible(stringResource(R.string.section_hit_probability)) {
-        FieldRow { m ->
-            NumberField(stringResource(R.string.label_target_width), conditions.targetWidthCm, "cm", m) { v ->
-                update { it.copy(targetWidthCm = v) }
-            }
-            NumberField(stringResource(R.string.label_target_height), conditions.targetHeightCm, "cm", m) { v ->
-                update { it.copy(targetHeightCm = v) }
-            }
-        }
+        val shape = conditions.targetShape
+        ConnectedOptions(TargetShape.entries, shape, { stringResource(it.label) }) { v -> update { it.copy(targetShape = v) } }
+        // The target to scale, dimensioned like the opening, with the spread of the shots round the hold.
+        val spread = TargetSpread(
+            plate = MaterialTheme.colorScheme.surface,
+            frame = MaterialTheme.colorScheme.outline,
+            ink = MaterialTheme.colorScheme.onSurface,
+            shots = chartColors[2],
+            shape = shape,
+            measurer = rememberTextMeasurer(),
+            sdRightM = analysis?.hit?.horizontalSdM,
+            sdUpM = analysis?.hit?.verticalSdM,
+        )
+        DimensionedDrawing(
+            conditions.targetWidthCm, conditions.targetHeightCm,
+            stringResource(if (shape == TargetShape.CIRCLE) R.string.label_diameter else R.string.label_opening_width),
+            stringResource(R.string.label_opening_height),
+            onWidth = { v -> update { it.copy(targetWidthCm = v) } },
+            onHeight = { v -> update { it.copy(targetHeightCm = v) } },
+            round = shape == TargetShape.CIRCLE,
+        ) { r -> drawTarget(r, spread) }
         FieldRow { m ->
             NumberField(stringResource(R.string.label_wind_uncertainty), conditions.windUncertaintyMps, "m/s", m) { v ->
                 update { it.copy(windUncertaintyMps = v) }
@@ -293,8 +346,8 @@ fun TargetTools(
             Text(
                 stringResource(
                     R.string.hit_breakdown,
-                    cm(h.verticalSdM), cm(h.fromVelocityM), cm(h.fromRangeM), cm(h.fromRifleM),
-                    cm(h.horizontalSdM), cm(h.fromWindM), cm(h.fromRifleM),
+                    lengthText(h.verticalSdM), lengthText(h.fromVelocityM), lengthText(h.fromRangeM), lengthText(h.fromRifleM),
+                    lengthText(h.horizontalSdM), lengthText(h.fromWindM), lengthText(h.fromRifleM),
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
@@ -325,7 +378,8 @@ fun TargetTools(
         }
     }
 
-    Collapsible(stringResource(R.string.section_ranging)) {
+    // A diopter has no reticle to range with.
+    if (reticle.sight != pl.ballistics.app.data.SightType.DIOPTER) Collapsible(stringResource(R.string.section_ranging)) {
         var size by remember { mutableStateOf("") }
         var reading by remember { mutableStateOf("") }
         val sizeCm = size.toNumber() ?: (inputs.heightM * 100)
@@ -341,5 +395,68 @@ fun TargetTools(
         }
     }
 
+    OpeningCard(result, conditions, update, analysis, inputs, openingScope)
+
     BcTruingCard(result, analysis?.point?.rangeM, onSaveAmmo, onAddAmmoCopy)
+}
+
+/** Colours and spread (1 σ each way, null until worked out) for [drawTarget]. */
+private class TargetSpread(
+    val plate: Color,
+    val frame: Color,
+    val ink: Color,
+    val shots: Color,
+    val shape: TargetShape,
+    val measurer: TextMeasurer,
+    val sdRightM: Double?,
+    val sdUpM: Double?,
+)
+
+/**
+ * The target with the hold at its centre and the spread of the shots as ellipses of 1 and 2 σ: about 39 % and 86 % of
+ * the shots land inside them.
+ */
+private fun DrawScope.drawTarget(r: DrawnRect, k: TargetSpread) {
+    val outline = Path().apply {
+        when (k.shape) {
+            TargetShape.RECTANGLE -> addRect(Rect(r.left, r.top, r.left + r.width, r.top + r.height))
+            TargetShape.CIRCLE -> addOval(Rect(r.left, r.top, r.left + r.width, r.top + r.height))
+            TargetShape.DIAMOND -> {
+                moveTo(r.left + r.width / 2, r.top)
+                lineTo(r.left + r.width, r.top + r.height / 2)
+                lineTo(r.left + r.width / 2, r.top + r.height)
+                lineTo(r.left, r.top + r.height / 2)
+                close()
+            }
+        }
+    }
+    drawPath(outline, k.plate)
+    val cx = r.x(0.0)
+    val cy = r.y(0.0)
+    val sx = k.sdRightM
+    val sy = k.sdUpM
+    if (sx != null && sy != null) {
+        val label = TextStyle(fontSize = 11.sp, color = k.shots)
+        // 1 σ filled, 2 σ as a dashed outline only, so a wide spread does not paint over the whole drawing.
+        listOf(2f to "2σ", 1f to "1σ").forEach { (n, name) ->
+            val rx = (sx * r.pxPerM * n).toFloat()
+            val ry = (sy * r.pxPerM * n).toFloat()
+            val topLeft = Offset(cx - rx, cy - ry)
+            val oval = Size(2 * rx, 2 * ry)
+            if (n == 1f) {
+                drawOval(k.shots.copy(alpha = 0.25f), topLeft, oval)
+                drawOval(k.shots, topLeft, oval, style = Stroke(1.dp.toPx()))
+            } else {
+                drawOval(k.shots, topLeft, oval, style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 4.dp.toPx()))))
+            }
+            // Each name just inside the top of its ellipse, where it is still on the drawing.
+            val t = k.measurer.measure(name, label)
+            val ty = cy - ry + 2.dp.toPx()
+            if (ty > 0 && 2 * ry > 2.5f * t.size.height) drawText(t, topLeft = Offset(cx - t.size.width / 2, ty))
+        }
+    }
+    drawPath(outline, k.frame, style = Stroke(2.dp.toPx()))
+    val arm = 8.dp.toPx()
+    drawLine(k.ink, Offset(cx - arm, cy), Offset(cx + arm, cy), 1.5.dp.toPx())
+    drawLine(k.ink, Offset(cx, cy - arm), Offset(cx, cy + arm), 1.5.dp.toPx())
 }
