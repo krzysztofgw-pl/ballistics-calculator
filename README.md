@@ -234,8 +234,10 @@ code with Android through `core/`. It covers:
   true-scale sight picture and ring trials), red dot or holographic reticles, and scope reticles at true scale
   with the trajectory dots, the turrets turned by hand and the zoom.
 - The **Target tools** under the sight: wind bracket, range error, temperature, hit probability (with the target
-  drawn to scale), ranging with the reticle and shooting through an opening, from the same code as Android
-  (`core/TargetAnalysis.kt`).
+  drawn to scale), ranging with the reticle, shooting through an opening, BC from range data and the **charts**
+  (wind drift by speed and direction, spin drift, Coriolis and Eötvös by azimuth, the bracket by direction, range
+  error and hit probability by distance), from the same code as Android (`core/TargetAnalysis.kt`). A finger
+  dragged across a chart reads it; holding still on a reading by distance sets that distance.
 - **Sync** (Settings): Google sign-in syncs rifles, loads and settings with the Android app through the same
   Firestore document, both ways. The newer copy wins; the first sign-in on a browser merges both sides' rifles
   and loads, as on Android. Conditions and targets stay on the device. Sign-in is a Google redirect (it works from
@@ -244,7 +246,7 @@ code with Android through `core/`. It covers:
   a field a newer app wrote.
 - **Export and import** (Settings): the same file as the Android app's, both ways.
 
-Garmin pressure, the forecast, maps and the charts are Android only for now.
+Garmin pressure, the forecast, the compass and maps are Android only for now.
 Sync needs the Pages origin allowed in Firebase Authentication (authorized domains) and in the OAuth web client
 (JavaScript origin and redirect URI).
 

@@ -5,6 +5,7 @@ import org.w3c.dom.HTMLElement
 import pl.ballistics.core.*
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.roundToInt
 
 /**
@@ -50,6 +51,8 @@ object TargetTools {
             Tool(S.sectionHitProbability, ::hitFields, ::hitResults),
             if (diopter) null else Tool(S.sectionRanging, ::rangingFields, ::rangingResults),
             Tool(S.sectionOpening, ::openingFields, ::openingResults),
+            Tool(S.sectionBcTruing, ::bcFields, ::bcResults),
+            if (Store.data.ui.charts.any { it in ChartKind.card }) Tool(S.sectionCharts, {}, ::chartResults) else null,
         )
         root.card(S.sectionTools) {
             tools.forEach { t ->
@@ -104,9 +107,15 @@ object TargetTools {
         }
     }
 
-    /** As on Android's Target tab; the charts are not worked out here. */
+    /** As on Android's Target tab: only the charts of open tools (and of Settings' list) are worked out. */
     private fun inputs(s: Shot): TargetInputs {
         val c = Store.data.conditions
+        val wanted = buildSet {
+            if (S.sectionWindBracket in open) add(ChartKind.BRACKET_DIRECTION)
+            if (S.sectionRangeError in open) add(ChartKind.RANGE_ERROR)
+            if (S.sectionHitProbability in open) add(ChartKind.HIT_RANGE)
+            if (S.sectionCharts in open) addAll(ChartKind.card)
+        }
         return TargetInputs(
             windMinMps = c.windMinMps.toNumber()?.takeIf { it >= 0 },
             windMaxMps = c.windMaxMps.toNumber()?.takeIf { it >= 0 },
@@ -117,7 +126,8 @@ object TargetTools {
             windSdMps = c.windUncertaintyMps.toNumber()?.takeIf { it >= 0 } ?: 1.0,
             rangeSdM = c.rangeUncertaintyM.toNumber()?.takeIf { it >= 0 } ?: 5.0,
             groupRad = (s.result.weapon.groupMoa.toNumber()?.takeIf { it > 0 } ?: TargetInputs.DEFAULT_GROUP_MOA) * Units.MOA,
-            charts = emptySet(),
+            charts = Store.data.ui.charts intersect wanted,
+            chartsToM = c.maxRangeM.toNumber()?.takeIf { it > 0 } ?: 1000.0,
             openingM = c.openingDistanceM.toNumber()?.takeIf { it > 0 },
         )
     }
@@ -174,6 +184,45 @@ object TargetTools {
             out.el("p", "summary", S.bracketSpread(fmt(spread / unit.radians, unit.decimals), unit.label, lengthText(spread * a.point.rangeM)))
         }
         out.el("p", "hint", S.hintBracketAfterTurret)
+        val sw = a.bracketSweep ?: return
+        val light = sw.light.map { (d, c) -> d to c - s.dialedRightRad }
+        val strong = sw.strong.map { (d, c) -> d to c - s.dialedRightRad }
+        val c = Store.data.conditions
+        val from = c.windFromMinDeg.toNumber()?.mod(360.0)
+        val to = c.windFromMaxDeg.toNumber()?.mod(360.0)
+        // The forecast's swing of direction, clockwise; dropped once the direction is set outside it by hand.
+        val bands = if (from != null && to != null && inArc(b.fromDeg, from, to)) arc(from, to) else emptyList()
+        val spreadText = S.bracketSpread(fmt(abs(hi - lo) / unit.radians, unit.decimals), unit.label, lengthText(abs(hi - lo) * a.point.rangeM))
+        fun pair(l: Double, st: Double) = listOf(side(l, unit) to BRACKET_LIGHT, " – " to css("--text"), side(st, unit) to BRACKET_STRONG)
+        Charts.line(
+            out, S.chartBracketDirection(unit.label, a.point.rangeM.roundToInt()),
+            listOf(
+                ChartSeries("${fmt(b.minMps, 1)} m/s", BRACKET_LIGHT, light.map { (d, v) -> d to v / unit.radians }),
+                ChartSeries("${fmt(b.maxMps, 1)} m/s", BRACKET_STRONG, strong.map { (d, v) -> d to v / unit.radians }),
+            ),
+            xTicks = (0..4).map { it * 90.0 },
+            xLabel = { clockText(it) },
+            yLabel = { v -> side(v * unit.radians, unit) },
+            markerX = b.fromDeg,
+            xValue = { S.windFromClock(clockText(it)) },
+            points = listOf(
+                ChartPoint(b.fromDeg, lo / unit.radians, BRACKET_LIGHT),
+                ChartPoint(b.fromDeg, hi / unit.radians, BRACKET_STRONG, pair(lo, hi), "${clockText(b.fromDeg)} · $spreadText"),
+            ),
+            fillBetween = BRACKET_SPREAD,
+            readout = { x ->
+                val l = light.valueAt(x)
+                val st = strong.valueAt(x)
+                if (l == null || st == null) emptyList()
+                else listOf(
+                    ChartPoint(x, l / unit.radians, BRACKET_LIGHT),
+                    ChartPoint(x, st / unit.radians, BRACKET_STRONG, pair(l, st),
+                        "${clockText(x)} · ↔ ${fmt(abs(st - l) / unit.radians, unit.decimals)} ${unit.label}"),
+                )
+            },
+            xBands = bands,
+            xBandLabel = if (from != null && to != null) S.chartForecastDirection(clockText(from), clockText(to)) else null,
+        )
     }
 
     // Range error: where the bullet goes if the distance is off and the hold is for the one typed.
@@ -191,6 +240,25 @@ object TargetTools {
             t.longM?.let { "+" + it.roundToInt() } ?: "+50+",
             heightCm.roundToInt().toString(),
         ))
+        val curve = a.rangeCurve.map { it.errorM to it.missM * 100 }
+        if (curve.size < 2) return
+        val half = heightCm / 2
+        val color = chartColors[1]
+        fun signed(e: Double) = if (e > 0.5) "+" + e.roundToInt() else if (e < -0.5) "−" + abs(e).roundToInt() else "0"
+        Charts.line(
+            out, S.chartRangeError, listOf(ChartSeries("", color, curve)),
+            xTicks = listOf(-50.0, -25.0, 0.0, 25.0, 50.0).filter { e -> a.rangeCurve.any { abs(it.errorM - e) < 1e-6 } },
+            xLabel = ::signed,
+            yLabel = { v -> if (abs(v) < 1e-9) "0" else (if (v > 0) "↑" else "↓") + abs(v).roundToInt() },
+            markerX = 0.0,
+            points = listOfNotNull(t.shortM?.let { ChartPoint(it, half, color) }, t.longM?.let { ChartPoint(it, -half, color) }),
+            yBand = -half..half,
+            readout = { x ->
+                listOfNotNull(curve.valueAt(x)?.let { v ->
+                    ChartPoint(x, v, color, (if (v >= 0) "↑" else "↓") + lengthText(abs(v) / 100), "${signed(x)} m")
+                })
+            },
+        )
     }
 
     // Temperature: the shot 10 °C colder and warmer (air and powder).
@@ -240,6 +308,25 @@ object TargetTools {
             lengthText(h.verticalSdM), lengthText(h.fromVelocityM), lengthText(h.fromRangeM), lengthText(h.fromRifleM),
             lengthText(h.horizontalSdM), lengthText(h.fromWindM), lengthText(h.fromRifleM),
         ))
+        if (a!!.hitByRange.size < 2) return
+        val curve = listOf(0.0 to 100.0) + a.hitByRange.map { (r, p) -> r to p * 100 }
+        val to = a.hitByRange.last().first
+        val color = chartColors[2]
+        Charts.line(
+            out, S.chartHitRange, listOf(ChartSeries("", color, curve)),
+            xTicks = niceTicks(0.0, to).filter { it <= to + 1e-6 },
+            xLabel = { it.roundToInt().toString() },
+            yLabel = { "${it.roundToInt()} %" },
+            markerX = a.point.rangeM,
+            points = listOf(ChartPoint(a.point.rangeM, h.probability * 100, color, "${(h.probability * 100).roundToInt()} %", "${a.point.rangeM.roundToInt()} m")),
+            readout = { x -> listOfNotNull(curve.valueAt(x)?.let { v -> ChartPoint(x, v, color, "${v.roundToInt()} %", "${x.roundToInt()} m") }) },
+            onPick = ::useDistance,
+        )
+    }
+
+    private fun useDistance(m: Double) {
+        val max = Store.data.conditions.maxRangeM.toNumber()?.takeIf { it > 0 } ?: 1000.0
+        Store.updateConditions { it.copy(targetRangeM = m.coerceIn(1.0, max).roundToInt().toString()) }
     }
 
     // Ranging with the reticle: a known size read on the reticle gives the distance.
@@ -260,7 +347,7 @@ object TargetTools {
         out.el("div", "tool-row") {
             el("span", "tool-label", S.rangingResultLabel)
             el("span", "tool-value", "${d.roundToInt()} m")
-            button(S.actionUseDistance, "btn tonal small") { Store.updateConditions { it.copy(targetRangeM = d.roundToInt().toString()) } }
+            button(S.actionUseDistance, "btn tonal compact") { Store.updateConditions { it.copy(targetRangeM = d.roundToInt().toString()) } }
         }
     }
 
@@ -337,6 +424,233 @@ object TargetTools {
             }
         }
     }
+    // Charts: wind drift by speed and by direction, spin drift by distance, Coriolis and Eötvös by azimuth.
+
+    private fun chartResults(out: HTMLElement, s: Shot, a: TargetAnalysis?) {
+        if (!out.working(a)) return
+        a!!
+        val unit = s.result.unit
+        val digits = unit.decimals
+        val charts = Store.data.ui.charts
+        fun correction(v: Double) = side(v * unit.radians, unit)
+        val wind = s.result.setup.conditions.winds.firstOrNull()
+        if (ChartKind.WIND_SPEED in charts) Charts.line(
+            out, S.chartWindSpeed(unit.label),
+            TargetAnalysis.DIRECTIONS.mapIndexed { i, d ->
+                ChartSeries(S.windFromClock(clockText(d)), chartColors[i % chartColors.size], a.bySpeed[d].orEmpty().map { (v, c) -> v to c / unit.radians })
+            },
+            xTicks = TargetAnalysis.SPEEDS.filter { it.roundToInt() % 2 == 0 },
+            xLabel = { it.roundToInt().toString() },
+            yLabel = ::correction,
+            markerX = wind?.speedMps?.takeIf { it > 0 },
+            markAllSeries = true,
+            xValue = { "${fmt(it, 1)} m/s" },
+        )
+        if (ChartKind.WIND_DIRECTION in charts) Charts.line(
+            out, S.chartWindDirection(unit.label),
+            TargetAnalysis.DIRECTION_SPEEDS.mapIndexed { i, v ->
+                ChartSeries("${v.roundToInt()} m/s", chartColors[i % chartColors.size], a.byDirection[v].orEmpty().map { (d, c) -> d to c / unit.radians })
+            },
+            xTicks = (0..12).map { it * 30.0 },
+            xLabel = { clockText(it) },
+            yLabel = ::correction,
+            markerX = wind?.fromRad?.let { (it * 180 / PI).mod(360.0) },
+            markAllSeries = true,
+            xValue = { S.windFromClock(clockText(it)) },
+        )
+
+        val drift = s.result.solution.points.filter { it.rangeM > 0 }
+        if (ChartKind.SPIN_DRIFT in charts) {
+            if (drift.any { it.spinDriftM != 0.0 }) {
+                // Spin drift pushes the bullet one way and grows with distance; the correction is the other way.
+                fun corr(p: TrajectoryPoint) = -atan2(p.spinDriftM, p.rangeM) / unit.radians
+                val sideText = if (drift.sumOf { corr(it) } >= 0) "R" else "L"
+                fun held(v: Double) = if (abs(v) < 0.5 * pow10(-digits)) "0" else sideText + fmt(abs(v), digits)
+                val p = a.point
+                val series = drift.map { it.rangeM to abs(corr(it)) }
+                val driftCm = drift.map { it.rangeM to abs(it.spinDriftM) * 100 }
+                val color = chartColors[0]
+                Charts.line(
+                    out, S.chartSpinDrift(unit.label), listOf(ChartSeries("", color, series)),
+                    xTicks = niceTicks(0.0, drift.last().rangeM).filter { it <= drift.last().rangeM },
+                    xLabel = { it.roundToInt().toString() },
+                    yLabel = ::held,
+                    markerX = s.distance,
+                    xValue = { "${it.roundToInt()} m" },
+                    points = listOf(ChartPoint(p.rangeM, abs(corr(p)), color, "${held(abs(corr(p)))} ${unit.label}", S.spinDriftPoint(lengthText(abs(p.spinDriftM)), p.rangeM.roundToInt()))),
+                    readout = { x ->
+                        listOfNotNull(series.valueAt(x)?.let { v ->
+                            ChartPoint(x, v, color, "${held(v)} ${unit.label}", S.spinDriftPoint(lengthText((driftCm.valueAt(x) ?: 0.0) / 100), x.roundToInt()))
+                        })
+                    },
+                    onPick = ::useDistance,
+                )
+            } else out.el("p", "hint", if (s.result.setup.options.spinDrift) S.spinDriftNeedsData else S.spinDriftOff)
+        }
+
+        // Coriolis and Eötvös by direction of fire, without wind, at the chosen distance.
+        if (ChartKind.AZIMUTH_WINDAGE in charts || ChartKind.AZIMUTH_ELEVATION in charts) {
+            val rows = a.byAzimuth
+            if (rows.size > 1) {
+                val az = (s.result.setup.conditions.azimuthRad * 180 / PI).mod(360.0)
+                val range = a.point.rangeM.roundToInt()
+                fun compass(deg: Double) = when (deg.roundToInt()) { 0, 360 -> "N"; 90 -> "E"; 180 -> "S"; 270 -> "W"; else -> "" }
+                fun upDown(v: Double) = if (abs(v) < 0.5 * pow10(-(digits + 1))) "0" else (if (v > 0) "↑" else "↓") + fmt(abs(v), digits + 1)
+                fun chart(title: String, color: String, value: (AzimuthRow) -> Double, label: (Double) -> String) {
+                    val curve = rows.map { it.azimuthDeg to value(it) / unit.radians }
+                    val here = curve.valueAt(az) ?: return
+                    Charts.line(
+                        out, title, listOf(ChartSeries("", color, curve)),
+                        xTicks = (0..4).map { it * 90.0 },
+                        xLabel = ::compass,
+                        yLabel = label,
+                        markerX = az,
+                        xValue = { "${it.roundToInt().mod(360)}° ${compassPoint(it)}" },
+                        points = listOf(ChartPoint(az, here, color, "${label(here)} ${unit.label}", "${az.roundToInt()}° · $range m")),
+                        readout = { x -> listOfNotNull(curve.valueAt(x)?.let { v -> ChartPoint(x, v, color, "${label(v)} ${unit.label}", "${x.roundToInt()}° · $range m") }) },
+                    )
+                }
+                if (ChartKind.AZIMUTH_WINDAGE in charts) chart(S.chartAzimuthWindage(unit.label, range), chartColors[0], { it.windageRad }, ::correction)
+                if (ChartKind.AZIMUTH_ELEVATION in charts) chart(S.chartAzimuthElevation(unit.label, range), chartColors[1], { it.elevationChangeRad }, ::upDown)
+            } else out.el("p", "hint", S.azimuthChartsNeedCoriolis)
+        }
+    }
+
+    // BC from range data: two measured velocities, or the elevation that centred the group at a known distance.
+
+    private var bcByVelocity = false
+    private val bcInput = mutableMapOf<String, String>()
+    private var bcAsking = false
+
+    private fun bcFields(body: HTMLElement) {
+        val holder = body.el("div")
+        fun fields() {
+            holder.clear()
+            val s = shot
+            holder.select(S.labelBcMethod, listOf(false to S.bcMethodDrop, true to S.bcMethodVelocity), bcByVelocity, wide = true) { v ->
+                bcByVelocity = v; bcAsking = false; fields(); shot?.let(::draw)
+            }
+            fun field(key: String, label: String, unit: String, placeholder: String? = null) =
+                holder.numberField(label, bcInput[key] ?: "", unit) { v -> bcInput[key] = v; bcAsking = false; shot?.let(::draw) }
+                    .also { f -> placeholder?.let { f.setAttribute("placeholder", it) } }
+            if (bcByVelocity) {
+                holder.row {
+                    field("nearRange", S.labelNearDistance, "m", "0")
+                    field("nearVelocity", S.labelNearVelocity, "m/s", s?.result?.solution?.muzzleVelocityMps?.roundToInt()?.toString())
+                }
+                holder.row {
+                    field("farRange", S.labelFarDistance, "m")
+                    field("farVelocity", S.labelFarVelocity, "m/s")
+                }
+            } else {
+                holder.row {
+                    field("dropRange", S.labelBcDistance, "m", s?.point?.rangeM?.roundToInt()?.toString())
+                    field("correction", S.labelElevationUp, s?.result?.unit?.label ?: "")
+                }
+                holder.el("p", "hint", S.bcDropHint)
+            }
+        }
+        fields()
+        bcRefreshFields = ::fields
+    }
+
+    /** Draws the fields again once a shot is known (their placeholders come from it). */
+    private var bcRefreshFields: (() -> Unit)? = null
+    private var bcFieldsFor: Any? = null
+
+    private fun bcResults(out: HTMLElement, s: Shot, a: TargetAnalysis?) {
+        val forKey = listOf(s.result.unit.label, s.result.solution.muzzleVelocityMps.roundToInt(), s.point.rangeM.roundToInt())
+        if (forKey != bcFieldsFor) { bcFieldsFor = forKey; bcRefreshFields?.invoke() }
+        val ammo = s.result.ammo
+        if (ammo.dragType == DragType.CUSTOM) {
+            out.el("p", "hint", S.bcNeedsGModel)
+            return
+        }
+        val function = DragFunction.valueOf(ammo.dragType.name)
+        val unit = s.result.unit
+        val turret = s.result.elevationTurret
+        val step = turret.click ?: unit.defaultClick.toDouble()
+        val velocityError = 3.0
+        fun num(key: String) = bcInput[key]?.toNumber()
+        val bc = runCatching {
+            if (bcByVelocity) {
+                val far = num("farRange") ?: return
+                val farV = num("farVelocity") ?: return
+                s.result.setup.bcFromVelocities(function, num("nearRange") ?: 0.0, num("nearVelocity") ?: s.result.solution.muzzleVelocityMps, far, farV, velocityError)
+            } else {
+                val c = num("correction") ?: return
+                s.result.setup.bcFromDrop(function, num("dropRange") ?: s.point.rangeM, turret.angle(c), turret.angle(step))
+            }
+        }.getOrNull()
+        if (bc == null) {
+            out.el("p", "error", S.bcNoFit)
+            return
+        }
+        val newBc = fmt(bc.bc, 3)
+        out.el("div", "tool-row") {
+            el("span", "tool-value", S.bcResult(function.name, newBc))
+            if (!bcAsking) button(S.actionApplyToLoad, "btn tonal compact") { bcAsking = true; shot?.let(::draw) }
+        }
+        val spread = if (bcByVelocity) "±${velocityError.roundToInt()} m/s" else "±$step ${unit.label}"
+        out.el("p", "hint", S.bcResultDetails(spread, bc.low?.let { fmt(it, 3) } ?: "?", bc.high?.let { fmt(it, 3) } ?: "?", ammo.bc))
+        if (bcAsking) out.el("div", "bc-save") {
+            // As on Android: the old value and the difference, green for a higher BC, red for a lower one.
+            el("p", "hint", ammo.name)
+            el("p", "summary") {
+                el("span", null, "${function.name}  ${ammo.bc.ifBlank { "—" }} → $newBc")
+                ammo.bc.toNumber()?.let { old ->
+                    val diff = newBc.toDouble() - old
+                    el("span", if (diff > 0) "gain" else if (diff < 0) "loss" else "hint", "  " + (if (diff >= 0) "+" else "−") + fmt(abs(diff), 3))
+                }
+            }
+            el("div", "button-row") {
+                button(S.actionCancel, "btn text") { bcAsking = false; shot?.let(::draw) }
+                button(S.actionNewLoadCopy, "btn tonal compact") {
+                    val name = S.bcCopyName(ammo.name, newBc)
+                    Store.update { d -> d.copy(ammo = d.ammo + ammo.copy(id = newId(), name = name, bc = newBc)) }
+                    bcAsking = false
+                    toast(S.toastBcCopySaved(name))
+                }
+                button(S.actionReplaceBc, "btn tonal compact") {
+                    Store.update { d -> d.copy(ammo = d.ammo.map { if (it.id == ammo.id) it.copy(bc = newBc) else it }) }
+                    bcAsking = false
+                    toast(S.toastBcSaved(newBc, ammo.name))
+                }
+            }
+        }
+    }
+
+    private fun css(name: String): String =
+        window.getComputedStyle(kotlinx.browser.document.documentElement!!).getPropertyValue(name).trim()
+
+    private const val BRACKET_LIGHT = "#1E88E5"
+    private const val BRACKET_STRONG = "#E53935"
+    private const val BRACKET_SPREAD = "#F08A24"
+
+    /** The stretch clockwise from [from] to [to] degrees, split in two where it passes north. */
+    private fun arc(from: Double, to: Double): List<ClosedFloatingPointRange<Double>> =
+        if (from <= to) listOf(from..to) else listOf(from..360.0, 0.0..to)
+
+    private fun inArc(deg: Double, from: Double, to: Double): Boolean {
+        val d = deg.mod(360.0)
+        return if (from <= to) d in from..to else d >= from || d <= to
+    }
+}
+
+/** A wind direction as a clock reading, the British way: 3, 3.30, 12.45 (hours and minutes, never 3.5), as on Android. */
+fun clockText(deg: Double): String {
+    val h = deg.mod(360.0) / 30
+    var hour = h.toInt()
+    var minutes = ((h - hour) * 60).roundToInt()
+    if (minutes == 60) { hour += 1; minutes = 0 }
+    hour = hour.mod(12).let { if (it == 0) 12 else it }
+    return if (minutes == 0) hour.toString() else "$hour.${minutes.toString().padStart(2, '0')}"
+}
+
+/** Compass point for a bearing: N, NNE, NE … */
+fun compassPoint(deg: Double): String {
+    val points = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
+    return points[((deg.mod(360.0) / 22.5).roundToInt()) % 16]
 }
 
 /**
