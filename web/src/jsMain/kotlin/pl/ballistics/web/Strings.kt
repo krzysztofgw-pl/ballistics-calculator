@@ -108,6 +108,59 @@ object S {
     const val warningMarginal = "Marginal stability (Sg < 1.4)."
     fun tableLegend(unit: String, click: String) = "Drop and drift in cm: where the bullet goes. Corrections in $unit: up unless marked ↓, R/L right/left. One click = $click $unit."
 
+    // Sights, as on Android.
+    const val labelSightType = "Sight"
+    const val sightScope = "Scope"
+    const val sightRedDot = "Red dot"
+    const val sightHolo = "Holo"
+    const val sightDiopter = "Diopter"
+    const val labelSightName = "Sight name"
+    const val labelSightHeightOpen = "Sight above bore axis"
+    const val labelClickAt = "at"
+    const val labelReticle = "Reticle"
+    const val sectionDiopter = "Diopter"
+    const val sectionPositions = "Rear aperture to ring"
+    const val labelTunnel = "Front tunnel"
+    const val labelPeepFrom = "Rear aperture"
+    const val labelRangeTo = "to"
+    const val labelEyeToPeep = "Eye to rear aperture"
+    const val labelPeepInUse = "Aperture in use"
+    const val labelRing = "Ring"
+    const val ringFixed = "Fixed"
+    const val ringIris = "Iris"
+    const val labelRingInner = "Ring inside"
+    const val labelRingOuter = "Ring outside"
+    const val labelPositionName = "Name"
+    const val labelDistanceShort = "Distance"
+    const val actionAddPosition = "Add position"
+    fun clicksPerRingAll(air: String, small: String, big: String) = "Clicks per ring: $air on the 10 m, $small on the 50 m, $big on the 300 m ISSF target."
+
+    const val labelIssfTarget = "ISSF target"
+    fun issfTarget(m: Int) = "$m m"
+    const val labelDiopterHold = "Hold"
+    const val diopterHoldBlack = "Black in ring"
+    const val diopterHoldPeep = "Ring in aperture"
+    fun diopterClickRing(mm: String, m: Int, clicks: String) = "1 click = $mm mm at $m m · $clicks clicks per ring"
+    fun diopterShot(score: String, where: String) = "Black centred: $score · $where"
+    fun ringsHigh(n: String) = "$n rings high"
+    fun ringsLow(n: String) = "$n rings low"
+    fun ringsRight(n: String) = "$n right"
+    fun ringsLeft(n: String) = "$n left"
+    const val ringsCentre = "centred"
+    const val sectionSightPicture = "Sight picture"
+    const val hintSightTrials = "Try other sizes here: they never change the rifle, whose sizes are typed in its editor."
+    const val shortPeepToRing = "Aperture to ring"
+    const val shortEyeToPeep = "Eye to aperture"
+    const val actionResetSizes = "Rifle's sizes"
+    const val actionUnlockRange = "Unlock range"
+    const val actionResetTurrets = "Reset"
+    fun orDial(up: String, right: String) = "Or dial $up, $right clicks"
+    const val dialed = "dialed"
+    const val holdOutsideWindow = "Hold point is outside the window."
+    const val labelMagnifier = "Magnifier"
+    fun holdBelow(v: String, unit: String) = "hold $v $unit below the dot"
+    fun holdAbove(v: String, unit: String) = "hold $v $unit above the dot"
+
     const val labelTargetDistance = "Distance"
     const val labelMovingTarget = "Moving target"
     const val labelTargetSpeed = "Target speed"
@@ -168,4 +221,35 @@ object S {
     const val fieldAzimuth = "azimuth"
     const val fieldTableRange = "DOPE range"
     const val fieldTableStep = "DOPE step"
+
+    /** The shared reticles' names by key ([pl.ballistics.core.Reticle.name]), as in the Android strings. */
+    private val reticleNames = mapOf(
+        "reticle_circle_dot" to "Circle dot, 65 + 2 MOA",
+        "reticle_dlr_3" to "DLR-3",
+        "reticle_dls_1" to "DLS-1 (MRAD)",
+        "reticle_dls_3" to "DLS-3 (MOA)",
+        "reticle_dot_1" to "Dot, 1 MOA",
+        "reticle_dot_2" to "Dot, 2 MOA",
+        "reticle_dot_3" to "Dot, 3 MOA",
+        "reticle_duplex" to "Duplex, MOA",
+        "reticle_duplex_mrad" to "Duplex, MRAD",
+        "reticle_ebr_cqb" to "EBR-CQB",
+        "reticle_family_dls_1_3" to "DLS-1 / DLS-3",
+        "reticle_family_duplex" to "Duplex",
+        "reticle_family_hash" to "Hash",
+        "reticle_family_tree" to "Tree",
+        "reticle_holo_dcr" to "DCR",
+        "reticle_holo_dot" to "1-Reticle",
+        "reticle_holo_ring_dot" to "0-Reticle",
+        "reticle_holo_ring_four_dots" to "4-Reticle",
+        "reticle_holo_ring_two_dots" to "2-Reticle",
+        "reticle_mil_dot" to "Mil-Dot",
+        "reticle_moa_hash" to "Hash, 2 MOA",
+        "reticle_moa_tree" to "Tree, MOA",
+        "reticle_mrad_hash" to "Hash, 0.2 MRAD",
+        "reticle_mrad_tree" to "Tree, MRAD",
+        "sight_diopter" to "Diopter",
+    )
+
+    fun reticle(key: String): String = reticleNames[key] ?: key
 }

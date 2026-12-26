@@ -224,10 +224,11 @@ uninstall the old app, then import them.
 
 Every build of `main` also publishes a web version to <https://krzysztofgw-pl.github.io/ballistics-calculator/>.
 It runs the same solver, compiled to JavaScript, and covers profiles, conditions, the DOPE and the target
-screen, with the shot angle measured through the camera. On an iPhone open the link in Safari and tap
-**Share → Add to Home Screen**: it then opens full screen like an app and works offline. Profiles are kept
-in the browser; **Settings → Export / Import** uses the same file as the Android app, so profiles move
-between the two. Garmin pressure, the forecast, reticles and cloud sync are Android only for now.
+screen, including the sights: a diopter (clicks, ISSF score, the true-scale sight picture and ring trials) and
+red dot or holographic reticles, drawn from the same shared code in `core/` as on Android. On an iPhone open the
+link in Safari and tap **Share → Add to Home Screen**: it then opens full screen like an app and works offline.
+Profiles are kept in the browser; **Settings → Import from Android** reads the Android export file (there is no
+export from the web). Garmin pressure, the forecast, maps, scope reticles and cloud sync are Android only for now.
 
 GitHub Pages has to be enabled once: repository **Settings → Pages → Source: GitHub Actions**.
 
@@ -235,7 +236,7 @@ GitHub Pages has to be enabled once: repository **Settings → Pages → Source:
 
 | Path | Contents |
 |---|---|
-| `core/` | Ballistic solver in Kotlin Multiplatform (JVM for Android, JS for the web), and its tests |
+| `core/` | Ballistic solver and sights (ISSF targets, diopter geometry, reticles) in Kotlin Multiplatform (JVM for Android, JS for the web), and tests |
 | `app/` | Android app in Jetpack Compose (Material 3) |
 | `app/.../data/` | Profiles, bullet library, local storage, Firebase sync |
 | `app/.../reticle/` | Reticle definitions |

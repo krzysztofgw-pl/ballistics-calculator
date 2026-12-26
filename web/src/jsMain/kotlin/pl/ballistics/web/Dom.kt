@@ -89,12 +89,15 @@ fun Node.textArea(label: String, value: String, placeholder: String = "", onChan
     return input
 }
 
-/** A choice: a segmented control for two or three short options, otherwise a menu showing the value. */
-fun <T> Node.select(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
-    if (options.size <= 3 && options.all { it.second.length <= 8 }) {
+/**
+ * A choice: a segmented control for two or three short options, otherwise a menu showing the value.
+ * [wide] puts a segmented control of up to four options on its own full-width row, without the label.
+ */
+fun <T> Node.select(label: String, options: List<Pair<T, String>>, value: T, wide: Boolean = false, onChange: (T) -> Unit) {
+    if (wide || options.size <= 3 && options.all { it.second.length <= 8 }) {
         // A div, not a label: a label would pass a tap on its text to the first segment.
-        el("div", "field") {
-            el("span", "field-label", label)
+        el("div", if (wide) "field wide" else "field") {
+            if (wide) setAttribute("aria-label", label) else el("span", "field-label", label)
             el("div", "segmented") {
                 setAttribute("role", "radiogroup")
                 options.forEach { (v, text) ->
@@ -147,6 +150,19 @@ fun Node.switch(label: String, checked: Boolean, onChange: (Boolean) -> Unit): H
     }
     return input
 }
+
+/** A slider over [min]…[max] in steps of [step]; [onInput] while it moves, [onDone] when the finger lifts. */
+fun Node.slider(min: Double, max: Double, step: Double, value: Double, onInput: (Double) -> Unit, onDone: (Double) -> Unit = {}): HTMLInputElement =
+    el("input", "slider") {
+        this as HTMLInputElement
+        type = "range"
+        this.min = min.toString()
+        this.max = max.toString()
+        this.step = step.toString()
+        this.value = value.toString()
+        oninput = { onInput(this.value.toDouble()); null }
+        onchange = { onDone(this.value.toDouble()); null }
+    } as HTMLInputElement
 
 fun Node.button(label: String, cls: String = "btn", onClick: () -> Unit): HTMLButtonElement =
     el("button", cls, label) {

@@ -1,6 +1,7 @@
 package pl.ballistics.web
 
 import org.w3c.dom.HTMLElement
+import pl.ballistics.core.SightType
 import pl.ballistics.core.TrajectoryPoint
 import pl.ballistics.core.Turret
 import kotlin.math.abs
@@ -41,7 +42,7 @@ object TableScreen {
                     s.stabilityFactor?.let {
                         if (it < 1.0) el("p", "error", S.warningUnstable) else if (it < 1.4) el("p", "error", S.warningMarginal)
                     }
-                    el("p", "hint", S.tableLegend(result.unit.label, result.weapon.clickValue) + turretNote(result))
+                    el("p", "hint", S.tableLegend(result.unit.label, if (result.weapon.sightType == SightType.DIOPTER) "1" else result.weapon.clickValue) + turretNote(result))
                 }
                 root.el("div", "table-wrap") {
                     el("table", "range-table") {

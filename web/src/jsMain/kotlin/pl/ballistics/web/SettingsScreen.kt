@@ -6,6 +6,7 @@ import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import org.w3c.files.FileReader
 import org.w3c.files.get
+import pl.ballistics.core.SightType
 
 object SettingsScreen {
 
@@ -24,13 +25,15 @@ object SettingsScreen {
             switch(S.labelAeroJump, c.aerodynamicJump) { v -> Store.updateConditions { it.copy(aerodynamicJump = v) } }
             switch(S.labelCoriolis, c.coriolis) { v -> Store.updateConditions { it.copy(coriolis = v) } }
         }
-        Store.data.activeWeapon?.let { w ->
+        // Dial or hold is a scope's choice: a diopter always dials both axes, a red dot or holo always holds.
+        Store.data.activeWeapon?.takeIf { it.sightType == SightType.SCOPE }?.let { w ->
             root.card(S.sectionCorrections) {
                 el("p", "hint", w.name)
-                val now = ui.correction(w.reticleId)
+                val key = TargetScreen.correctionKey(w)
+                val now = ui.correction(key)
                 val dialOrHold = listOf(true to S.optionDial, false to S.optionHold)
-                select(S.labelElevationCorrection, dialOrHold, now.dialElevation) { v -> setCorrection(w.reticleId) { it.copy(dialElevation = v) } }
-                select(S.labelWindageCorrection, dialOrHold, now.dialWindage) { v -> setCorrection(w.reticleId) { it.copy(dialWindage = v) } }
+                select(S.labelElevationCorrection, dialOrHold, now.dialElevation) { v -> setCorrection(key) { it.copy(dialElevation = v) } }
+                select(S.labelWindageCorrection, dialOrHold, now.dialWindage) { v -> setCorrection(key) { it.copy(dialWindage = v) } }
             }
         }
         root.card(S.sectionBackup) {

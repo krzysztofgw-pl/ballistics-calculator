@@ -73,6 +73,8 @@ import kotlin.math.roundToInt
 import androidx.compose.material3.CircularProgressIndicator
 import pl.ballistics.app.BuildConfig
 import pl.ballistics.app.R
+import pl.ballistics.app.reticle.familyRes
+import pl.ballistics.app.reticle.nameRes
 import pl.ballistics.app.data.CompassSource
 import pl.ballistics.app.data.AltitudeSource
 import pl.ballistics.app.data.Conditions
@@ -82,8 +84,8 @@ import pl.ballistics.app.data.SyncState
 import pl.ballistics.app.data.ThemeMode
 import pl.ballistics.app.data.ChartKind
 import pl.ballistics.app.data.UiSettings
-import pl.ballistics.app.reticle.Reticle
-import pl.ballistics.app.reticle.Reticles
+import pl.ballistics.core.Reticle
+import pl.ballistics.core.Reticles
 import java.time.LocalDate
 
 /** Look and layout of the app, sync and backup. */
@@ -318,7 +320,7 @@ fun SettingsScreen(
                     val c = ui.correction(key)
                     fun set(next: Correction) = onUi { it.copy(corrections = it.corrections + (key to next)) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(stringResource(r.family), Modifier.weight(1f))
+                        Text(stringResource(r.familyRes), Modifier.weight(1f))
                         DialOrHold(c.dialElevation) { set(c.copy(dialElevation = it)) }
                         DialOrHold(c.dialWindage) { set(c.copy(dialWindage = it)) }
                     }

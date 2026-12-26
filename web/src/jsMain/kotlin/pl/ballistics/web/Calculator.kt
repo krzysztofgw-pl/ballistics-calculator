@@ -28,7 +28,8 @@ fun String.toNumber(): Double? = trim().replace(',', '.').toDoubleOrNull()
 
 sealed interface CalcResult {
     data class Ok(val solution: Solution, val weapon: WeaponProfile, val ammo: AmmoProfile, val setup: Setup) : CalcResult {
-        val unit: TurretUnit get() = weapon.turretUnit
+        /** The unit corrections are shown in: the turret's, or clicks on a diopter. */
+        val unit: Scale get() = weapon.scale
         val elevationTurret: Turret get() = weapon.elevationTurret
         val windageTurret: Turret get() = weapon.windageTurret
     }
@@ -165,8 +166,8 @@ object Calculator {
         val shift = w.suppressorShift()
         return Setup(
             rifle, ammo, conditions, zeroAtmosphere, options,
-            shiftUpRad = (shift?.first ?: 0.0) * w.turretUnit.radians,
-            shiftRightRad = (shift?.second ?: 0.0) * w.turretUnit.radians,
+            shiftUpRad = (shift?.first ?: 0.0) * w.scale.radians,
+            shiftRightRad = (shift?.second ?: 0.0) * w.scale.radians,
         )
     }
 

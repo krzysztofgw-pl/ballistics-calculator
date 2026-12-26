@@ -64,6 +64,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import pl.ballistics.app.R
+import pl.ballistics.app.reticle.familyRes
+import pl.ballistics.app.reticle.nameRes
 import pl.ballistics.app.RefreshState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -110,10 +112,10 @@ import pl.ballistics.app.data.UiSettings
 import pl.ballistics.app.data.DiopterGeometry
 import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.app.toNumber
-import pl.ballistics.app.reticle.Mark
-import pl.ballistics.app.reticle.Reticle
-import pl.ballistics.app.reticle.Reticles
-import pl.ballistics.app.reticle.Weight
+import pl.ballistics.core.Mark
+import pl.ballistics.core.Reticle
+import pl.ballistics.core.Reticles
+import pl.ballistics.core.Weight
 import pl.ballistics.core.TrajectoryPoint
 import pl.ballistics.core.Units
 import kotlin.math.abs
@@ -648,7 +650,7 @@ fun TargetScreen(
         }
         if (!diopter && previewId != own.id) {
             Text(
-                stringResource(R.string.reticle_preview_note, weapon.scopeName.ifBlank { weapon.name }, stringResource(own.name)),
+                stringResource(R.string.reticle_preview_note, weapon.scopeName.ifBlank { weapon.name }, stringResource(own.nameRes)),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -680,13 +682,13 @@ private fun ReticleChip(selected: Reticle, onSelect: (Reticle) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { open = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
-            Text(stringResource(selected.family) + " ▾", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(selected.familyRes) + " ▾", style = MaterialTheme.typography.labelLarge)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, shape = MaterialTheme.shapes.medium) {
             Reticles.families(selected.unit, selected.sight).flatMap { Reticles.variants(it) }.distinctBy { it.id }.forEach { r ->
                 val both = Reticles.variants(r).size > 1
                 DropdownMenuItem(
-                    text = { Text(stringResource(r.family) + if (both) " (${r.unit.label})" else "") },
+                    text = { Text(stringResource(r.familyRes) + if (both) " (${r.unit.label})" else "") },
                     onClick = { onSelect(r); open = false },
                 )
             }
@@ -889,7 +891,7 @@ private fun ReticleView(
                 when (m) {
                     is Mark.Line -> arm(m).let { l -> drawLine(
                         ink, at(l.x1, l.y1), at(l.x2, l.y2),
-                        strokeWidth = if (m.width != null) maxOf((m.width * px).toFloat(), 2 * minDot) else when (m.weight) {
+                        strokeWidth = m.width?.let { maxOf((it * px).toFloat(), 2 * minDot) } ?: when (m.weight) {
                             Weight.FINE -> 1.2.dp.toPx()
                             Weight.MEDIUM -> 2.dp.toPx()
                             Weight.HEAVY -> 5.dp.toPx()

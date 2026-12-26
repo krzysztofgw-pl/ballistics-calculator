@@ -64,9 +64,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
-import pl.ballistics.app.reticle.Mark
-import pl.ballistics.app.reticle.Reticle
-import pl.ballistics.app.reticle.Weight
+import pl.ballistics.core.Mark
+import pl.ballistics.core.Reticle
+import pl.ballistics.core.Weight
 import kotlin.math.sign
 
 private fun Double.f(decimals: Int) = "%.${decimals}f".format(this)
@@ -254,7 +254,7 @@ private fun DrawScope.drawScopeView(r: DrawnRect, c: OpeningClearance, s: Openin
                     }
                     drawLine(
                         k.reticleInk, at(l.x1, l.y1), at(l.x2, l.y2),
-                        strokeWidth = if (m.width != null) maxOf((m.width * px).toFloat(), 1.dp.toPx()) else when (m.weight) {
+                        strokeWidth = m.width?.let { maxOf((it * px).toFloat(), 1.dp.toPx()) } ?: when (m.weight) {
                             Weight.FINE -> 1.dp.toPx()
                             Weight.MEDIUM -> 1.6.dp.toPx()
                             Weight.HEAVY -> 3.5.dp.toPx()

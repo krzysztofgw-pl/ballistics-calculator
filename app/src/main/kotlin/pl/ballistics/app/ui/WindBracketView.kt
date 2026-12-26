@@ -33,9 +33,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.ballistics.app.data.AngularUnit
-import pl.ballistics.app.reticle.Mark
-import pl.ballistics.app.reticle.Reticle
-import pl.ballistics.app.reticle.Weight
+import pl.ballistics.core.Mark
+import pl.ballistics.core.Reticle
+import pl.ballistics.core.Weight
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
