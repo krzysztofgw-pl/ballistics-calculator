@@ -4,7 +4,7 @@ WHAT TO DIAL OR HOLD
 • Elevation and windage in MRAD, MOA or SMOA, rounded to whole turret clicks
 • Turret correction from a tall-target test
 • Both turrets drawn around your reticle: turn them by hand, reset with one tap
-• Holds drawn on your reticle (DLR-3, DLS-1, DLS-3, Mil-Dot, tree, hash, duplex), FFP or SFP, at any magnification
+• Holds drawn on your reticle (DLR-3, DLS-1, DLS-3, Mil-Dot, tree, hash, duplex), FFP or SFP
 • Wind flag in the scope view with the wind's strength and direction
 • Moving targets: set speed and course, and the lead hold appears on the reticle
 
@@ -15,7 +15,7 @@ RED DOT, HOLOGRAPHIC AND DIOPTER SIGHTS
 
 TARGET MAP AND OFFLINE MAPS
 • Pick the target on a satellite, hybrid or street map: range, azimuth and shot angle filled in with one tap
-• Offline maps for every Polish voivodeship and six Ukrainian oblasts, with map, photo and terrain layers
+• Offline maps of Polish voivodeships and Ukrainian oblasts: map, photo and terrain
 • Without a network, downloaded terrain still gives altitude and shot angle
 
 COLD SHOT IN ONE TAP
@@ -26,7 +26,6 @@ COLD SHOT IN ONE TAP
 DOPE CARD AND RANGE CARD
 • DOPE chart: drop, elevation, clicks, wind drift, velocity, energy, time of flight and Mach
 • Range card with saved targets: distance, angle, azimuth and size
-• Charts of wind drift, spin drift, hit probability and Coriolis
 
 WIND AND WEATHER
 • Wind dial: a wind clock inside a compass ring that turns with your shot azimuth
@@ -37,15 +36,15 @@ WIND AND WEATHER
 • Shot angle measured with the phone camera
 
 CHRONOGRAPH IMPORT
-• Labradar, Garmin Xero C1, Athlon Rangecraft, MagnetoSpeed or any table of velocities, or type them shot by shot
+• Labradar, Garmin Xero C1, Athlon Rangecraft, MagnetoSpeed, any table, or typed by hand
 • Average, SD and ES, misread shots flagged
 • Save the muzzle velocity, corrected for powder temperature
 
 ACCURATE BALLISTICS SOLVER
-• 3-DOF point-mass trajectory with G1, G7, G2, G5, G6, G8, GI, GS and RA4 drag models
+• 3-DOF solver with G1, G7, G2, G5, G6, G8, GI, GS and RA4 drag models
 • Custom Cd(Mach) drag curves and velocity-banded BCs
 • Humid-air atmosphere, density altitude, station pressure or QNH
-• Coriolis, Eötvös, spin drift, aerodynamic jump and Miller stability, each switchable
+• Coriolis, Eötvös, spin drift, aerodynamic jump and Miller stability
 • Powder temperature sensitivity and separate zero conditions
 
 YOUR RIFLES AND LOADS

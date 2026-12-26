@@ -4,7 +4,7 @@ CO WYKRĘCIĆ, GDZIE TRZYMAĆ
 • Poprawki w pionie i poziomie w MRAD, MOA lub SMOA, zaokrąglone do pełnych kliknięć
 • Korekta bębnów z testu wysokiej tarczy
 • Oba bębny narysowane przy siatce: obracasz je palcem, jednym dotknięciem wracają
-• Punkty celowania na Twojej siatce (DLR-3, DLS-1, DLS-3, Mil-Dot, choinka, hash, duplex), FFP lub SFP, przy każdym powiększeniu
+• Punkty celowania na Twojej siatce (DLR-3, DLS-1, DLS-3, Mil-Dot, choinka, hash, duplex), FFP lub SFP
 • Flaga wiatru w polu widzenia pokazuje jego siłę i kierunek
 • Cele ruchome: prędkość i kurs, a punkt wyprzedzenia pojawia się na siatce
 
@@ -14,8 +14,8 @@ KOLIMATOR, CELOWNIK HOLOGRAFICZNY I DIOPTER
 • Obraz przez przeziernik i pierścień w prawdziwej skali; suwaki do przymiarki pierścieni
 
 MAPA CELU I MAPY OFFLINE
-• Wskaż cel na mapie satelitarnej, hybrydowej lub drogowej: dystans, azymut i kąt strzału wpisane jednym dotknięciem
-• Mapy offline każdego województwa i sześciu obwodów Ukrainy, z warstwą mapy, zdjęć i terenu
+• Wskaż cel na mapie satelitarnej, hybrydowej lub drogowej: dystans, azymut i kąt strzału jednym dotknięciem
+• Mapy offline województw i obwodów Ukrainy: mapa, zdjęcia i teren
 • Bez sieci pobrany teren nadal podaje wysokość i kąt strzału
 
 ZIMNY STRZAŁ JEDNYM DOTKNIĘCIEM
@@ -26,26 +26,25 @@ ZIMNY STRZAŁ JEDNYM DOTKNIĘCIEM
 TABELA DOPE I KARTA DYSTANSÓW
 • Tabela DOPE: opad, poprawka, kliknięcia, znos wiatru, prędkość, energia, czas lotu i Mach
 • Karta dystansów z zapisanymi celami: dystans, kąt, azymut i wielkość
-• Wykresy znosu wiatru, dryfu żyroskopowego, szansy trafienia i Coriolisa
 
 WIATR I POGODA
 • Tarcza wiatru: zegar wiatru w pierścieniu kompasu, obracany z azymutem strzału
 • Kompas z telefonu lub z zegarka Garmin
 • 12-godzinna prognoza wiatru (Open-Meteo) z porywami i kierunkiem; okno na godziny strzelania
 • Temperatura, wilgotność i ciśnienie z prognozy
-• Ciśnienie z barometru telefonu lub z zegarka Garmin z darmową aplikacją Station Pressure
+• Ciśnienie z barometru telefonu lub zegarka Garmin (aplikacja Station Pressure)
 • Kąt strzału mierzony kamerą telefonu
 
 IMPORT Z CHRONOGRAFU
-• Labradar, Garmin Xero C1, Athlon Rangecraft, MagnetoSpeed lub dowolna tabela prędkości, albo wpisz je strzał po strzale
+• Labradar, Garmin Xero C1, Athlon Rangecraft, MagnetoSpeed, dowolna tabela lub wpisywanie ręczne
 • Średnia, SD i ES, oznaczone błędne odczyty
 • Zapis prędkości wylotowej, przeliczonej na temperaturę prochu
 
 DOKŁADNY SOLWER BALISTYCZNY
-• Model punktu materialnego 3-DOF z funkcjami oporu G1, G7, G2, G5, G6, G8, GI, GS i RA4
+• Model 3-DOF z funkcjami oporu G1, G7, G2, G5, G6, G8, GI, GS i RA4
 • Własne krzywe oporu Cd(Mach) i BC w przedziałach prędkości
 • Atmosfera z wilgotnością, wysokość gęstościowa, ciśnienie na stanowisku lub QNH
-• Coriolis, Eötvös, dryf żyroskopowy, skok aerodynamiczny i stabilność Millera, każdy do wyłączenia
+• Coriolis, Eötvös, dryf żyroskopowy, skok aerodynamiczny i stabilność Millera
 • Wrażliwość prochu na temperaturę i osobne warunki przestrzeliwania
 
 TWOJE KARABINY I AMUNICJA
@@ -60,7 +59,7 @@ NARZĘDZIA W TERENIE
 • Błąd dystansu i pomiar dystansu siatką (mil-dot)
 
 TRYB STEALTH
-• Jedno dotknięcie wyłącza wszystkie połączenia aplikacji; mapy offline działają dalej
+• Jedno dotknięcie wyłącza wszystkie połączenia; mapy offline działają
 • Kafelek w Szybkich ustawieniach, ostrzeżenie, gdy radia nadają
 
 SYNCHRONIZACJA I KOPIA
