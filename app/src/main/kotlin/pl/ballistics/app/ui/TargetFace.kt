@@ -268,20 +268,22 @@ internal fun DiopterGeometryBubble(
 
 /** The bubble itself: see-through, rounded, with its tail up towards the button. */
 @Composable
-internal fun GeometryBubbleSurface(alpha: Float = 0.93f, content: @Composable () -> Unit) {
+internal fun GeometryBubbleSurface(alpha: Float = 1f, content: @Composable () -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val tail = with(density) { 10.dp.toPx() }
-    val tailX = with(density) { 22.dp.toPx() }
+    // Under the button in the picture's bottom right corner (Krzysiek's pick).
+    val tailFromRight = with(density) { 23.dp.toPx() }
     val color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha)
     androidx.compose.foundation.layout.Box(
         Modifier
             .width(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.dp - 24.dp)
             .drawBehind {
+                val tailX = size.width - tailFromRight
                 drawPath(Path().apply { moveTo(tailX - tail, tail + 1); lineTo(tailX, 0f); lineTo(tailX + tail, tail + 1); close() }, color)
             }
             .padding(top = 10.dp)
             .background(color, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
     ) { content() }
 }
 
@@ -314,16 +316,16 @@ internal fun DiopterGeometryFields(
     val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
     val names = if (positions.size > 1) positions else positions.map { it.first to "" }
     // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
-    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
+    androidx.compose.foundation.layout.Column {
         // Any distance, not only the rifle's: 600–1200 mm covers air rifles (system at most 850 mm long) to
         // free rifles with long front sight extensions (no length limit), widened to the rifle's own values.
         val lo = minOf(600.0, (positions.minOfOrNull { it.first } ?: g.peepToRingMm) - 50)
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
+            androidx.compose.ui.res.stringResource(R.string.short_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
         ) { v, done -> edit(done) { it.copy(currentPeepToRingMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
-            androidx.compose.ui.res.stringResource(R.string.label_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
+            androidx.compose.ui.res.stringResource(R.string.short_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
         ) { v, done -> edit(done) { it.copy(eyeToPeepMm = fmtMm(v, if (done) 0 else 2)) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
@@ -387,11 +389,10 @@ private fun RingSlider(
         else -> holeRange.start..holeRange.endInclusive + thick
     }
     val play = 0.1 * PLAY
-    androidx.compose.material3.Text(
-        androidx.compose.ui.res.stringResource(R.string.geometry_ring, fmtMm(inner, 1), fmtMm(outer, 1)),
-        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-    )
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    GeometryRow(
+        androidx.compose.ui.res.stringResource(R.string.label_ring),
+        androidx.compose.ui.res.stringResource(R.string.geometry_ring_mm, fmtMm(inner, 1), fmtMm(outer, 1)),
+    ) {
         androidx.compose.material3.RangeSlider(
             value = inner.coerceIn(r).toFloat()..outer.coerceIn(r).toFloat(),
             onValueChange = { v ->
@@ -456,12 +457,11 @@ private fun GeometrySlider(
     val stops = snaps.map { it.first } + if (lockable && !locked) listOf(range.start, range.endInclusive) else emptyList()
     val name = snaps.firstOrNull { abs(it.first - value) < step / 2 }?.second?.takeIf { it.isNotBlank() }
     val decimals = if (step >= 1) 0 else if (step >= 0.1) 1 else 2
-    androidx.compose.material3.Text(
-        if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_value_position, label, fmtMm(value, decimals), name)
-        else androidx.compose.ui.res.stringResource(R.string.geometry_value, label, fmtMm(value, decimals)),
-        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-    )
-    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+    GeometryRow(
+        label,
+        if (name != null) androidx.compose.ui.res.stringResource(R.string.geometry_mm_position, fmtMm(value, decimals), name)
+        else androidx.compose.ui.res.stringResource(R.string.geometry_mm, fmtMm(value, decimals)),
+    ) {
         androidx.compose.material3.Slider(
             value = value.coerceIn(r).toFloat(),
             onValueChange = { f -> onChange(detent(f.toDouble(), stops, play), false) },
@@ -469,7 +469,22 @@ private fun GeometrySlider(
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
             modifier = Modifier.weight(1f),
         )
-        if (lockable) LockToggle(locked) { locked = it }
+        if (lockable) LockToggle(locked) { locked = it } else androidx.compose.foundation.layout.Spacer(Modifier.width(48.dp))
+    }
+}
+
+/** One compact line of the panel: what and how much on the left, the slider (and its lock) beside it (Krzysiek's pick). */
+@Composable
+private fun GeometryRow(label: String, value: String, controls: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Column(Modifier.width(118.dp)) {
+            androidx.compose.material3.Text(
+                label, style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+            )
+            androidx.compose.material3.Text(value, style = androidx.compose.material3.MaterialTheme.typography.titleSmall, maxLines = 1)
+        }
+        controls()
     }
 }
 

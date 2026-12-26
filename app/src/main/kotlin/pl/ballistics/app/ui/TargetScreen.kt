@@ -469,11 +469,12 @@ fun TargetScreen(
                     inPeep = holdInPeep,
                     modifier = Modifier.fillMaxSize().padding(top = TURRET_BAND, end = TURRET_BAND),
                 )
-                // The sight's geometry, in a see-through bubble under the picture so its effect shows as it moves (Krzysiek).
+                // The sight's geometry, in a panel under the picture so its effect shows as it moves; its button sits in the
+                // free bottom right corner under the windage drum (Krzysiek's pick), the reset button above it.
                 var geometryOpen by remember { mutableStateOf(false) }
                 FilledTonalIconButton(
                     onClick = { geometryOpen = true },
-                    modifier = Modifier.align(Alignment.BottomStart).padding(4.dp).size(40.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).size(TURRET_DEPTH),
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
                 if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon, { geometryPreview = it }) { geometryOpen = false; geometryPreview = null }
             } else ReticleView(
@@ -531,7 +532,7 @@ fun TargetScreen(
                 if (manualUp != null || manualRight != null) {
                     FilledTonalIconButton(
                         onClick = { manualUp = null; manualRight = null },
-                        modifier = Modifier.align(Alignment.BottomEnd).size(TURRET_DEPTH),
+                        modifier = Modifier.align(Alignment.BottomEnd).offset(y = if (diopter) -(TURRET_DEPTH + 6.dp) else 0.dp).size(TURRET_DEPTH),
                     ) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.action_reset_turrets))
                     }
