@@ -289,3 +289,21 @@ textarea {
 .actions.start .hint { padding: 0 0 0 4px; }
 .list-item.off { cursor: default; }
 .list-item.off .list-title { color: var(--muted); }
+
+/* Target tools: rows that open in place (an iOS disclosure list). */
+.tool-head { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 12px 0 0; border: 0; border-bottom: 0.5px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
+.tool-title { flex: 1; }
+.tool-chevron { display: flex; color: var(--muted); transition: transform 0.2s; }
+.tool-head.open .tool-chevron { transform: rotate(90deg); }
+.card > .tool-head:last-of-type:not(.open) { border-bottom: 0; }
+.tool-body { padding: 0 16px 8px 0; border-bottom: 0.5px solid var(--line); }
+.tool-body .field { border-bottom: 0.5px solid var(--line); }
+.tool-results p { margin: 10px 0; }
+.tool-results .summary.big { font-size: 20px; font-weight: 600; }
+.tool-row { display: flex; align-items: baseline; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--line); }
+.tool-row:last-child { border-bottom: 0; }
+.tool-label { flex: 0 0 34%; color: var(--text); }
+.tool-value { font-size: 19px; font-weight: 700; }
+.tool-sub { color: var(--muted); flex: 1; }
+.tool-row.now .tool-label, .tool-row.now .tool-value { color: var(--tint); }
+.tool-row .btn { margin-left: auto; }
