@@ -99,6 +99,7 @@ object TargetScreen {
             }
         }
         root.card(S.sectionShot) { ConditionsScreen.shotAngle(this) }
+        TargetTools.render(root)
         fun draw() {
             out.clear()
             solution(out)
@@ -203,6 +204,7 @@ object TargetScreen {
             }
             // A hold is the reticle mark the target goes on: where the bullet goes after the turrets, as on Android.
             drawAdvice(aim.y, (leadHold ?: aim).x, setUp, setRight)
+            TargetTools.update(TargetTools.Shot(result, point, point.rangeM, wt.angle(setRight), reticle))
             picture.clear()
             SightPicture.scope(picture, reticle, field, holds, aim, leadHold, leadText, windFlag(result).takeIf { Store.data.ui.windFlagOnLens })
             val outside = abs((leadHold ?: aim).x) > field || abs(aim.y) > field
@@ -291,6 +293,7 @@ object TargetScreen {
             }
             details(point, lead)
         }
+        TargetTools.update(TargetTools.Shot(result, point, point.rangeM, 0.0, reticle))
         root.card(S.reticle(reticle.name)) {
             val picture = el("div", "sight-picture")
             val note = el("p", "hint")
@@ -343,6 +346,7 @@ object TargetScreen {
             el("p", "hint", shotText(face, shot, bulletMm))
             details(point, null)
         }
+        TargetTools.update(TargetTools.Shot(result, point, distance, turret.angle(setRight.toDouble()), null))
 
         root.card(S.sectionSightPicture) {
             val picture = el("div", "sight-picture")

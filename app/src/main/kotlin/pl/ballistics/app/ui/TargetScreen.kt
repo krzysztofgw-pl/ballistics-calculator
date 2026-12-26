@@ -1,5 +1,10 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TargetAnalysis
+import pl.ballistics.core.TargetInputs
+import pl.ballistics.core.AzimuthRow
+import pl.ballistics.core.Lead
+import pl.ballistics.core.lead
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.text.style.TextAlign
@@ -94,11 +99,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import pl.ballistics.app.CalcResult
-import pl.ballistics.app.Lead
-import pl.ballistics.app.AzimuthRow
-import pl.ballistics.app.TargetAnalysis
-import pl.ballistics.app.TargetInputs
-import pl.ballistics.app.lead
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.AngularUnit
 import pl.ballistics.app.data.ChartKind

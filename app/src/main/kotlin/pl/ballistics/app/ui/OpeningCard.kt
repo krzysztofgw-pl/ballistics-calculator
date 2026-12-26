@@ -1,5 +1,7 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TargetAnalysis
+import pl.ballistics.core.TargetInputs
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -46,8 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import pl.ballistics.app.CalcResult
 import pl.ballistics.app.R
-import pl.ballistics.app.TargetAnalysis
-import pl.ballistics.app.TargetInputs
 import pl.ballistics.app.data.Conditions
 import pl.ballistics.app.toNumber
 import pl.ballistics.core.OpeningClearance

@@ -1,8 +1,5 @@
-package pl.ballistics.app
+package pl.ballistics.core
 
-import pl.ballistics.core.BallisticCoefficient
-import pl.ballistics.core.BcTruing
-import pl.ballistics.core.DragFunction
 
 /** A trued BC with the BCs the measurement would give if it were off by its typical error each way. */
 data class TruedBc(val bc: Double, val low: Double?, val high: Double?)

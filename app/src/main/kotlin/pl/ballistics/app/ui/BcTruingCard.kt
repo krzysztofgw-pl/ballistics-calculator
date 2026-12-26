@@ -1,5 +1,8 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.core.TruedBc
+import pl.ballistics.core.bcFromVelocities
+import pl.ballistics.core.bcFromDrop
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,9 +36,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.ballistics.app.CalcResult
 import pl.ballistics.app.R
-import pl.ballistics.app.TruedBc
-import pl.ballistics.app.bcFromDrop
-import pl.ballistics.app.bcFromVelocities
 import pl.ballistics.app.data.AmmoProfile
 import pl.ballistics.app.data.DragType
 import pl.ballistics.app.data.newId

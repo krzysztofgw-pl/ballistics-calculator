@@ -1,13 +1,5 @@
-package pl.ballistics.app
+package pl.ballistics.core
 
-import pl.ballistics.core.Ammunition
-import pl.ballistics.core.Atmosphere
-import pl.ballistics.core.Rifle
-import pl.ballistics.core.ShotConditions
-import pl.ballistics.core.Solver
-import pl.ballistics.core.SolverOptions
-import pl.ballistics.core.TrajectoryPoint
-import pl.ballistics.core.Wind
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.tan
