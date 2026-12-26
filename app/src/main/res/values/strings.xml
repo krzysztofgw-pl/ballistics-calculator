@@ -421,7 +421,7 @@
     <string name="chart_kind_spin_drift">Spin drift (gyroscopic drift)</string>
     <string name="chart_kind_azimuth_windage">Coriolis effect by azimuth</string>
     <string name="chart_kind_azimuth_elevation">Eötvös effect by azimuth</string>
-    <string name="spin_drift_point">%1$s cm · %2$d m</string>
+    <string name="spin_drift_point">%1$s · %2$d m</string>
     <string name="spin_drift_needs_data">Spin drift needs the bullet length and the barrel twist.</string>
     <string name="spin_drift_off">Spin drift is off in Settings → Ballistic model.</string>
     <string name="shape_rectangle">Rectangle</string>
@@ -466,7 +466,7 @@
     <string name="label_wind_min">Lightest wind</string>
     <string name="label_wind_max">Strongest wind</string>
     <string name="action_type_value">Type the value</string>
-    <string name="wind_bracket_spread">↔ %1$s %2$s · %3$s cm</string>
+    <string name="wind_bracket_spread">↔ %1$s %2$s · %3$s</string>
     <string name="section_range_error">Range error</string>
     <string name="range_error_row">%1$s m</string>
     <string name="range_error_window">Hits a %3$s cm tall target from %1$s to %2$s m</string>
@@ -478,7 +478,7 @@
     <string name="assumed">(assumed)</string>
     <string name="hit_inputs">Velocity SD %1$s m/s, group %2$s MOA</string>
     <string name="hit_result">First-round hit: %1$d%%</string>
-    <string name="hit_breakdown">Vertical spread %1$s cm (velocity %2$s, distance %3$s, rifle %4$s). Horizontal %5$s cm (wind %6$s, rifle %7$s).</string>
+    <string name="hit_breakdown">Vertical spread %1$s (velocity %2$s, distance %3$s, rifle %4$s). Horizontal %5$s (wind %6$s, rifle %7$s).</string>
     <string name="section_ranging">Ranging with the reticle</string>
     <string name="label_ranging_size">Target size</string>
     <string name="label_ranging_reading">Reads</string>
@@ -496,7 +496,7 @@
     <string name="opening_edge_right">Right</string>
     <string name="opening_edge_sides">Sides</string>
     <string name="opening_edge_view">in view</string>
-    <string name="opening_too_small">Too small: the bullet needs %1$s × %2$s cm</string>
+    <string name="opening_too_small">Too small: the bullet needs %1$s × %2$s</string>
     <string name="opening_swing">Swing ↔ %1$s°  ↕ %2$s°</string>
     <string name="opening_covers">At %1$d m: %2$s × %3$s m</string>
     <string name="opening_beyond_target">The opening must be nearer than the target.</string>

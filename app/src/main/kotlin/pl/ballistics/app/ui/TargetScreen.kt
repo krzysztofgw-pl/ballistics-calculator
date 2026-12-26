@@ -1072,14 +1072,14 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
                 ChartPoint(
                     p.rangeM, abs(corr(p)), chartColors[0],
                     AnnotatedString("${held(corr(p))} ${unit.label}"),
-                    stringResource(R.string.spin_drift_point, (abs(p.spinDriftM) * 100).fmt(1), p.rangeM.roundToInt()),
+                    stringResource(R.string.spin_drift_point, lengthText(abs(p.spinDriftM)), p.rangeM.roundToInt()),
                 ),
             ),
             readout = { x ->
                 listOfNotNull(series.valueAt(x)?.let { v ->
                     ChartPoint(
                         x, v, chartColors[0], AnnotatedString("${held(v * sign(corr(p)))} ${unit.label}"),
-                        pointText.format((driftCm.valueAt(x) ?: 0.0).fmt(1), x.roundToInt()),
+                        pointText.format(lengthText((driftCm.valueAt(x) ?: 0.0) / 100), x.roundToInt()),
                     )
                 })
             },
