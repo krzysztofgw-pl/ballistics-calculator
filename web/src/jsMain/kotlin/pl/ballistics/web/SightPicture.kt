@@ -16,6 +16,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * The Target tab's sight pictures on a canvas, drawn from the same shared geometry as the Android app's
@@ -27,15 +28,19 @@ object SightPicture {
     private class Colors(
         val lensCenter: String, val lensEdge: String, val rim: String, val lit: String, val paper: String,
         val screen: String, val black: String, val tunnel: String, val hold: String, val pole: String, val ink: String,
+        /** A scope's trajectory dots, and the moving target's lead dot with its text and plate. */
+        val trace: String, val moving: String, val movingText: String, val plate: String,
     )
 
     private val light = Colors(
         lensCenter = "#F4F6F2", lensEdge = "#C9D2C9", rim = "#263238", lit = "#FF1F1F", paper = "#FFFFFF",
         screen = "#C9CCC6", black = "#151515", tunnel = "#3A4046", hold = "#1E88E5", pole = "#37474F", ink = "#111111",
+        trace = "#E53935", moving = "#1E88E5", movingText = "#1565C0", plate = "rgba(255,255,255,0.6)",
     )
     private val dark = Colors(
         lensCenter = "#2A2F2B", lensEdge = "#141715", rim = "#050606", lit = "#D93B30", paper = "#8C8A82",
         screen = "#4C504B", black = "#0E0F0E", tunnel = "#050606", hold = "#4F9BE8", pole = "#7D8A86", ink = "#9AA49C",
+        trace = "#E5534B", moving = "#4F9BE8", movingText = "#86BDF2", plate = "rgba(0,0,0,0.5)",
     )
 
     private fun colors(): Colors {
@@ -241,6 +246,126 @@ object SightPicture {
             restore()
         }
         return outside
+    }
+
+    /** A trajectory dot on a scope's reticle, [x] right and [y] up in the reticle's unit; [rangeM] labels it. */
+    class Hold(val rangeM: Double, val x: Double, val y: Double)
+
+    /**
+     * A scope's view at true scale, as on Android (TargetScreen.ReticleView): the round lens [field] wide each side of
+     * the centre (in the reticle's unit, so it follows the magnification), the [reticle] in ink with its crosshair arms
+     * run on to the edge, a red dot per table distance where the bullet goes ([holds], every 100 m labelled), the
+     * [aim] ringed, and a moving target's [lead] in blue with its [leadText] on a plate beside it.
+     */
+    fun scope(parent: HTMLElement, reticle: Reticle, field: Double, holds: List<Hold>, aim: Hold?, lead: Hold?, leadText: String?) {
+        canvas(parent, 1.0) { w, h ->
+            val k = colors()
+            val r = min(w, h) / 2 - 3
+            val cx = w / 2
+            val cy = h / 2
+            val px = r / field
+            fun x(v: Double) = cx + v * px
+            fun y(v: Double) = cy - v * px
+            save()
+            circle(cx, cy, r)
+            clip()
+            val g = createRadialGradient(cx, cy, 0.0, cx, cy, r)
+            g.addColorStop(0.0, k.lensCenter)
+            g.addColorStop(1.0, k.lensEdge)
+            fillStyle = g
+            fillRect(0.0, 0.0, w, h)
+            // Crosshair arms drawn to the reticle's outer part run on to the edge of the field, as in the scope.
+            val edge = max(field, reticle.extent) * 1.5
+            fun reach(v: Double) = if (abs(v) >= reticle.extent * 0.8) (if (v < 0) -1 else 1) * max(abs(v), edge) else v
+            strokeStyle = k.ink
+            fillStyle = k.ink
+            for (m in reticle.marks) when (m) {
+                is Mark.Line -> {
+                    val l = when {
+                        m.x1 == 0.0 && m.x2 == 0.0 -> m.copy(y1 = reach(m.y1), y2 = reach(m.y2))
+                        m.y1 == 0.0 && m.y2 == 0.0 -> m.copy(x1 = reach(m.x1), x2 = reach(m.x2))
+                        else -> m
+                    }
+                    lineWidth = m.width?.let { max(it * px, 2.0) } ?: when (m.weight) {
+                        Weight.FINE -> 1.2
+                        Weight.MEDIUM -> 2.0
+                        Weight.HEAVY -> 5.0
+                    }
+                    lineCap = (if (m.width != null) "round" else "butt").asDynamic()
+                    beginPath()
+                    moveTo(x(l.x1), y(l.y1))
+                    lineTo(x(l.x2), y(l.y2))
+                    stroke()
+                }
+                is Mark.Dot -> {
+                    circle(x(m.x), y(m.y), max(m.r * px, 1.5))
+                    fill()
+                }
+                is Mark.Ring -> {
+                    lineWidth = max(m.width * px, 2.0)
+                    circle(x(m.x), y(m.y), m.r * px)
+                    stroke()
+                }
+                is Mark.Label -> {
+                    font = "10px -apple-system, sans-serif"
+                    textAlign = "center".asDynamic()
+                    textBaseline = "middle".asDynamic()
+                    fillText(m.text, x(m.x), y(m.y))
+                }
+            }
+            // The table's distances: where each one's bullet goes; the figures sit away from the vertical line.
+            font = "10px -apple-system, sans-serif"
+            textBaseline = "middle".asDynamic()
+            for (d in holds) {
+                val isAim = d === aim
+                fillStyle = k.trace
+                circle(x(d.x), y(d.y), if (isAim) 5.0 else 3.0)
+                fill()
+                if (isAim) {
+                    strokeStyle = k.trace
+                    lineWidth = 1.5
+                    circle(x(d.x), y(d.y), 9.0)
+                    stroke()
+                } else if (d.rangeM.roundToInt() % 100 == 0) {
+                    val t = "${d.rangeM.roundToInt()}"
+                    textAlign = (if (d.x < 0) "right".asDynamic() else "left".asDynamic())
+                    fillText(t, x(d.x) + if (d.x < 0) -6.0 else 6.0, y(d.y))
+                }
+            }
+            if (lead != null) {
+                fillStyle = k.moving
+                strokeStyle = k.moving
+                circle(x(lead.x), y(lead.y), 5.0)
+                fill()
+                lineWidth = 1.5
+                circle(x(lead.x), y(lead.y), 9.0)
+                stroke()
+                if (leadText != null) {
+                    font = "11px -apple-system, sans-serif"
+                    val tw = measureText(leadText).width
+                    val pad = 4.0
+                    val pw = tw + 2 * pad
+                    val ph = 15.0 + 2 * pad
+                    // Right under the dot (above it near the bottom of the lens), reaching away from the trajectory's
+                    // dots so it does not cover them, and kept inside the lens.
+                    val below = y(lead.y) + 14 + ph < cy + r * 0.9
+                    val top = if (below) y(lead.y) + 14 else y(lead.y) - 14 - ph
+                    val away = if (aim == null || lead.x <= aim.x) x(lead.x) + 12 - pw else x(lead.x) - 12
+                    val left = away.coerceIn(cx - r * 0.85, cx + r * 0.85 - pw)
+                    fillStyle = k.plate
+                    roundRect(left, top, pw, ph, 4.0)
+                    fill()
+                    fillStyle = k.movingText
+                    textAlign = "left".asDynamic()
+                    fillText(leadText, left + pad, top + ph / 2)
+                }
+            }
+            restore()
+            strokeStyle = k.rim
+            lineWidth = 4.0
+            circle(cx, cy, r)
+            stroke()
+        }
     }
 
     /** The grey screen behind the card, about 1.6 times its side (Krzysiek's picture of a match range). */
