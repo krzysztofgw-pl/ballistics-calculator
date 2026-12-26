@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
 import pl.ballistics.core.DiopterGeometry
@@ -266,7 +267,7 @@ object TargetScreen {
     private fun collimator(root: HTMLElement, result: CalcResult.Ok, point: TrajectoryPoint, lead: Lead?) {
         val reticle = Reticles.byId(result.weapon.reticleId).takeIf { it.sight == result.weapon.sightType }
             ?: Reticles.defaultFor(result.weapon.sightType)
-        val unit = Scale(reticle.unit.label, reticle.unit.radians, 1)
+        val unit = Scale(reticle.unit.label, reticle.unit.radians, 1, "1")
         val up = -point.dropRad / unit.radians
         val right = (-point.windageRad + (lead?.leadRad ?: 0.0)) / unit.radians
         root.card {

@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import pl.ballistics.core.Ammunition
 import pl.ballistics.core.Atmosphere
 import pl.ballistics.core.BallisticCoefficient

@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import pl.ballistics.core.SharedData
 import kotlinx.browser.document
 import kotlinx.browser.localStorage
@@ -205,7 +206,7 @@ object Cloud {
             val local = Store.data
             if (localStorage.getItem(MERGED_KEY) != s.uid) {
                 // The first copy after signing in here: both sides' rifles and loads are kept.
-                val merged = local.mergedWithCloud(remote)
+                val merged = local.mergedOrNull(remote, Date.now().toLong())
                 val oldBase = Store.base
                 markMerged(s)
                 if (merged == null) {

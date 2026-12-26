@@ -287,3 +287,5 @@ textarea {
 .icon-btn.google { width: 48px; height: 48px; background: var(--surface); }
 .icon-btn.google svg { width: 24px; height: 24px; }
 .actions.start .hint { padding: 0 0 0 4px; }
+.list-item.off { cursor: default; }
+.list-item.off .list-title { color: var(--muted); }

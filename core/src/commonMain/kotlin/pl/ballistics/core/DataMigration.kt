@@ -1,4 +1,4 @@
-package pl.ballistics.web
+package pl.ballistics.core
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -8,7 +8,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 
 /**
- * The same rewrite as the Android app (app/.../data/DataMigration.kt), for data saved in this browser or imported: it rewrites older formats
+ * Rewrites app data saved before version 2 (on this phone, in the cloud or in an export file)
  * into the current fields. Each step looks at which keys are there, not at `version`, because an older app that
  * read a newer copy writes its own fields back under the newer version number.
  *
@@ -56,7 +56,7 @@ object DataMigration {
         return if (zero) JsonObject(o + ("powderSensitivity" to JsonPrimitive(""))) else o
     }
 
-    internal fun conditions(o: JsonObject): JsonObject {
+    fun conditions(o: JsonObject): JsonObject {
         if ("windClock" !in o && o.string("windFromDeg") != null) return o
         val out = o.toMutableMap()
         out.remove("windClock")
@@ -84,7 +84,7 @@ object DataMigration {
         out.remove("garminWatch")
         out.remove("phoneBarometer")
         out.remove("locationSetsAltitude")
-        if (altitude == null || altitude == "MANUAL") out["altitudeSource"] = JsonPrimitive("TERRAIN")
+        if (altitude == null || altitude == "MANUAL") out["altitudeSource"] = JsonPrimitive(AltitudeSource.TERRAIN.name)
         return JsonObject(out)
     }
 }
