@@ -326,7 +326,11 @@ internal fun DiopterGeometryFields(
         // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris, if (g.tunnelThreadMm >= 22) INSERT_HOLES_M22 else INSERT_HOLES) { inner, outer, done ->
+        val m22 = g.tunnelThreadMm >= 22
+        RingSlider(
+            g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris,
+            if (m22) INSERT_HOLES_M22 else INSERT_HOLES, if (m22) RING_OUTER_MAX_M22 else RING_OUTER_MAX_M18,
+        ) { inner, outer, done ->
             edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
@@ -340,6 +344,15 @@ private val INSERT_HOLES = 2.8..8.0
 
 /** An M22 tunnel takes bigger rings: MEC's High End Circle runs to 10.0 mm there (7.6 to 10.0 mm M22 only). */
 private val INSERT_HOLES_M22 = 2.8..10.0
+
+/**
+ * The widest a ring's outer edge may be in an M18 tunnel, locked or not: AHG's biggest single ring, an 8.0 mm hole
+ * at 1.4 mm (Krzysiek's AHG data; Centra's High End Circle tops out lower in M18, 7.5 mm at 1.4 = 10.3 mm).
+ */
+private const val RING_OUTER_MAX_M18 = 10.8
+
+/** The same for M22: MEC's High End Circle at its biggest, a 10.0 mm hole at 1.2 mm (Krzysiek). */
+private const val RING_OUTER_MAX_M22 = 12.4
 
 /**
  * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
@@ -360,7 +373,7 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
 /**
  * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
  * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
- * the holes rings are sold in for its tunnel ([holes]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * the holes rings are sold in for its tunnel ([holes]) up to its widest ring ([maxOuter], unlocked too), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
  * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
@@ -372,6 +385,7 @@ private fun RingSlider(
     fullRange: ClosedFloatingPointRange<Double>,
     iris: Boolean,
     holes: ClosedFloatingPointRange<Double>,
+    maxOuter: Double,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -380,9 +394,13 @@ private fun RingSlider(
     val holeRange = if (iris) {
         val from = maxOf(innerRange.start, outerRange.start - thick)
         from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
-    } else minOf(holes.start, inner)..maxOf(holes.endInclusive, inner)
+    } else {
+        // A ring of this thickness must stay within the tunnel's widest ring ([maxOuter]).
+        val from = minOf(holes.start, inner)
+        from..maxOf(from, minOf(holes.endInclusive, maxOuter - thick))
+    }
     val r = when {
-        !locked -> fullRange
+        !locked -> fullRange.start..minOf(fullRange.endInclusive, maxOf(maxOuter, outer))
         iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
         else -> holeRange.start..holeRange.endInclusive + thick
     }
@@ -404,12 +422,17 @@ private fun RingSlider(
                     var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
                     // A ring is 1.0 to 3.1 mm thick ([INSERT_WIDTH]); an iris goes by its own ranges.
                     if (!iris) b = b.coerceIn(a + 2 * INSERT_WIDTH.start, a + 2 * INSERT_WIDTH.endInclusive)
-                    onChange(a, maxOf(a, b), false)
+                    // Nothing wider than the tunnel's widest ring, and a plain ring keeps its thinnest edge inside it.
+                    b = b.coerceAtMost(maxOuter)
+                    val hole = if (iris) a.coerceAtMost(b) else a.coerceAtMost(maxOuter - 2 * INSERT_WIDTH.start)
+                    onChange(hole, maxOf(hole, b), false)
                 }
             },
             onValueChangeFinished = {
-                val a = Math.round(inner * 10) / 10.0
-                val b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                var a = Math.round(inner * 10) / 10.0
+                var b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                // Rounding must not push a ring that fitted past the tunnel's widest one.
+                if (outer <= maxOuter + 1e-6 && b > maxOuter + 1e-6) { if (locked) a -= b - maxOuter; b = maxOuter }
                 onChange(a, maxOf(a, b), true)
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),
