@@ -20,7 +20,7 @@ import kotlin.js.json
  */
 object Cloud {
     /** The Firebase project's web app key (Firebase console → Project settings → Your apps → Web). Not a secret. */
-    private const val API_KEY = ""
+    private const val API_KEY = "AIzaSyAbm4Tq3BJ_N3vmyrncQ4Djy9Y87GCDvqU"
     private const val PROJECT_ID = "ballistics-kgw"
     /** The OAuth "Web client (auto created by Google Service)" of the Firebase project, as Android uses. */
     private const val CLIENT_ID = "491153467072-v49fj00rg8do4kbh3udbhqqmknueeso8.apps.googleusercontent.com"
