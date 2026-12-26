@@ -204,13 +204,27 @@ object TargetScreen {
             // A hold is the reticle mark the target goes on: where the bullet goes after the turrets, as on Android.
             drawAdvice(aim.y, (leadHold ?: aim).x, setUp, setRight)
             picture.clear()
-            SightPicture.scope(picture, reticle, field, holds, aim, leadHold, leadText)
+            SightPicture.scope(picture, reticle, field, holds, aim, leadHold, leadText, windFlag(result).takeIf { Store.data.ui.windFlagOnLens })
             val outside = abs((leadHold ?: aim).x) > field || abs(aim.y) > field
             note.textContent = if (outside) S.holdOutsideLens else ""
             note.style.display = if (outside) "" else "none"
         }
         lensCard.lockedMagnification(minMag, maxMag, mag) { v -> mag = v; scopeMagnification = v; drawAll() }
         drawAll()
+    }
+
+    /** The wind as a flag in the lens: speed and side from Conditions, the forecast's range under it (as on Android). */
+    private fun windFlag(result: CalcResult.Ok): SightPicture.WindFlag {
+        val c = Store.data.conditions
+        fun one(v: Double) = if (v % 1.0 == 0.0) fmt(v, 0) else fmt(v, 1)
+        val w = result.setup.conditions.winds.firstOrNull()
+        val speed = w?.speedMps ?: 0.0
+        val lo = c.windMinMps.toNumber()?.takeIf { it >= 0 }
+        val hi = c.windMaxMps.toNumber()?.takeIf { it >= 0 }
+        return SightPicture.WindFlag(
+            speed, w?.fromRad ?: 0.0, "${one(speed)} m/s",
+            if (lo != null || hi != null) "${one(lo ?: speed)}–${one(hi ?: speed)} m/s" else null,
+        )
     }
 
     /** The zoom: the scope's range, locked; unlocked, from 1× to twice its top power (as on Android). */

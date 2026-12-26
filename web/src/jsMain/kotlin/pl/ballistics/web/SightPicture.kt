@@ -30,18 +30,18 @@ object SightPicture {
         val lensCenter: String, val lensEdge: String, val rim: String, val lit: String, val paper: String,
         val screen: String, val black: String, val tunnel: String, val hold: String, val pole: String, val ink: String,
         /** A scope's trajectory dots, and the moving target's lead dot with its text and plate. */
-        val trace: String, val moving: String, val movingText: String, val plate: String,
+        val trace: String, val moving: String, val movingText: String, val plate: String, val flag: String,
     )
 
     private val light = Colors(
         lensCenter = "#F4F6F2", lensEdge = "#C9D2C9", rim = "#263238", lit = "#FF1F1F", paper = "#FFFFFF",
         screen = "#C9CCC6", black = "#151515", tunnel = "#3A4046", hold = "#1E88E5", pole = "#37474F", ink = "#111111",
-        trace = "#E53935", moving = "#1E88E5", movingText = "#1565C0", plate = "rgba(255,255,255,0.6)",
+        trace = "#E53935", moving = "#1E88E5", movingText = "#1565C0", plate = "rgba(255,255,255,0.6)", flag = "#2E7D32",
     )
     private val dark = Colors(
         lensCenter = "#2A2F2B", lensEdge = "#141715", rim = "#050606", lit = "#D93B30", paper = "#8C8A82",
         screen = "#4C504B", black = "#0E0F0E", tunnel = "#050606", hold = "#4F9BE8", pole = "#7D8A86", ink = "#9AA49C",
-        trace = "#E5534B", moving = "#4F9BE8", movingText = "#86BDF2", plate = "rgba(0,0,0,0.5)",
+        trace = "#E5534B", moving = "#4F9BE8", movingText = "#86BDF2", plate = "rgba(0,0,0,0.5)", flag = "#5AAE62",
     )
 
     private fun colors(): Colors {
@@ -258,7 +258,10 @@ object SightPicture {
      * run on to the edge, a red dot per table distance where the bullet goes ([holds], every 100 m labelled), the
      * [aim] ringed, and a moving target's [lead] in blue with its [leadText] on a plate beside it.
      */
-    fun scope(parent: HTMLElement, reticle: Reticle, field: Double, holds: List<Hold>, aim: Hold?, lead: Hold?, leadText: String?) {
+    /** The wind for the flag: [fromRad] as in core Wind (0 from the target, π/2 from the right); [range] the forecast's. */
+    class WindFlag(val speedMps: Double, val fromRad: Double, val label: String, val range: String?)
+
+    fun scope(parent: HTMLElement, reticle: Reticle, field: Double, holds: List<Hold>, aim: Hold?, lead: Hold?, leadText: String?, flag: WindFlag?) {
         canvas(parent, 1.0) { w, h ->
             val k = colors()
             val r = min(w, h) / 2 - 3
@@ -343,30 +346,142 @@ object SightPicture {
                 stroke()
                 if (leadText != null) {
                     font = "11px -apple-system, sans-serif"
-                    val tw = measureText(leadText).width
                     val pad = 4.0
-                    val pw = tw + 2 * pad
-                    val ph = 15.0 + 2 * pad
-                    // Right under the dot (above it near the bottom of the lens), reaching away from the trajectory's
-                    // dots so it does not cover them, and kept inside the lens.
-                    val below = y(lead.y) + 14 + ph < cy + r * 0.9
-                    val top = if (below) y(lead.y) + 14 else y(lead.y) - 14 - ph
-                    val away = if (aim == null || lead.x <= aim.x) x(lead.x) + 12 - pw else x(lead.x) - 12
-                    val left = away.coerceIn(cx - r * 0.85, cx + r * 0.85 - pw)
+                    val pw = measureText(leadText).width + 2 * pad
+                    val ph = 13.0 + 2 * pad
+                    val p = Box(x(lead.x), y(lead.y), 0.0, 0.0)
+                    // As on Android: right above or below the dot, slid sideways only as far as it takes to stay inside
+                    // the lens and clear of the trajectory dots, their figures, the reticle's figures, the wind flag and
+                    // the crosshair; of those spots the one nearest the dot.
+                    font = "10px -apple-system, sans-serif"
+                    val obstacles = holds.flatMap { d ->
+                        val dx = x(d.x)
+                        val dy = y(d.y)
+                        val dot = Box(dx - 5, dy - 5, 10.0, 10.0)
+                        if (d === aim || d.rangeM.roundToInt() % 100 != 0) listOf(dot) else {
+                            val fw = measureText("${d.rangeM.roundToInt()}").width
+                            val fx = if (d.x < 0) dx - 6 - fw else dx + 6
+                            listOf(dot, Box(fx, dy - 7, fw, 14.0))
+                        }
+                    } + Box(p.x - 11, p.y - 11, 22.0, 22.0) +
+                        reticle.marks.filterIsInstance<Mark.Label>().map { m ->
+                            val lw = measureText(m.text).width
+                            Box(x(m.x) - lw / 2, y(m.y) - 7, lw, 14.0)
+                        } +
+                        listOfNotNull(flag?.let { Box(cx - r * 0.82, cy - r * 0.60, r * 0.67, r * 0.48) }) +
+                        Box(cx - 4, cy - r, 8.0, 2 * r) + Box(cx - r, cy - 4, 2 * r, 8.0)
+                    val rim = r - 6
+                    val gap = 14.0
+                    val candidates = listOf(p.y + gap, p.y - gap - ph).flatMap { top ->
+                        generateSequence(p.x - pw) { it + 2 }.takeWhile { it <= p.x }.map { left -> Box(left, top, pw, ph) }
+                    }.filter { b -> b.corners().all { (qx, qy) -> kotlin.math.hypot(qx - cx, qy - cy) <= rim } }
+                    val best = candidates.minByOrNull { b ->
+                        val grown = Box(b.x - 2, b.y - 2, b.w + 4, b.h + 4)
+                        obstacles.count { it.overlaps(grown) } * 10_000.0 + kotlin.math.hypot(b.x + pw / 2 - p.x, b.y + ph / 2 - p.y)
+                    } ?: Box((p.x - pw / 2).coerceIn(cx - rim, cx + rim - pw), p.y + gap, pw, ph)
                     fillStyle = k.plate
-                    roundRect(left, top, pw, ph, 4.0)
+                    roundRect(best.x, best.y, pw, ph, 4.0)
                     fill()
+                    font = "11px -apple-system, sans-serif"
                     fillStyle = k.movingText
                     textAlign = "left".asDynamic()
-                    fillText(leadText, left + pad, top + ph / 2)
+                    fillText(leadText, best.x + pad, best.y + ph / 2)
                 }
             }
+            // Upper left of the lens, clear of most reticle marks (Settings on Android can hide it).
+            if (flag != null) windFlag(flag, cx - r * 0.70, cy - r * 0.56, k)
             restore()
             strokeStyle = k.rim
             lineWidth = 4.0
             circle(cx, cy, r)
             stroke()
         }
+    }
+
+    private class Box(val x: Double, val y: Double, val w: Double, val h: Double) {
+        fun overlaps(o: Box) = x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h
+        fun corners() = listOf(x to y, x + w to y, x to y + h, x + w to y + h)
+    }
+
+    /** How far a flag stands out from the pole, degrees from hanging, by Beaufort force (0–6), as on Android. */
+    private fun flagAngle(mps: Double): Double = when {
+        mps < 0.3 -> 0.0
+        mps < 1.6 -> 10.0
+        mps < 3.4 -> 30.0
+        mps < 5.5 -> 45.0
+        mps < 8.0 -> 60.0
+        mps < 10.8 -> 80.0
+        else -> 90.0
+    }
+
+    /**
+     * Android's wind flag (TargetScreen.windFlag): a green flag on a pole whose top is at ([tx], [ty]), flying downwind
+     * at the Beaufort angle (shorter in a head or tail wind, fluttering past force 6), the speed and the forecast's
+     * range right of the pole, and a small dial seen from above with the shooter at the bottom.
+     */
+    private fun CanvasRenderingContext2D.windFlag(f: WindFlag, tx: Double, ty: Double, k: Colors) {
+        val pole = 46.0
+        val h = 22.0 * 0.7
+        val len = 38.0 * 0.7
+        val a = max(flagAngle(f.speedMps), 8.0) * PI / 180
+        val side = -kotlin.math.sign(kotlin.math.sin(f.fromRad)).let { if (it == 0.0) -1.0 else it }
+        val cross = max(abs(kotlin.math.sin(f.fromRad)), 0.25)
+        val dx = side * kotlin.math.sin(a) * cross * len
+        val dy = kotlin.math.cos(a) * len
+        val wave = if (flagAngle(f.speedMps) >= 30) 2.0 else 0.0
+        strokeStyle = k.pole
+        lineWidth = 2.0
+        beginPath(); moveTo(tx, ty); lineTo(tx, ty + pole); stroke()
+        fillStyle = k.flag
+        beginPath()
+        moveTo(tx, ty)
+        lineTo(tx + dx / 2, ty + dy / 2 - wave)
+        lineTo(tx + dx, ty + dy)
+        lineTo(tx + dx, ty + h + dy)
+        lineTo(tx + dx / 2, ty + h + dy / 2 - wave)
+        lineTo(tx, ty + h)
+        closePath()
+        fill()
+        strokeStyle = k.flag
+        if (flagAngle(f.speedMps) >= 90) {
+            lineWidth = 1.5
+            val ex = tx + dx + side * 5
+            val ey = ty + h / 2
+            beginPath(); moveTo(ex, ey - 4); lineTo(ex, ey + 4); stroke()
+            beginPath(); moveTo(ex + side * 4, ey - 6); lineTo(ex + side * 4, ey + 6); stroke()
+        }
+        val left = tx + 5 + max(dx, 0.0)
+        textAlign = "left".asDynamic()
+        textBaseline = "top".asDynamic()
+        font = "bold 11px -apple-system, sans-serif"
+        fillText(f.label, left, ty + h)
+        var below = ty + h + 14
+        if (f.range != null) {
+            font = "10px -apple-system, sans-serif"
+            fillText(f.range, left, below)
+            below += 13
+        }
+        if (f.speedMps >= 0.3) {
+            val rr = 11.0
+            val ccx = left + rr
+            val ccy = below + 4 + rr
+            lineWidth = 1.2
+            circle(ccx, ccy, rr)
+            stroke()
+            fillStyle = k.pole
+            beginPath(); moveTo(ccx - 3, ccy + rr); lineTo(ccx + 3, ccy + rr); lineTo(ccx, ccy + rr - 5); closePath(); fill()
+            val to = f.fromRad + PI
+            val bx = kotlin.math.sin(to) * rr * 0.8
+            val by = -kotlin.math.cos(to) * rr * 0.8
+            lineWidth = 2.0
+            beginPath(); moveTo(ccx - bx, ccy - by); lineTo(ccx + bx, ccy + by); stroke()
+            val ang = kotlin.math.atan2(2 * by, 2 * bx)
+            for (da in listOf(2.6, -2.6)) {
+                beginPath(); moveTo(ccx + bx, ccy + by)
+                lineTo(ccx + bx + kotlin.math.cos(ang + da) * 5, ccy + by + kotlin.math.sin(ang + da) * 5); stroke()
+            }
+        }
+        textBaseline = "middle".asDynamic()
     }
 
     /** The grey screen behind the card, about 1.6 times its side (Krzysiek's picture of a match range). */
