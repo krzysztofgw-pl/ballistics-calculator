@@ -366,7 +366,8 @@ fun App(vm: MainViewModel = viewModel()) {
             TARGET_TAB -> TargetScreen(
                 result, data.conditions, data.ui, vm::updateConditions, vm::saveAmmo, vm::addAmmoCopy,
                 refresh, vm::refreshConditions, vm::undoRefresh, vm.highlightedRefresh, { vm.highlightedRefresh = it }, modifier,
-                onUpdateWeapon = vm::updateActiveWeapon,
+                sightTrial = data.activeWeapon?.id?.let { vm.sightTrials[it] },
+                onTrySight = vm::trySight,
             )
             else -> TableScreen(result, data.conditions, vm::updateConditions, modifier, dopeDetails) { dopeDetails = !dopeDetails }
         }

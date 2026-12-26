@@ -124,6 +124,11 @@ fun WeaponEditor(
                     NumberField(stringResource(R.string.label_peep_from), w.peepMinMm, "mm", m) { w = w.copy(peepMinMm = it) }
                     NumberField(stringResource(R.string.label_range_to), w.peepMaxMm, "mm", m) { w = w.copy(peepMaxMm = it) }
                 }
+                // The sizes the sight picture starts from; the sliders beside it only try others (Krzysiek).
+                FieldRow { m ->
+                    NumberField(stringResource(R.string.label_eye_to_peep), w.eyeToPeepMm, "mm", m) { w = w.copy(eyeToPeepMm = it) }
+                    NumberField(stringResource(R.string.label_peep_in_use), w.peepMm, "mm", m) { w = w.copy(peepMm = it) }
+                }
                 TwoOptions(stringResource(R.string.label_ring), stringResource(R.string.ring_fixed), stringResource(R.string.ring_iris), !w.ringIris) {
                     w = w.copy(ringIris = !it)
                 }

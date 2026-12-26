@@ -286,6 +286,7 @@
     <string name="label_eye_to_peep">Eye to rear aperture</string>
     <string name="label_peep_to_ring">Rear aperture to ring</string>
     <string name="label_peep">Rear aperture</string>
+    <string name="label_peep_in_use">Aperture in use</string>
     <string name="label_ring_inner">Ring inside</string>
     <string name="label_ring_outer">Ring outside</string>
     <string name="label_tunnel">Front tunnel</string>

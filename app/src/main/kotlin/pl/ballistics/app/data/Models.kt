@@ -138,9 +138,9 @@ data class WeaponProfile(
     /*
      * Diopter only: the sight's geometry, for the sight picture on the Target tab (all in mm). In the rifle: the front
      * tunnel's insert thread (M18 or M22), the ranges of the adjustable rear aperture and front ring, and up to three
-     * named rear aperture to ring distances (e.g. one per position). Set beside the sight picture: the distance in
-     * use (snaps to those; blank is the first), the eye to the rear aperture, the rear aperture's hole and the ring's
-     * hole and outer edge.
+     * named rear aperture to ring distances (e.g. one per position), the eye to the rear aperture, the rear aperture's
+     * hole and a plain ring's hole and outer edge. All typed in the rifle editor only: the sliders beside the sight
+     * picture try other sizes (a [DiopterGeometry] kept while the app runs) without changing the rifle (Krzysiek).
      */
     val tunnelThreadMm: Int = 18,
     val peepMinMm: String = "0.5",
@@ -153,7 +153,6 @@ data class WeaponProfile(
     val ringOuterMinMm: String = "4.8",
     val ringOuterMaxMm: String = "9.0",
     val sightPositions: List<SightPosition> = listOf(SightPosition("Prone", "850")),
-    val currentPeepToRingMm: String = "",
     /** About 4–5 cm is what shooters are advised (Krzysiek). */
     val eyeToPeepMm: String = "45",
     val peepMm: String = "1.1",
@@ -224,7 +223,7 @@ data class WeaponProfile(
             fun mm(v: String, d: Double) = v.toNumber()?.takeIf { it > 0 } ?: d
             return DiopterGeometry(
                 eyeToPeepMm = mm(eyeToPeepMm, 45.0),
-                peepToRingMm = mm(currentPeepToRingMm, sightPositions.firstNotNullOfOrNull { it.peepToRingMm.toNumber()?.takeIf { v -> v > 0 } } ?: 850.0),
+                peepToRingMm = sightPositions.firstNotNullOfOrNull { it.peepToRingMm.toNumber()?.takeIf { v -> v > 0 } } ?: 850.0,
                 peepMm = mm(peepMm, 1.1),
                 ringInnerMm = mm(ringInnerMm, 4.0),
                 ringOuterMm = mm(ringOuterMm, 6.0).coerceAtLeast(mm(ringInnerMm, 4.0)),

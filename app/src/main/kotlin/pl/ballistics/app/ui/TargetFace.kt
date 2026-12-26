@@ -225,14 +225,15 @@ private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
 
 /**
  * The diopter's geometry in use, in a see-through bubble hanging from [anchor]'s button under the sight picture, so the
- * picture stays in view while the sliders move it (Krzysiek); each change is saved to the rifle at once.
+ * picture stays in view while the sliders move it (Krzysiek). The sizes tried there are not saved into the rifle.
  * The sliders stop briefly ("play", like a steering wheel's) at the rifle's own values and ranges instead of locking on them.
  */
 @Composable
 internal fun DiopterGeometryBubble(
-    weapon: pl.ballistics.app.data.WeaponProfile,
-    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
-    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit,
+    rifle: pl.ballistics.app.data.WeaponProfile,
+    shown: pl.ballistics.app.data.DiopterGeometry,
+    onTry: (pl.ballistics.app.data.DiopterGeometry) -> Unit,
+    onPreview: (pl.ballistics.app.data.DiopterGeometry?) -> Unit,
     onClose: () -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -253,7 +254,7 @@ internal fun DiopterGeometryBubble(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
-        GeometryBubbleSurface { DiopterGeometryFields(weapon, onUpdateWeapon, onPreview) }
+        GeometryBubbleSurface { DiopterGeometryFields(rifle, shown, onTry, onPreview) }
     }
 }
 
@@ -279,32 +280,36 @@ internal fun GeometryBubbleSurface(alpha: Float = 1f, content: @Composable () ->
 }
 
 /**
- * The bubble's sliders. While a finger moves one, the change goes to [onPreview] only, unrounded, so the picture follows
- * it smoothly; on lifting the finger it is rounded to the slider's step and saved once ([onUpdateWeapon]) (Krzysiek).
+ * The bubble's sliders, for trying sizes (picking rings) on [rifle]'s sight: they never change the rifle, whose sizes
+ * are typed in its editor (Krzysiek); [shown] is what is tried now. While a finger moves one, the change goes to
+ * [onPreview] only, unrounded, so the picture follows it smoothly; on lifting the finger it is rounded to the slider's
+ * step and handed to [onTry].
  */
 @Composable
 internal fun DiopterGeometryFields(
-    saved: pl.ballistics.app.data.WeaponProfile,
-    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
-    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit = {},
+    rifle: pl.ballistics.app.data.WeaponProfile,
+    shown: pl.ballistics.app.data.DiopterGeometry,
+    onTry: (pl.ballistics.app.data.DiopterGeometry) -> Unit,
+    onPreview: (pl.ballistics.app.data.DiopterGeometry?) -> Unit = {},
 ) {
-    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.WeaponProfile?>(null) }
-    val weapon = draft ?: saved
-    // After the finger lifts, the saved value stays shown until the rifle comes back with it (the screen takes the
-    // rifle from the next solution, a moment later); dropping it at once flashed the old value up (Krzysiek).
+    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.DiopterGeometry?>(null) }
+    val g = draft ?: shown
+    // After the finger lifts, the rounded value stays shown until the screen comes back with it.
     var committed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(saved) {
+    androidx.compose.runtime.LaunchedEffect(shown) {
         if (committed) { committed = false; draft = null; onPreview(null) }
     }
-    fun edit(done: Boolean, change: (pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) {
-        draft = change(weapon); onPreview(draft)
-        if (done) { committed = true; onUpdateWeapon(change) }
+    fun edit(done: Boolean, change: (pl.ballistics.app.data.DiopterGeometry) -> pl.ballistics.app.data.DiopterGeometry) {
+        val next = change(g)
+        draft = next; onPreview(next)
+        if (done) { committed = true; onTry(next) }
     }
-    val g = weapon.diopterGeometry
-    val stopsFrom = saved.diopterGeometry
+    // The rifle's own sizes: where a plain ring's slider starts from and the sliders stop for a moment.
+    val stopsFrom = rifle.diopterGeometry
     fun n(v: String) = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    fun round(v: Double, decimals: Int) = Math.round(v * Math.pow(10.0, decimals.toDouble())) / Math.pow(10.0, decimals.toDouble())
     // The rifle's named distances; their names show only when there is more than one to tell apart (Krzysiek).
-    val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
+    val positions = rifle.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
     val names = if (positions.size > 1) positions else positions.map { it.first to "" }
     // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
     androidx.compose.foundation.layout.Column {
@@ -314,24 +319,24 @@ internal fun DiopterGeometryFields(
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.short_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
-        ) { v, done -> edit(done) { it.copy(currentPeepToRingMm = fmtMm(v, if (done) 0 else 2)) } }
+        ) { v, done -> edit(done) { it.copy(peepToRingMm = if (done) round(v, 0) else v) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.short_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
-        ) { v, done -> edit(done) { it.copy(eyeToPeepMm = fmtMm(v, if (done) 0 else 2)) } }
+        ) { v, done -> edit(done) { it.copy(eyeToPeepMm = if (done) round(v, 0) else v) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
-            (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
-        ) { v, done -> edit(done) { it.copy(peepMm = fmtMm(v, if (done) 2 else 3)) } }
+            (n(rifle.peepMinMm) ?: 0.5)..(n(rifle.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
+        ) { v, done -> edit(done) { it.copy(peepMm = if (done) round(v, 2) else v) } }
         // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
         // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
-        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
-        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
+        val innerRange = if (rifle.ringIris) (n(rifle.ringInnerMinMm) ?: 2.8)..(n(rifle.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
+        val outerRange = if (rifle.ringIris) (n(rifle.ringOuterMinMm) ?: 4.8)..(n(rifle.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
         val m22 = g.tunnelThreadMm >= 22
         RingSlider(
-            g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris,
+            g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, rifle.ringIris,
             if (m22) INSERT_HOLES_M22 else INSERT_HOLES, if (m22) RING_OUTER_MAX_M22 else RING_OUTER_MAX_M18,
         ) { inner, outer, done ->
-            edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
+            edit(done) { it.copy(ringInnerMm = if (done) round(inner, 1) else inner, ringOuterMm = if (done) round(outer, 1) else outer) }
         }
     }
 }
