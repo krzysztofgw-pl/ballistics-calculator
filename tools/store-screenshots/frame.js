@@ -9,8 +9,8 @@ const shots = [
   [3, 'Cold shot:<br>conditions in one tap', 'Forecast wind, pressure, altitude, latitude'],
   [4, 'Maps that<br>work offline', 'Map, Sentinel-2 photo and terrain by region'],
   [5, 'Your DOPE card,<br>to the click', 'Drop, elevation, clicks, wind drift, velocity'],
-  [6, 'Bracket the wind<br>on your reticle', 'Lightest and strongest hold, by wind direction'],
-  [7, 'See every effect,<br>read it with a finger', 'Spin drift, Coriolis and Eötvös by azimuth'],
+  [6, 'Red dot, holo<br>or ISSF diopter', 'Clicks per ring and score on the 10, 50 or 300 m target'],
+  [7, 'Shoot through<br>an opening', 'The room each edge needs, with the scope view'],
   [8, 'Stealth mode:<br>go dark', 'No network, GPS only, one tap or a tile'],
 ];
 (async () => {
