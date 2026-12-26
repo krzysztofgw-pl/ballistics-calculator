@@ -107,6 +107,7 @@ import pl.ballistics.app.data.DEFAULT_DIOPTER_CLICK_RAD
 import pl.ballistics.app.data.FocalPlane
 import pl.ballistics.app.data.SightType
 import pl.ballistics.app.data.UiSettings
+import pl.ballistics.app.data.DiopterGeometry
 import pl.ballistics.app.data.WeaponProfile
 import pl.ballistics.app.toNumber
 import pl.ballistics.app.reticle.Mark
@@ -143,14 +144,17 @@ fun TargetScreen(
     highlighted: Int,
     onHighlighted: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    /** Changes the rifle shown, e.g. the diopter's geometry typed beside its sight picture. */
-    onUpdateWeapon: ((WeaponProfile) -> WeaponProfile) -> Unit = {},
+    /** Diopter sizes being tried beside the sight picture for this rifle (not saved into it), or null for its own. */
+    sightTrial: DiopterGeometry? = null,
+    onTrySight: (DiopterGeometry) -> Unit = {},
 ) {
     if (result !is CalcResult.Ok) {
         TableScreen(result, modifier = modifier)
         return
     }
     val weapon = result.weapon
+    // What the diopter looks like: the rifle's own sizes, or those tried with the sliders (its tunnel always the rifle's).
+    val sightGeometry = sightTrial?.copy(tunnelThreadMm = weapon.diopterGeometry.tunnelThreadMm) ?: weapon.diopterGeometry
     // A diopter has no reticle: the screen shows the ISSF target face instead. Red dots and holographic sights
     // show their mark at 1×, with no magnification to set.
     val sight = weapon.sightType
@@ -468,10 +472,10 @@ fun TargetScreen(
                 // (MRAD × m = mm); the picture shows the black held that far off centre instead, which brings it home.
                 val aim = holds.firstOrNull { it.point == selected }
                 // What a slider in the geometry bubble shows while a finger is on it, before it is saved.
-                var geometryPreview by remember { mutableStateOf<WeaponProfile?>(null) }
+                var geometryPreview by remember { mutableStateOf<DiopterGeometry?>(null) }
                 SightPictureView(
                     target = face,
-                    geometry = (geometryPreview ?: weapon).diopterGeometry,
+                    geometry = geometryPreview ?: sightGeometry,
                     distanceM = distance,
                     shot = aim?.let { FaceShot(it.x * distance, it.y * distance) },
                     flag = flag,
@@ -487,7 +491,7 @@ fun TargetScreen(
                     onClick = { geometryOpen = true },
                     modifier = Modifier.align(Alignment.BottomEnd).size(TURRET_DEPTH),
                 ) { Icon(Icons.Filled.Edit, stringResource(R.string.action_sight_geometry)) }
-                if (geometryOpen) DiopterGeometryBubble(weapon, onUpdateWeapon, { geometryPreview = it }) { geometryOpen = false; geometryPreview = null }
+                if (geometryOpen) DiopterGeometryBubble(weapon, sightGeometry, onTrySight, { geometryPreview = it }) { geometryOpen = false; geometryPreview = null }
             } else ReticleView(
                 reticle, holds, selected, leadHold, leadText, gusts, flag, field, glow.value, glowColor, holoWindow,
                 // The lens keeps clear of the turrets: they stand above it and to its right, as on the scope. A red dot or
@@ -651,7 +655,7 @@ fun TargetScreen(
         if (sfp) Text(stringResource(R.string.sfp_note, calMag.magFmt()), style = MaterialTheme.typography.bodySmall)
 
         TargetTools(result, conditions, update, analysis, inputs, reticle, scale, windageTurret.angle(setRight), ui.charts, { setDistance(it) }, onSaveAmmo, onAddAmmoCopy,
-            diopterFace = if (diopter) face to weapon.diopterGeometry else null,
+            diopterFace = if (diopter) face to sightGeometry else null,
             // The lens over the opening, at the magnification set above and with the target's hold on the hold point.
             openingScope = if (diopter) null else holds.firstOrNull { it.point == selected }?.let { h ->
                 OpeningScope(reticle, reticle.unit.radians / scale, field, h.x, h.y)

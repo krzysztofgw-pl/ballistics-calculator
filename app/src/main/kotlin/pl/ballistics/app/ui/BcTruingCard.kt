@@ -86,17 +86,17 @@ fun BcTruingCard(
         val placeholderRange = currentRangeM?.roundToInt()?.toString()
         if (byVelocity) {
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_near_distance), nearRange, "m", m, placeholder = "0") { nearRange = it }
-                NumberField(stringResource(R.string.label_near_velocity), nearVelocity, "m/s", m, placeholder = muzzle) { nearVelocity = it }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_near_distance), nearRange, "m", m, placeholder = "0") { nearRange = it } }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_near_velocity), nearVelocity, "m/s", m, placeholder = muzzle) { nearVelocity = it } }
             }
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_far_distance), farRange, "m", m) { farRange = it }
-                NumberField(stringResource(R.string.label_far_velocity), farVelocity, "m/s", m) { farVelocity = it }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_far_distance), farRange, "m", m) { farRange = it } }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_far_velocity), farVelocity, "m/s", m) { farVelocity = it } }
             }
         } else {
             FieldRow { m ->
-                NumberField(stringResource(R.string.label_bc_distance), dropRange, "m", m, placeholder = placeholderRange) { dropRange = it }
-                NumberField(stringResource(R.string.label_elevation_up), correction, unit.label, m) { correction = it }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_bc_distance), dropRange, "m", m, placeholder = placeholderRange) { dropRange = it } }
+                ReplaceOnFocus(false) { NumberField(stringResource(R.string.label_elevation_up), correction, unit.label, m) { correction = it } }
             }
             Text(stringResource(R.string.bc_drop_hint), style = MaterialTheme.typography.bodySmall)
         }

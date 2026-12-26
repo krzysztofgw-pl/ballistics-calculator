@@ -155,9 +155,16 @@ fun NumberField(
 
 /**
  * Whether number fields empty on focus so typing replaces the value. On everywhere but the
- * profile editors, where a value is usually adjusted rather than retyped.
+ * profile editors, the bullet suggestion form and BC truing, where a value is usually adjusted
+ * rather than retyped; in the editors the short values typed afresh (zero, magnification,
+ * diopter distances) have it on again (Krzysiek, 2026-12-26).
  */
 val LocalReplaceOnFocus = staticCompositionLocalOf { true }
+
+/** [content]'s number fields with replace-on-focus turned [on] or off ([LocalReplaceOnFocus]). */
+@Composable
+fun ReplaceOnFocus(on: Boolean, content: @Composable () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalReplaceOnFocus provides on, content)
 
 /**
  * Enter goes to the next field, so a form fills in without tapping each box; after the last

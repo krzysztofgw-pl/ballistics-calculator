@@ -225,14 +225,15 @@ private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
 
 /**
  * The diopter's geometry in use, in a see-through bubble hanging from [anchor]'s button under the sight picture, so the
- * picture stays in view while the sliders move it (Krzysiek); each change is saved to the rifle at once.
+ * picture stays in view while the sliders move it (Krzysiek). The sizes tried there are not saved into the rifle.
  * The sliders stop briefly ("play", like a steering wheel's) at the rifle's own values and ranges instead of locking on them.
  */
 @Composable
 internal fun DiopterGeometryBubble(
-    weapon: pl.ballistics.app.data.WeaponProfile,
-    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
-    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit,
+    rifle: pl.ballistics.app.data.WeaponProfile,
+    shown: pl.ballistics.app.data.DiopterGeometry,
+    onTry: (pl.ballistics.app.data.DiopterGeometry) -> Unit,
+    onPreview: (pl.ballistics.app.data.DiopterGeometry?) -> Unit,
     onClose: () -> Unit,
 ) {
     val density = androidx.compose.ui.platform.LocalDensity.current
@@ -253,7 +254,7 @@ internal fun DiopterGeometryBubble(
         onDismissRequest = onClose,
         properties = androidx.compose.ui.window.PopupProperties(focusable = true),
     ) {
-        GeometryBubbleSurface { DiopterGeometryFields(weapon, onUpdateWeapon, onPreview) }
+        GeometryBubbleSurface { DiopterGeometryFields(rifle, shown, onTry, onPreview) }
     }
 }
 
@@ -279,32 +280,36 @@ internal fun GeometryBubbleSurface(alpha: Float = 1f, content: @Composable () ->
 }
 
 /**
- * The bubble's sliders. While a finger moves one, the change goes to [onPreview] only, unrounded, so the picture follows
- * it smoothly; on lifting the finger it is rounded to the slider's step and saved once ([onUpdateWeapon]) (Krzysiek).
+ * The bubble's sliders, for trying sizes (picking rings) on [rifle]'s sight: they never change the rifle, whose sizes
+ * are typed in its editor (Krzysiek); [shown] is what is tried now. While a finger moves one, the change goes to
+ * [onPreview] only, unrounded, so the picture follows it smoothly; on lifting the finger it is rounded to the slider's
+ * step and handed to [onTry].
  */
 @Composable
 internal fun DiopterGeometryFields(
-    saved: pl.ballistics.app.data.WeaponProfile,
-    onUpdateWeapon: ((pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) -> Unit,
-    onPreview: (pl.ballistics.app.data.WeaponProfile?) -> Unit = {},
+    rifle: pl.ballistics.app.data.WeaponProfile,
+    shown: pl.ballistics.app.data.DiopterGeometry,
+    onTry: (pl.ballistics.app.data.DiopterGeometry) -> Unit,
+    onPreview: (pl.ballistics.app.data.DiopterGeometry?) -> Unit = {},
 ) {
-    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.WeaponProfile?>(null) }
-    val weapon = draft ?: saved
-    // After the finger lifts, the saved value stays shown until the rifle comes back with it (the screen takes the
-    // rifle from the next solution, a moment later); dropping it at once flashed the old value up (Krzysiek).
+    var draft by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<pl.ballistics.app.data.DiopterGeometry?>(null) }
+    val g = draft ?: shown
+    // After the finger lifts, the rounded value stays shown until the screen comes back with it.
     var committed by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    androidx.compose.runtime.LaunchedEffect(saved) {
+    androidx.compose.runtime.LaunchedEffect(shown) {
         if (committed) { committed = false; draft = null; onPreview(null) }
     }
-    fun edit(done: Boolean, change: (pl.ballistics.app.data.WeaponProfile) -> pl.ballistics.app.data.WeaponProfile) {
-        draft = change(weapon); onPreview(draft)
-        if (done) { committed = true; onUpdateWeapon(change) }
+    fun edit(done: Boolean, change: (pl.ballistics.app.data.DiopterGeometry) -> pl.ballistics.app.data.DiopterGeometry) {
+        val next = change(g)
+        draft = next; onPreview(next)
+        if (done) { committed = true; onTry(next) }
     }
-    val g = weapon.diopterGeometry
-    val stopsFrom = saved.diopterGeometry
+    // The rifle's own sizes: where a plain ring's slider starts from and the sliders stop for a moment.
+    val stopsFrom = rifle.diopterGeometry
     fun n(v: String) = v.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+    fun round(v: Double, decimals: Int) = Math.round(v * Math.pow(10.0, decimals.toDouble())) / Math.pow(10.0, decimals.toDouble())
     // The rifle's named distances; their names show only when there is more than one to tell apart (Krzysiek).
-    val positions = weapon.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
+    val positions = rifle.sightPositions.mapNotNull { p -> n(p.peepToRingMm)?.let { it to p.name } }
     val names = if (positions.size > 1) positions else positions.map { it.first to "" }
     // Krzysiek's order, top down: rear aperture to ring, eye to rear aperture, rear aperture, ring.
     androidx.compose.foundation.layout.Column {
@@ -314,20 +319,24 @@ internal fun DiopterGeometryFields(
         val hi = maxOf(1200.0, (positions.maxOfOrNull { it.first } ?: g.peepToRingMm) + 50)
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.short_peep_to_ring), g.peepToRingMm, lo.coerceAtLeast(100.0)..hi, lo.coerceAtLeast(100.0)..hi, false, 5.0, names,
-        ) { v, done -> edit(done) { it.copy(currentPeepToRingMm = fmtMm(v, if (done) 0 else 2)) } }
+        ) { v, done -> edit(done) { it.copy(peepToRingMm = if (done) round(v, 0) else v) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.short_eye_to_peep), g.eyeToPeepMm, 15.0..100.0, 15.0..100.0, false, 1.0,
-        ) { v, done -> edit(done) { it.copy(eyeToPeepMm = fmtMm(v, if (done) 0 else 2)) } }
+        ) { v, done -> edit(done) { it.copy(eyeToPeepMm = if (done) round(v, 0) else v) } }
         GeometrySlider(
             androidx.compose.ui.res.stringResource(R.string.label_peep), g.peepMm,
-            (n(weapon.peepMinMm) ?: 0.5)..(n(weapon.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
-        ) { v, done -> edit(done) { it.copy(peepMm = fmtMm(v, if (done) 2 else 3)) } }
+            (n(rifle.peepMinMm) ?: 0.5)..(n(rifle.peepMaxMm) ?: 3.0), 0.2..6.0, true, 0.05,
+        ) { v, done -> edit(done) { it.copy(peepMm = if (done) round(v, 2) else v) } }
         // An iris turns within its ranges; a plain insert's sizes from the rifle editor are its stops (Krzysiek).
         // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
-        val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
-        val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris, if (g.tunnelThreadMm >= 22) INSERT_HOLES_M22 else INSERT_HOLES) { inner, outer, done ->
-            edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
+        val innerRange = if (rifle.ringIris) (n(rifle.ringInnerMinMm) ?: 2.8)..(n(rifle.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
+        val outerRange = if (rifle.ringIris) (n(rifle.ringOuterMinMm) ?: 4.8)..(n(rifle.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
+        val m22 = g.tunnelThreadMm >= 22
+        RingSlider(
+            g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, rifle.ringIris,
+            if (m22) INSERT_HOLES_M22 else INSERT_HOLES, if (m22) RING_OUTER_MAX_M22 else RING_OUTER_MAX_M18,
+        ) { inner, outer, done ->
+            edit(done) { it.copy(ringInnerMm = if (done) round(inner, 1) else inner, ringOuterMm = if (done) round(outer, 1) else outer) }
         }
     }
 }
@@ -340,6 +349,15 @@ private val INSERT_HOLES = 2.8..8.0
 
 /** An M22 tunnel takes bigger rings: MEC's High End Circle runs to 10.0 mm there (7.6 to 10.0 mm M22 only). */
 private val INSERT_HOLES_M22 = 2.8..10.0
+
+/**
+ * The widest a ring's outer edge may be in an M18 tunnel, locked or not: Centra's High End Circle at its biggest in
+ * M18, a 7.5 mm hole at 1.4 mm (Krzysiek).
+ */
+private const val RING_OUTER_MAX_M18 = 10.3
+
+/** The same for M22: MEC's High End Circle at its biggest, a 10.0 mm hole at 1.4 mm (Krzysiek). */
+private const val RING_OUTER_MAX_M22 = 12.8
 
 /**
  * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
@@ -360,7 +378,7 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
 /**
  * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
  * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
- * the holes rings are sold in for its tunnel ([holes]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * the holes rings are sold in for its tunnel ([holes]) up to its widest ring ([maxOuter], unlocked too), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
  * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
@@ -372,6 +390,7 @@ private fun RingSlider(
     fullRange: ClosedFloatingPointRange<Double>,
     iris: Boolean,
     holes: ClosedFloatingPointRange<Double>,
+    maxOuter: Double,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -380,9 +399,13 @@ private fun RingSlider(
     val holeRange = if (iris) {
         val from = maxOf(innerRange.start, outerRange.start - thick)
         from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
-    } else minOf(holes.start, inner)..maxOf(holes.endInclusive, inner)
+    } else {
+        // A ring of this thickness must stay within the tunnel's widest ring ([maxOuter]).
+        val from = minOf(holes.start, inner)
+        from..maxOf(from, minOf(holes.endInclusive, maxOuter - thick))
+    }
     val r = when {
-        !locked -> fullRange
+        !locked -> fullRange.start..minOf(fullRange.endInclusive, maxOf(maxOuter, outer))
         iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
         else -> holeRange.start..holeRange.endInclusive + thick
     }
@@ -404,12 +427,17 @@ private fun RingSlider(
                     var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
                     // A ring is 1.0 to 3.1 mm thick ([INSERT_WIDTH]); an iris goes by its own ranges.
                     if (!iris) b = b.coerceIn(a + 2 * INSERT_WIDTH.start, a + 2 * INSERT_WIDTH.endInclusive)
-                    onChange(a, maxOf(a, b), false)
+                    // Nothing wider than the tunnel's widest ring, and a plain ring keeps its thinnest edge inside it.
+                    b = b.coerceAtMost(maxOuter)
+                    val hole = if (iris) a.coerceAtMost(b) else a.coerceAtMost(maxOuter - 2 * INSERT_WIDTH.start)
+                    onChange(hole, maxOf(hole, b), false)
                 }
             },
             onValueChangeFinished = {
-                val a = Math.round(inner * 10) / 10.0
-                val b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                var a = Math.round(inner * 10) / 10.0
+                var b = if (locked) a + Math.round(thick * 10) / 10.0 else Math.round(outer * 10) / 10.0
+                // Rounding must not push a ring that fitted past the tunnel's widest one.
+                if (outer <= maxOuter + 1e-6 && b > maxOuter + 1e-6) { if (locked) a -= b - maxOuter; b = maxOuter }
                 onChange(a, maxOf(a, b), true)
             },
             valueRange = r.start.toFloat()..r.endInclusive.toFloat(),

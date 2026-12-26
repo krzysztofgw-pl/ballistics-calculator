@@ -21,6 +21,7 @@ import pl.ballistics.app.data.ConditionsRefresh
 import pl.ballistics.app.data.LocalState
 import pl.ballistics.app.data.SyncState
 import pl.ballistics.app.data.Conditions
+import pl.ballistics.app.data.DiopterGeometry
 import pl.ballistics.app.data.Repository
 import pl.ballistics.app.data.SavedTarget
 import pl.ballistics.app.data.Stealth
@@ -65,6 +66,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The stealth window, also opened by a long press on the Quick Settings tile. */
     val stealthDialog = MutableStateFlow(false)
+
+    /**
+     * Diopter sizes tried beside the sight picture, per rifle id: for picking rings, never saved into the rifle
+     * (Krzysiek). Kept while the app runs; dropped when the rifle is saved in its editor.
+     */
+    val sightTrials = androidx.compose.runtime.mutableStateMapOf<String, DiopterGeometry>()
+
+    fun trySight(geometry: DiopterGeometry) {
+        _data.value.activeWeapon?.let { sightTrials[it.id] = geometry }
+    }
 
     /** Set by the launcher's Cold shot shortcut: open the Target tab and refresh the conditions. */
     val coldShot = MutableStateFlow(false)
@@ -234,6 +245,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveWeapon(weapon: WeaponProfile) = update { d ->
+        sightTrials.remove(weapon.id)
         val exists = d.weapons.any { it.id == weapon.id }
         d.copy(
             weapons = if (exists) d.weapons.map { if (it.id == weapon.id) weapon else it } else d.weapons + weapon,
