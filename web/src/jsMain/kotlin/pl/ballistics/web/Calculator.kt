@@ -16,11 +16,7 @@ import pl.ballistics.core.SolverOptions
 import pl.ballistics.core.TrajectoryPoint
 import pl.ballistics.core.Units
 import pl.ballistics.core.Wind
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 import kotlin.math.tan
 
 /** Accepts both "0.5" and the Polish "0,5". */
@@ -56,23 +52,6 @@ data class Setup(
         Solver(options.copy(maxRangeM = rangeM, stepM = rangeM))
             .solve(rifle, ammo, conditions, zeroAtmosphere, zeroElevationRad)
             .points.lastOrNull()?.takeIf { abs(it.rangeM - rangeM) < 1e-6 }?.let(::shifted)
-
-    /** A target moving at [speedMps] in [directionDeg] from the line of fire (0 = away, 90 = to the right). */
-    fun lead(rangeM: Double, zeroElevationRad: Double, speedMps: Double, directionDeg: Double): Lead? {
-        val radial = speedMps * cos(directionDeg * PI / 180)
-        val crossing = speedMps * sin(directionDeg * PI / 180)
-        var p = pointAt(rangeM, zeroElevationRad) ?: return null
-        repeat(3) {
-            if (abs(radial) < 1e-3) return@repeat
-            p = pointAt(rangeM + radial * p.timeS, zeroElevationRad) ?: return null
-        }
-        return Lead(p, crossing * p.timeS)
-    }
-}
-
-/** The impact where a moving target will be, and how far to lead it. */
-data class Lead(val point: TrajectoryPoint, val leadM: Double) {
-    val leadRad: Double get() = atan2(leadM, point.rangeM)
 }
 
 private class InputError(message: String) : Exception(message)
@@ -148,8 +127,6 @@ object Calculator {
             winds = winds,
             lookAngleRad = num(c.lookAngleDeg, S.fieldLookAngle) * Units.DEG,
             cantRad = num(c.cantDeg, S.fieldCant) * Units.DEG,
-            latitudeRad = if (c.coriolis) num(c.latitudeDeg, S.fieldLatitude) * Units.DEG else null,
-            azimuthRad = if (c.coriolis) num(c.azimuthDeg, S.fieldAzimuth) * Units.DEG else 0.0,
         )
         val maxRange = num(c.maxRangeM, S.fieldTableRange, true)
         val step = num(c.stepM, S.fieldTableStep, true)
@@ -160,7 +137,8 @@ object Calculator {
             stepM = step,
             spinDrift = c.spinDrift,
             aerodynamicJump = c.aerodynamicJump,
-            coriolis = c.coriolis,
+            // The web version is the plain calculator: no Coriolis, whatever an imported Android file has switched on.
+            coriolis = false,
         )
         val shift = w.suppressorShift()
         return Setup(

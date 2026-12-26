@@ -11,13 +11,17 @@ fun main() {
 private enum class Tab(val title: () -> String, val icon: String) {
     PROFILES({ S.tabProfiles }, Icons.RIFLE),
     CONDITIONS({ S.tabConditions }, Icons.PLACE),
-    TABLE({ S.tabTable }, Icons.LIST),
     TARGET({ S.tabTarget }, Icons.TARGET),
+    TABLE({ S.tabTable }, Icons.LIST),
 }
 
-/** The shell: a top bar, the open screen, and the tabs at the bottom within reach of the thumb. */
+/**
+ * The shell, laid out like an iOS app: round glass buttons at the top over a large title, the open screen, and a
+ * floating glass tab bar at the bottom within reach of the thumb. Editors get a back button and a small title instead.
+ */
 object App {
-    private lateinit var titleBar: HTMLElement
+    private lateinit var leading: HTMLElement
+    private lateinit var barTitle: HTMLElement
     private lateinit var actionBar: HTMLElement
     private lateinit var content: HTMLElement
     private lateinit var tabs: HTMLElement
@@ -27,11 +31,12 @@ object App {
         val root = document.getElementById("app") as HTMLElement
         root.clear()
         root.el("header", "top-bar") {
-            titleBar = el("h1")
-            actionBar = el("div", "top-action")
+            leading = el("div", "bar-side")
+            barTitle = el("div", "bar-title")
+            actionBar = el("div", "bar-side")
         }
         content = root.el("main", "content")
-        tabs = root.el("nav", "tabs")
+        tabs = root.el("nav", "tabs glass")
         applyTheme()
         showTab(tab)
         registerServiceWorker()
@@ -67,19 +72,19 @@ object App {
 
     private fun open(name: String, back: (() -> Unit)?, render: (HTMLElement) -> Unit) {
         Store.clearListeners()
-        titleBar.clear()
+        leading.clear()
         if (back != null) {
-            titleBar.el("button", "icon-btn") {
+            leading.el("button", "icon-btn glass") {
                 setAttribute("type", "button")
                 setAttribute("aria-label", S.actionBack)
                 innerHTML = Icons.BACK
                 onclick = { back(); null }
             }
         }
-        titleBar.el("span", text = name)
+        barTitle.textContent = if (back != null) name else ""
         actionBar.clear()
         if (back == null) {
-            actionBar.el("button", "icon-btn") {
+            actionBar.el("button", "icon-btn glass") {
                 setAttribute("type", "button")
                 setAttribute("aria-label", S.titleSettings)
                 innerHTML = Icons.SETTINGS
@@ -101,6 +106,7 @@ object App {
         content.clear()
         content.scrollTop = 0.0
         window.scrollTo(0.0, 0.0)
+        if (back == null) content.el("h1", "large-title", name)
         render(content)
     }
 
@@ -120,7 +126,9 @@ object Icons {
     val LIST = svg("M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z")
     val TARGET = svg("M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 17.93V17h-2v2.93A8 8 0 0 1 4.07 13H7v-2H4.07A8 8 0 0 1 11 4.07V7h2V4.07A8 8 0 0 1 19.93 11H17v2h2.93A8 8 0 0 1 13 19.93zM12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z")
     val SETTINGS = svg("M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z")
-    val BACK = svg("M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z")
+    /** iOS chevron, drawn with a stroke like SF Symbols. */
+    val BACK = """<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M15 4.5 7.5 12l7.5 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>"""
+    val CHECK = """<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M4.5 12.5 9.5 17.5 19.5 6.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>"""
     val CAMERA = svg("M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9z")
     val WARNING = svg("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z")
 

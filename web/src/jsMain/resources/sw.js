@@ -1,6 +1,6 @@
 // Network first, so a new build shows up as soon as the phone is online; the cache
 // keeps the last copy for use at the range without signal.
-const CACHE = 'ballistics-v1';
+const CACHE = 'ballistics-v2';
 const SHELL = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {

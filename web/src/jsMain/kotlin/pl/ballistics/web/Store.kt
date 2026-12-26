@@ -48,8 +48,8 @@ object Store {
             val weapon = data.activeWeapon
             val ammo = weapon?.let { data.ammoFor(it) }
             val c = data.conditions
-            // Only the target screen reads these, and it solves for them itself.
-            val key = Triple(weapon, ammo, c.copy(targetRangeM = "", targetMoving = false, targetSpeedMps = "", targetDirectionDeg = ""))
+            // Only the target screen reads the distance, and it solves for it itself.
+            val key = Triple(weapon, ammo, c.copy(targetRangeM = ""))
             if (key != cacheKey || cached == null) {
                 cached = Calculator.calculate(weapon, ammo, c)
                 cacheKey = key

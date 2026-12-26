@@ -34,16 +34,6 @@ object TargetScreen {
                 value = rangeOf(c).toString()
                 oninput = { setDistance(value, fromSlider = true); null }
             } as HTMLInputElement
-            lateinit var fields: HTMLElement
-            switch(S.labelMovingTarget, c.targetMoving) { v ->
-                Store.updateConditions { it.copy(targetMoving = v) }
-                fields.style.display = if (v) "" else "none"
-            }
-            fields = row {
-                style.display = if (c.targetMoving) "" else "none"
-                numberField(S.labelTargetSpeed, c.targetSpeedMps, "m/s") { v -> Store.updateConditions { it.copy(targetSpeedMps = v) } }
-                numberField(S.labelTargetCourse, c.targetDirectionDeg, "°") { v -> Store.updateConditions { it.copy(targetDirectionDeg = v) } }
-            }
         }
         root.card(S.sectionShot) { ConditionsScreen.shotAngle(this) }
         fun draw() {
@@ -65,12 +55,8 @@ object TargetScreen {
             return
         }
         result as CalcResult.Ok
-        val c = Store.data.conditions
-        val distance = rangeOf(c)
-        val zero = result.solution.zeroElevationRad
-        val speed = c.targetSpeedMps.toNumber()?.takeIf { c.targetMoving && it != 0.0 }
-        val lead = speed?.let { result.setup.lead(distance, zero, it, c.targetDirectionDeg.toNumber() ?: 90.0) }
-        val point = lead?.point ?: result.setup.pointAt(distance, zero)
+        val distance = rangeOf(Store.data.conditions)
+        val point = result.setup.pointAt(distance, result.solution.zeroElevationRad)
         if (point == null) {
             root.card { el("p", "error", S.targetOutOfReach(distance.roundToInt())) }
             return
@@ -78,15 +64,12 @@ object TargetScreen {
         val unit = result.unit
         val correction = Store.data.ui.correction(result.weapon.reticleId)
         val up = -point.dropRad / unit.radians
-        val right = (-point.windageRad + (lead?.leadRad ?: 0.0)) / unit.radians
+        val right = -point.windageRad / unit.radians
 
         root.card {
             el("div", "advice") {
                 adviceRow(S.labelElevation, if (up >= 0) "↑" else "↓", abs(up), unit, result.elevationTurret, correction.dialElevation)
                 adviceRow(S.labelWindage, TableScreen.side(right).ifEmpty { "" }, abs(right), unit, result.windageTurret, correction.dialWindage)
-            }
-            if (lead != null) {
-                el("p", "hint", S.leadHint(fmt(abs(lead.leadM), 2), if (lead.leadM >= 0) S.right else S.left))
             }
             el("p", "summary", listOf(
                 "${point.rangeM.roundToInt()} m",
@@ -106,11 +89,11 @@ object TargetScreen {
             if (dial && click != null) {
                 // What to dial, after the turret correction; value is the true angle in the unit.
                 val clicks = turret.clicks(value * unit.radians)!!
-                el("span", "advice-value", "$direction${fmt(clicks * click, 2)} ${unit.label}")
+                el("span", "advice-value", "$direction${fmt(clicks * click, 2)}") { el("span", "advice-unit", unit.label) }
                 el("span", "advice-sub", S.dialClicks(clicks))
             } else {
                 // Holds to the nearest 0.05 of the unit, the finest a reticle can be read to.
-                el("span", "advice-value", "$direction${fmt((value / 0.05).roundToInt() * 0.05, 2)} ${unit.label}")
+                el("span", "advice-value", "$direction${fmt((value / 0.05).roundToInt() * 0.05, 2)}") { el("span", "advice-unit", unit.label) }
                 el("span", "advice-sub", S.hold)
             }
         }

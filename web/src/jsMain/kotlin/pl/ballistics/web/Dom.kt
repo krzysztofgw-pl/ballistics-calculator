@@ -26,16 +26,20 @@ fun HTMLElement.clear() {
     while (firstChild != null) removeChild(firstChild!!)
 }
 
-/** A titled card that groups fields, like the sections of the Android screens. */
-fun Node.card(title: String? = null, block: HTMLElement.() -> Unit): HTMLElement = el("section", "card") {
-    if (title != null) el("h2", text = title)
-    block()
+/** A titled group of rows (an iOS inset grouped list): the title above, the rows in a rounded card; returns the card. */
+fun Node.card(title: String? = null, block: HTMLElement.() -> Unit): HTMLElement {
+    lateinit var card: HTMLElement
+    el("section", "group") {
+        if (title != null) el("h2", "group-title", title)
+        card = el("div", "card", block = block)
+    }
+    return card
 }
 
 /** Fields placed side by side, two to a row on a phone. */
 fun Node.row(block: HTMLElement.() -> Unit): HTMLElement = el("div", "row", block = block)
 
-private fun Node.field(label: String, block: HTMLElement.() -> Unit): HTMLElement = el("label", "field") {
+private fun Node.field(label: String, kind: String? = null, block: HTMLElement.() -> Unit): HTMLElement = el("label", if (kind == null) "field" else "field $kind") {
     el("span", "field-label", label)
     block()
 }
@@ -60,7 +64,7 @@ fun Node.numberField(label: String, value: String, unit: String? = null, onChang
 
 fun Node.textField(label: String, value: String, onChange: (String) -> Unit): HTMLInputElement {
     lateinit var input: HTMLInputElement
-    field(label) {
+    field(label, "text") {
         input = el("input") {
             this as HTMLInputElement
             type = "text"
@@ -73,7 +77,7 @@ fun Node.textField(label: String, value: String, onChange: (String) -> Unit): HT
 
 fun Node.textArea(label: String, value: String, placeholder: String = "", onChange: (String) -> Unit): HTMLTextAreaElement {
     lateinit var input: HTMLTextAreaElement
-    field(label) {
+    field(label, "area") {
         input = el("textarea") {
             this as HTMLTextAreaElement
             this.value = value
@@ -85,10 +89,38 @@ fun Node.textArea(label: String, value: String, placeholder: String = "", onChan
     return input
 }
 
-fun <T> Node.select(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit): HTMLSelectElement {
-    lateinit var s: HTMLSelectElement
+/** A choice: a segmented control for two or three short options, otherwise a menu showing the value. */
+fun <T> Node.select(label: String, options: List<Pair<T, String>>, value: T, onChange: (T) -> Unit) {
+    if (options.size <= 3 && options.all { it.second.length <= 8 }) {
+        // A div, not a label: a label would pass a tap on its text to the first segment.
+        el("div", "field") {
+            el("span", "field-label", label)
+            el("div", "segmented") {
+                setAttribute("role", "radiogroup")
+                options.forEach { (v, text) ->
+                    el("button", if (v == value) "segment on" else "segment", text) {
+                        setAttribute("type", "button")
+                        setAttribute("role", "radio")
+                        setAttribute("aria-checked", (v == value).toString())
+                        onclick = { e ->
+                            e.preventDefault()
+                            val group = parentElement!!
+                            for (i in 0 until group.children.length) {
+                                val b = group.children.item(i) as HTMLElement
+                                b.className = if (b == this) "segment on" else "segment"
+                                b.setAttribute("aria-checked", (b == this).toString())
+                            }
+                            onChange(v)
+                            null
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
     field(label) {
-        s = el("select") {
+        el("select") {
             this as HTMLSelectElement
             options.forEachIndexed { i, (v, text) ->
                 el("option", text = text) {
@@ -97,9 +129,8 @@ fun <T> Node.select(label: String, options: List<Pair<T, String>>, value: T, onC
                 }
             }
             onchange = { onChange(options[selectedIndex].first); null }
-        } as HTMLSelectElement
+        }
     }
-    return s
 }
 
 fun Node.switch(label: String, checked: Boolean, onChange: (Boolean) -> Unit): HTMLInputElement {
@@ -132,6 +163,6 @@ fun fmt(x: Double, digits: Int): String {
 
 /** A short message at the bottom of the screen, like an Android toast. */
 fun toast(text: String) {
-    val t = document.body!!.el("div", "toast", text)
+    val t = document.body!!.el("div", "toast glass", text)
     kotlinx.browser.window.setTimeout({ t.remove() }, 2500)
 }
