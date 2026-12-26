@@ -1,6 +1,8 @@
 package pl.ballistics.web
 
+import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import org.w3c.dom.HTMLInputElement
 
 /** Air, wind and the shot, shared by all profiles. */
 object ConditionsScreen {
@@ -27,6 +29,26 @@ object ConditionsScreen {
         }
         root.card(S.sectionShot) {
             shotAngle(this)
+            // The effect switches live in Settings → Ballistic model; the latitude changes with the place, so it stays here.
+            if (c.coriolis) {
+                lateinit var latitude: HTMLInputElement
+                row {
+                    latitude = numberField(S.labelLatitude, c.latitudeDeg, "°") { v -> Store.updateConditions { it.copy(latitudeDeg = v) } }
+                    numberField(S.labelAzimuth, c.azimuthDeg, "°") { v -> Store.updateConditions { it.copy(azimuthDeg = v) } }
+                }
+                button(S.actionMyLocation, "btn tonal") {
+                    val geo = window.navigator.asDynamic().geolocation
+                    if (geo == null) {
+                        toast(S.errorNoLocation)
+                    } else {
+                        geo.getCurrentPosition({ pos: dynamic ->
+                            val lat = fmt(pos.coords.latitude as Double, 2)
+                            latitude.value = lat
+                            Store.updateConditions { it.copy(latitudeDeg = lat) }
+                        }, { _: dynamic -> toast(S.errorNoLocation) })
+                    }
+                }
+            }
         }
     }
 

@@ -22,6 +22,7 @@ object S {
     const val actionAddLoad = "Add load"
     const val actionExport = "Export"
     const val actionImport = "Import"
+    const val actionMyLocation = "Use my location"
     fun actionUseAngle(deg: String) = "Use $deg°"
 
     const val confirmDelete = "Delete this profile?"
@@ -94,6 +95,9 @@ object S {
     const val labelCant = "Cant"
     const val labelSpinDrift = "Spin drift"
     const val labelAeroJump = "Aerodynamic jump from crosswind"
+    const val labelCoriolis = "Coriolis and Eötvös effects"
+    const val labelLatitude = "Latitude"
+    const val labelAzimuth = "Azimuth of fire"
 
     const val labelTableRange = "DOPE range"
     const val labelTableStep = "Step"
@@ -106,10 +110,16 @@ object S {
     fun tableLegend(unit: String, click: String) = "Drop and drift in cm: where the bullet goes. Corrections in $unit: up unless marked ↓, R/L right/left. One click = $click $unit."
 
     const val labelTargetDistance = "Distance"
+    const val labelMovingTarget = "Moving target"
+    const val labelTargetSpeed = "Target speed"
+    const val labelTargetCourse = "Course"
     const val labelElevation = "Elevation"
     const val labelWindage = "Windage"
     const val hold = "hold"
+    const val right = "right"
+    const val left = "left"
     fun dialClicks(clicks: Int) = "dial $clicks clicks"
+    fun leadHint(m: String, side: String) = "Includes the lead of $m m to the $side."
     fun dropLine(drop: String, wind: String) = "Drop $drop cm, wind drift $wind cm"
     fun targetOutOfReach(m: Int) = "The bullet does not reach $m m."
 
@@ -134,6 +144,7 @@ object S {
     fun errorBadCurveRow(row: String) = "Invalid drag curve row: $row"
     const val errorCurveTooShort = "The Cd curve needs at least two points (Mach Cd)"
     const val errorImport = "This file is not a Ballistics export"
+    const val errorNoLocation = "Location is not available"
 
     const val fieldMass = "bullet weight"
     const val fieldDiameter = "diameter"
@@ -154,6 +165,8 @@ object S {
     const val fieldWindDirection = "wind direction"
     const val fieldLookAngle = "shot angle"
     const val fieldCant = "cant"
+    const val fieldLatitude = "latitude"
+    const val fieldAzimuth = "azimuth"
     const val fieldTableRange = "DOPE range"
     const val fieldTableStep = "DOPE step"
 }
