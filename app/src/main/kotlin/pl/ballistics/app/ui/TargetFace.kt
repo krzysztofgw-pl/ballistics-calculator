@@ -189,25 +189,16 @@ private const val SCREEN_TO_CARD = 1.6f
 /** Clicks it takes to move the impact one ring on [target] at its own distance, for a click of [clickRad]. */
 fun clicksPerRing(target: IssfTarget, clickRad: Double): Double = target.stepMm / (clickRad * target.distanceM * 1000)
 
-/** The ISSF faces to pick from, and what one click moves on the shown one and how many clicks make a ring. */
+/** What one click moves on the shown ISSF face and how many clicks make a ring. */
 @Composable
-internal fun DiopterFaceRow(face: IssfTarget, clickRad: Double, onPick: (IssfTarget) -> Unit) {
-    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.Text(
-                androidx.compose.ui.res.stringResource(R.string.label_issf_target),
-                Modifier.weight(1f),
-            )
-            ConnectedOptions(IssfTarget.entries, face, { androidx.compose.ui.res.stringResource(it.label) }) { onPick(it) }
-        }
-        val mm = clickRad * face.distanceM * 1000
-        androidx.compose.material3.Text(
-            androidx.compose.ui.res.stringResource(
-                R.string.diopter_click_ring, one(mm, 2), face.distanceM.toInt(), one(clicksPerRing(face, clickRad), 1),
-            ),
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        )
-    }
+internal fun DiopterClickText(face: IssfTarget, clickRad: Double) {
+    val mm = clickRad * face.distanceM * 1000
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(
+            R.string.diopter_click_ring, one(mm, 2), face.distanceM.toInt(), one(clicksPerRing(face, clickRad), 1),
+        ),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
 }
 
 /** The shot's score and how far it is off the centre, in rings, each way. */
@@ -335,7 +326,7 @@ internal fun DiopterGeometryFields(
         // Locked, the ring keeps its thickness and the slider moves its size, to fit the clearance round the black.
         val innerRange = if (weapon.ringIris) (n(weapon.ringInnerMinMm) ?: 2.8)..(n(weapon.ringInnerMaxMm) ?: 4.8) else stopsFrom.ringInnerMm..stopsFrom.ringInnerMm
         val outerRange = if (weapon.ringIris) (n(weapon.ringOuterMinMm) ?: 4.8)..(n(weapon.ringOuterMaxMm) ?: 9.0) else stopsFrom.ringOuterMm..stopsFrom.ringOuterMm
-        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris) { inner, outer, done ->
+        RingSlider(g.ringInnerMm, g.ringOuterMm, innerRange, outerRange, 1.0..15.0, weapon.ringIris, if (g.tunnelThreadMm >= 22) INSERT_HOLES_M22 else INSERT_HOLES) { inner, outer, done ->
             edit(done) { it.copy(ringInnerMm = fmtMm(inner, if (done) 1 else 3), ringOuterMm = fmtMm(outer, if (done) 1 else 3)) }
         }
     }
@@ -347,8 +338,14 @@ internal fun DiopterGeometryFields(
  */
 private val INSERT_HOLES = 2.8..8.0
 
-/** How thick (one side, mm) ready-made rings are: 1.0 to 1.4 mm in 0.1 mm steps (Krzysiek). */
-private val INSERT_WIDTH = 1.0..1.4
+/** An M22 tunnel takes bigger rings: MEC's High End Circle runs to 10.0 mm there (7.6 to 10.0 mm M22 only). */
+private val INSERT_HOLES_M22 = 2.8..10.0
+
+/**
+ * How thick (one side, mm) a ring may be made, unlocked: from ready-made rings' 1.0 mm up to the thickest an iris
+ * gives, (9.0 - 2.8) / 2 = 3.1 mm on AHG's Duo-Iris (Krzysiek).
+ */
+private val INSERT_WIDTH = 1.0..3.1
 
 /**
  * How much a stop holds the finger, in steps of its slider: leaving a stop takes a little more than one step's
@@ -363,7 +360,7 @@ private fun detent(raw: Double, stops: List<Double>, play: Double): Double =
 /**
  * The ring's hole and outer edge on one slider with two thumbs (Krzysiek). Locked (the default), the ring keeps its
  * thickness: either thumb moves both, an [iris] inside its ranges ([innerRange], [outerRange]), a plain insert over
- * the holes rings are sold in ([INSERT_HOLES]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
+ * the holes rings are sold in for its tunnel ([holes]), so the clearance round the black can be tried at the same ring width. Unlocked, each thumb moves on its
  * own over [fullRange] and stops for a moment at the rifle's values (a fixed insert's range is its one value).
  */
 @Composable
@@ -374,6 +371,7 @@ private fun RingSlider(
     outerRange: ClosedFloatingPointRange<Double>,
     fullRange: ClosedFloatingPointRange<Double>,
     iris: Boolean,
+    holes: ClosedFloatingPointRange<Double>,
     onChange: (Double, Double, done: Boolean) -> Unit,
 ) {
     var locked by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
@@ -382,7 +380,7 @@ private fun RingSlider(
     val holeRange = if (iris) {
         val from = maxOf(innerRange.start, outerRange.start - thick)
         from..maxOf(from, minOf(innerRange.endInclusive, outerRange.endInclusive - thick))
-    } else minOf(INSERT_HOLES.start, inner)..maxOf(INSERT_HOLES.endInclusive, inner)
+    } else minOf(holes.start, inner)..maxOf(holes.endInclusive, inner)
     val r = when {
         !locked -> fullRange
         iris -> minOf(innerRange.start, outerRange.start)..maxOf(innerRange.endInclusive, outerRange.endInclusive, innerRange.start + 0.1)
@@ -404,7 +402,7 @@ private fun RingSlider(
                 } else {
                     val a = detent(v.start.toDouble(), listOf(innerRange.start, innerRange.endInclusive), play)
                     var b = detent(v.endInclusive.toDouble(), listOf(outerRange.start, outerRange.endInclusive), play)
-                    // A ready-made ring is 1.0 to 1.4 mm thick (Krzysiek); an iris's rings are larger and go by its ranges.
+                    // A ring is 1.0 to 3.1 mm thick ([INSERT_WIDTH]); an iris goes by its own ranges.
                     if (!iris) b = b.coerceIn(a + 2 * INSERT_WIDTH.start, a + 2 * INSERT_WIDTH.endInclusive)
                     onChange(a, maxOf(a, b), false)
                 }
