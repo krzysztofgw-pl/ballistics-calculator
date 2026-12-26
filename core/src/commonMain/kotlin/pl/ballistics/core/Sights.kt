@@ -73,6 +73,9 @@ enum class IssfTarget(
     fun innerTen(offMm: Double, bulletMm: Double): Boolean =
         innerTenMm != null && offMm - bulletMm / 2 <= innerTenMm / 2 + 1e-9
 
+    /** Clicks it takes to move the impact one ring at this target's own distance, for a click of [clickRad]. */
+    fun clicksPerRing(clickRad: Double): Double = stepMm / (clickRad * distanceM * 1000)
+
     companion object {
         /** The target shot at about [distanceM]: 10, 50 or 300 m, whichever is nearest in ratio. */
         fun nearest(distanceM: Double): IssfTarget =
@@ -118,3 +121,20 @@ data class DiopterGeometry(
     }
 }
 
+
+/**
+ * Front sight ring sizes rings are sold in (Krzysiek's data), for the sliders that try rings beside the sight picture.
+ * AHG's single rings run 2.8 to 8.0 mm in 0.1 mm steps; MEC's High End Circle goes to 10.0 mm in M22 tunnels. The widest
+ * outer edge per tunnel is the biggest High End Circle: M18 a 7.5 mm hole at 1.4 mm (Centra), M22 10.0 mm at 1.4 mm (MEC).
+ * Unlocked, a plain ring is 1.0 mm (ready-made) to 3.1 mm thick (AHG Duo-Iris: (9.0 - 2.8) / 2) on each side.
+ */
+object RingInserts {
+    val HOLES_M18 = 2.8..8.0
+    val HOLES_M22 = 2.8..10.0
+    const val OUTER_MAX_M18 = 10.3
+    const val OUTER_MAX_M22 = 12.8
+    val WIDTH = 1.0..3.1
+
+    fun holes(tunnelThreadMm: Double) = if (tunnelThreadMm >= 22) HOLES_M22 else HOLES_M18
+    fun outerMax(tunnelThreadMm: Double) = if (tunnelThreadMm >= 22) OUTER_MAX_M22 else OUTER_MAX_M18
+}

@@ -2,6 +2,10 @@ package pl.ballistics.web
 
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import pl.ballistics.core.FocalPlane
+import pl.ballistics.core.IssfTarget
+import pl.ballistics.core.Reticles
+import pl.ballistics.core.SightType
 
 /** Rifles and loads: pick the active rifle, open a profile to edit it. */
 object ProfilesScreen {
@@ -54,16 +58,20 @@ object ProfilesScreen {
             }
             switch(S.labelRightTwist, w.rightHandTwist) { w = w.copy(rightHandTwist = it) }
         }
-        root.card(S.sectionScope) {
-            textField(S.labelScope, w.scopeName) { w = w.copy(scopeName = it) }
-            row {
-                select(S.labelTurretUnits, TurretUnit.entries.map { it to it.label }, w.turretUnit) { w = w.copy(turretUnit = it) }
-                numberField(S.labelClickValue, w.clickValue) { w = w.copy(clickValue = it) }
-            }
-            numberField(S.labelTurretCorrection, w.turretFactor) { w = w.copy(turretFactor = it) }
-            el("p", "hint", S.turretCorrectionHint)
-            numberField(S.labelSightHeight, w.sightHeightCm, "cm") { w = w.copy(sightHeightCm = it) }
+        // Scope, red dot, holographic sight or diopter: the fields below follow the kind of sight, as on Android.
+        lateinit var sightCards: HTMLElement
+        fun sightFields() {
+            sightCards.clear()
+            sightCards.sightSection({ w }) { w = it }
         }
+        root.card(S.sectionScope) {
+            select(S.labelSightType, SightType.entries.map { it to sightLabel(it) }, w.sightType, wide = true) { v ->
+                w = withSight(w, v)
+                sightFields()
+            }
+        }
+        sightCards = root.el("div")
+        sightFields()
         root.card(S.sectionZero) {
             val loads = Store.data.ammo
             lateinit var velocity: org.w3c.dom.HTMLInputElement
@@ -88,6 +96,8 @@ object ProfilesScreen {
             }
         }
         editorButtons(root, isNew, onSave = {
+            // Sizes tried beside the sight picture give way to the rifle's own once it is saved, as on Android.
+            TargetScreen.trials.remove(w.id)
             Store.update { d ->
                 val list = if (isNew) d.weapons + w else d.weapons.map { if (it.id == w.id) w else it }
                 d.copy(weapons = list, activeWeaponId = if (isNew) w.id else d.activeWeaponId)
@@ -161,6 +171,159 @@ object ProfilesScreen {
                 onSave()
                 App.closeEditor()
             }
+        }
+    }
+
+    fun sightLabel(t: SightType) = when (t) {
+        SightType.SCOPE -> S.sightScope
+        SightType.RED_DOT -> S.sightRedDot
+        SightType.HOLOGRAPHIC -> S.sightHolo
+        SightType.DIOPTER -> S.sightDiopter
+    }
+
+    /** The sight's own fields under the kind of sight; [get] and [set] reach the rifle being edited. */
+    private fun HTMLElement.sightSection(get: () -> WeaponProfile, set: (WeaponProfile) -> Unit) {
+        val w = get()
+        val sight = w.sightType
+        card {
+            textField(if (sight == SightType.SCOPE) S.labelScope else S.labelSightName, w.scopeName) { v -> set(get().copy(scopeName = v)) }
+            when {
+                sight == SightType.DIOPTER -> {
+                    // Makers give a diopter's click as the impact's move at a distance: "1 mm at 50 m".
+                    lateinit var perRing: HTMLElement
+                    fun showPerRing() {
+                        val click = get().diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD
+                        fun f(t: IssfTarget) = fmt(t.clicksPerRing(click), 1)
+                        perRing.textContent = S.clicksPerRingAll(f(IssfTarget.AIR_10M), f(IssfTarget.RIFLE_50M), f(IssfTarget.RIFLE_300M))
+                    }
+                    row {
+                        numberField(S.labelClickValue, w.clickValue, "mm") { v -> set(get().copy(clickValue = v)); showPerRing() }
+                        numberField(S.labelClickAt, w.clickAtM, "m") { v -> set(get().copy(clickAtM = v)); showPerRing() }
+                    }
+                    perRing = el("p", "hint")
+                    showPerRing()
+                    numberField(S.labelTurretCorrection, w.turretFactor) { v -> set(get().copy(turretFactor = v)) }
+                    numberField(S.labelSightHeightOpen, w.sightHeightCm, "cm") { v -> set(get().copy(sightHeightCm = v)) }
+                }
+                sight.collimator -> {
+                    // A red dot or holographic sight is only held: its turrets are for zeroing, so no click fields.
+                    reticleSelect(w, sight, set, get)
+                    numberField(S.labelSightHeightOpen, w.sightHeightCm, "cm") { v -> set(get().copy(sightHeightCm = v)) }
+                }
+                else -> {
+                    row {
+                        select(S.labelTurretUnits, TurretUnit.entries.map { it to it.label }, w.turretUnit) { v -> set(get().copy(turretUnit = v)) }
+                        numberField(S.labelClickValue, w.clickValue) { v -> set(get().copy(clickValue = v)) }
+                    }
+                    numberField(S.labelTurretCorrection, w.turretFactor) { v -> set(get().copy(turretFactor = v)) }
+                    el("p", "hint", S.turretCorrectionHint)
+                    reticleSelect(w, sight, set, get)
+                    numberField(S.labelSightHeight, w.sightHeightCm, "cm") { v -> set(get().copy(sightHeightCm = v)) }
+                }
+            }
+        }
+        if (sight != SightType.DIOPTER) return
+        // The front tunnel's thread, the ranges of the adjustable rear aperture and ring, the sizes the sight picture
+        // starts from and the rear aperture to ring distance per position (the Android rifle editor's fields).
+        card(S.sectionDiopter) {
+            select(S.labelTunnel, listOf(18 to "M18", 22 to "M22"), w.tunnelThreadMm) { v -> set(get().copy(tunnelThreadMm = v)) }
+            row {
+                numberField(S.labelPeepFrom, w.peepMinMm, "mm") { v -> set(get().copy(peepMinMm = v)) }
+                numberField(S.labelRangeTo, w.peepMaxMm, "mm") { v -> set(get().copy(peepMaxMm = v)) }
+            }
+            row {
+                numberField(S.labelEyeToPeep, w.eyeToPeepMm, "mm") { v -> set(get().copy(eyeToPeepMm = v)) }
+                numberField(S.labelPeepInUse, w.peepMm, "mm") { v -> set(get().copy(peepMm = v)) }
+            }
+            lateinit var ring: HTMLElement
+            fun ringFields() {
+                ring.clear()
+                val r = get()
+                if (r.ringIris) {
+                    ring.row {
+                        numberField(S.labelRingInner, r.ringInnerMinMm, "mm") { v -> set(get().copy(ringInnerMinMm = v)) }
+                        numberField(S.labelRangeTo, r.ringInnerMaxMm, "mm") { v -> set(get().copy(ringInnerMaxMm = v)) }
+                    }
+                    ring.row {
+                        numberField(S.labelRingOuter, r.ringOuterMinMm, "mm") { v -> set(get().copy(ringOuterMinMm = v)) }
+                        numberField(S.labelRangeTo, r.ringOuterMaxMm, "mm") { v -> set(get().copy(ringOuterMaxMm = v)) }
+                    }
+                } else ring.row {
+                    // A plain insert: its own sizes, set here once.
+                    numberField(S.labelRingInner, r.ringInnerMm, "mm") { v -> set(get().copy(ringInnerMm = v)) }
+                    numberField(S.labelRingOuter, r.ringOuterMm, "mm") { v -> set(get().copy(ringOuterMm = v)) }
+                }
+            }
+            select(S.labelRing, listOf(false to S.ringFixed, true to S.ringIris), w.ringIris) { v -> set(get().copy(ringIris = v)); ringFields() }
+            ring = el("div", "rows")
+            ringFields()
+        }
+        // Up to three named distances (e.g. prone, kneeling, standing); a row without a distance is dropped, the first stays.
+        lateinit var positions: HTMLElement
+        fun positionRows() {
+            positions.clear()
+            val list = get().sightPositions.ifEmpty { listOf(SightPosition()) }
+            fun setRow(i: Int, p: SightPosition) {
+                val all = get().sightPositions.ifEmpty { listOf(SightPosition()) }.toMutableList().also { it[i] = p }
+                set(get().copy(sightPositions = all))
+            }
+            list.forEachIndexed { i, p ->
+                positions.row {
+                    textField(S.labelPositionName, p.name) { v -> setRow(i, get().sightPositions[i].copy(name = v.take(SightPosition.NAME_LENGTH))) }
+                    numberField(S.labelDistanceShort, p.peepToRingMm, "mm") { v -> setRow(i, get().sightPositions[i].copy(peepToRingMm = v)) }
+                }
+            }
+            if (list.size < SightPosition.MAX) positions.button(S.actionAddPosition, "btn tonal") {
+                set(get().copy(sightPositions = list + SightPosition()))
+                positionRows()
+            }
+        }
+        positions = card(S.sectionPositions) {}
+        positionRows()
+    }
+
+    private fun HTMLElement.reticleSelect(w: WeaponProfile, sight: SightType, set: (WeaponProfile) -> Unit, get: () -> WeaponProfile) {
+        val unit = if (w.turretUnit == TurretUnit.MRAD) pl.ballistics.core.AngularUnit.MRAD else pl.ballistics.core.AngularUnit.MOA
+        val options = Reticles.all.filter { it.sight == sight }.let { all ->
+            if (sight == SightType.SCOPE) Reticles.families(unit, sight) else all
+        }
+        val current = options.find { it.id == w.reticleId } ?: Reticles.byId(w.reticleId).takeIf { it.sight == sight } ?: options.first()
+        select(S.labelReticle, options.map { it.id to S.reticle(if (sight == SightType.SCOPE) it.family else it.name) }, current.id) { id ->
+            val r = Reticles.byId(id)
+            set(
+                get().copy(
+                    reticleId = r.id,
+                    reticleGraduation = "",
+                    focalPlane = r.focalPlane ?: get().focalPlane,
+                    calibratedMagnification = r.calibratedMagnification?.let { m -> if (m % 1.0 == 0.0) m.toInt().toString() else m.toString() }
+                        ?: get().calibratedMagnification,
+                ),
+            )
+        }
+    }
+
+    /** The rifle with [sight], as on Android: a diopter starts at 1 mm at 50 m, a red dot or holo at 1× in MOA. */
+    private fun withSight(w: WeaponProfile, sight: SightType): WeaponProfile {
+        if (sight == w.sightType) return w
+        val keepReticle = Reticles.byId(w.reticleId).sight == sight
+        return when (sight) {
+            SightType.DIOPTER -> w.copy(sightType = sight, clickValue = "1", clickAtM = "50")
+            SightType.SCOPE -> w.copy(
+                sightType = sight,
+                reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+                clickValue = if (w.sightType == SightType.DIOPTER || w.sightType.collimator) w.turretUnit.defaultClick else w.clickValue,
+                minMagnification = if (w.sightType == SightType.SCOPE) w.minMagnification else "1",
+                maxMagnification = if (w.sightType == SightType.SCOPE) w.maxMagnification else "25",
+            )
+            else -> w.copy(
+                sightType = sight,
+                reticleId = if (keepReticle) w.reticleId else Reticles.defaultFor(sight).id,
+                turretUnit = TurretUnit.MOA,
+                clickValue = "0.5",
+                focalPlane = FocalPlane.FFP,
+                minMagnification = "1",
+                maxMagnification = "1",
+            )
         }
     }
 }
