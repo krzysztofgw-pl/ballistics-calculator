@@ -54,6 +54,20 @@ import pl.ballistics.core.OpeningClearance
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.sp
+import pl.ballistics.app.reticle.Mark
+import pl.ballistics.app.reticle.Reticle
+import pl.ballistics.app.reticle.Weight
+import kotlin.math.sign
 
 private fun Double.f(decimals: Int) = "%.${decimals}f".format(this)
 private fun cmText(m: Double) = (m * 100).let { if (abs(it) < 10) it.f(1) else it.roundToInt().toString() }
@@ -72,6 +86,7 @@ fun OpeningCard(
     update: ((Conditions) -> Conditions) -> Unit,
     analysis: TargetAnalysis?,
     inputs: TargetInputs,
+    scope: OpeningScope? = null,
 ) {
     Collapsible(stringResource(R.string.section_opening)) {
         val diameterM = result.setup.ammo.projectile.diameterM
@@ -104,13 +119,19 @@ fun OpeningCard(
             inside = MaterialTheme.colorScheme.surface,
             ink = MaterialTheme.colorScheme.onSurface,
             bullet = MaterialTheme.colorScheme.error,
+            dim = MaterialTheme.colorScheme.scrim.copy(alpha = 0.38f),
+            reticleInk = if (scope?.reticle?.illuminated == true) scopeColors().lit else MaterialTheme.colorScheme.onSurface,
         )
+        val measurer = rememberTextMeasurer()
         DimensionedDrawing(
             conditions.openingWidthCm, conditions.openingHeightCm,
             stringResource(R.string.label_opening_width), stringResource(R.string.label_opening_height),
             onWidth = { v -> update { it.copy(openingWidthCm = v) } },
             onHeight = { v -> update { it.copy(openingHeightCm = v) } },
-        ) { r -> drawOpening(r, c, colors) }
+        ) { r ->
+            drawOpening(r, c, colors)
+            if (c?.zone != null && scope != null) drawScopeView(r, c, scope, colors, measurer)
+        }
 
         if (distance == null || target == null) return@Collapsible
         if (distance >= target.rangeM) {
@@ -193,7 +214,66 @@ fun OpeningCard(
 
 private fun coverText(m: Double) = if (m < 10) m.f(1) else m.roundToInt().toString()
 
-private class OpeningColors(val frame: Color, val wall: Color, val inside: Color, val ink: Color, val bullet: Color)
+private class OpeningColors(
+    val frame: Color, val wall: Color, val inside: Color, val ink: Color, val bullet: Color,
+    val dim: Color, val reticleInk: Color,
+)
+
+/**
+ * The scope as it stands on the Target tab: its reticle, the angle one reticle unit stands for at the current
+ * magnification ([radPerUnit]), the lens radius in reticle units ([field]) and the hold for the target distance
+ * ([holdX], [holdY], reticle units, up and right positive), which the drawing puts on the hold point.
+ */
+class OpeningScope(val reticle: Reticle, val radPerUnit: Double, val field: Double, val holdX: Double, val holdY: Double)
+
+/**
+ * The scope's field of view laid over the opening at true scale (Krzysiek's pick B): the reticle's hold mark for the
+ * target sits on the hold point, the lens shows the reticle, and what the lens does not reach is dimmed.
+ */
+private fun DrawScope.drawScopeView(r: DrawnRect, c: OpeningClearance, s: OpeningScope, k: OpeningColors, measurer: TextMeasurer) {
+    val z = c.zone ?: return
+    // One reticle unit at the opening, in px: the angle times the opening's distance.
+    val px = (s.radPerUnit * z.distanceM * r.pxPerM).toFloat()
+    if (px <= 0f || !px.isFinite()) return
+    val hold = Offset(r.x((z.leftM + z.rightM) / 2), r.y((z.topM + z.bottomM) / 2))
+    val centre = hold - Offset((s.holdX * px).toFloat(), -(s.holdY * px).toFloat())
+    val radius = (s.field * px).toFloat()
+    val lens = Path().apply { addOval(Rect(centre, radius)) }
+    clipPath(lens, ClipOp.Difference) { drawRect(k.dim) }
+    fun at(x: Double, y: Double) = Offset(centre.x + (x * px).toFloat(), centre.y - (y * px).toFloat())
+    // Arms of the crosshair run on to the edge of the lens, as in the scope.
+    val edge = maxOf(s.field, s.reticle.extent) * 1.5
+    fun reach(v: Double) = if (!s.reticle.illuminated && abs(v) >= s.reticle.extent * 0.8) sign(v) * maxOf(abs(v), edge) else v
+    clipPath(lens) {
+        s.reticle.marks.forEach { m ->
+            when (m) {
+                is Mark.Line -> {
+                    val l = when {
+                        m.x1 == 0.0 && m.x2 == 0.0 -> m.copy(y1 = reach(m.y1), y2 = reach(m.y2))
+                        m.y1 == 0.0 && m.y2 == 0.0 -> m.copy(x1 = reach(m.x1), x2 = reach(m.x2))
+                        else -> m
+                    }
+                    drawLine(
+                        k.reticleInk, at(l.x1, l.y1), at(l.x2, l.y2),
+                        strokeWidth = if (m.width != null) maxOf((m.width * px).toFloat(), 1.dp.toPx()) else when (m.weight) {
+                            Weight.FINE -> 1.dp.toPx()
+                            Weight.MEDIUM -> 1.6.dp.toPx()
+                            Weight.HEAVY -> 3.5.dp.toPx()
+                        },
+                        cap = if (m.width != null) StrokeCap.Round else StrokeCap.Butt,
+                    )
+                }
+                is Mark.Dot -> drawCircle(k.reticleInk, maxOf((m.r * px).toFloat(), 1.dp.toPx()), at(m.x, m.y))
+                is Mark.Ring -> drawCircle(k.reticleInk, (m.r * px).toFloat(), at(m.x, m.y), style = Stroke(maxOf((m.width * px).toFloat(), 1.dp.toPx())))
+                is Mark.Label -> {
+                    val layout = measurer.measure(m.text, TextStyle(fontSize = 9.sp, color = k.reticleInk))
+                    drawText(layout, topLeft = at(m.x, m.y) - Offset(layout.size.width / 2f, layout.size.height / 2f))
+                }
+            }
+        }
+    }
+    drawCircle(k.ink, radius, centre, style = Stroke(2.dp.toPx()))
+}
 
 /**
  * The opening seen from the rifle: the wall round it, the frame, the green zone the aim line may cross it in, and the

@@ -639,7 +639,11 @@ fun TargetScreen(
         if (sfp) Text(stringResource(R.string.sfp_note, calMag.magFmt()), style = MaterialTheme.typography.bodySmall)
 
         TargetTools(result, conditions, update, analysis, inputs, reticle, scale, windageTurret.angle(setRight), ui.charts, { setDistance(it) }, onSaveAmmo, onAddAmmoCopy,
-            diopterFace = if (diopter) face to weapon.diopterGeometry else null)
+            diopterFace = if (diopter) face to weapon.diopterGeometry else null,
+            // The lens over the opening, at the magnification set above and with the target's hold on the hold point.
+            openingScope = if (diopter) null else holds.firstOrNull { it.point == selected }?.let { h ->
+                OpeningScope(reticle, reticle.unit.radians / scale, field, h.x, h.y)
+            })
         if (analysis != null && ui.charts.any { it in ChartKind.card }) {
             Collapsible(stringResource(R.string.section_charts)) { TargetCharts(result, analysis, distance, ui.charts) { setDistance(it) } }
         }
