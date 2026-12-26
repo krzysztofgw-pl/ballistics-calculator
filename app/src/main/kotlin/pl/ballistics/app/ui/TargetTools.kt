@@ -140,6 +140,7 @@ fun TargetTools(
     onSaveAmmo: (AmmoProfile) -> Unit,
     onAddAmmoCopy: (from: AmmoProfile, copy: AmmoProfile) -> Unit,
     diopterFace: Pair<IssfTarget, pl.ballistics.app.data.DiopterGeometry>? = null,
+    openingScope: OpeningScope? = null,
 ) {
     val unit = result.turretUnit
     val digits = unit.decimals
@@ -394,7 +395,7 @@ fun TargetTools(
         }
     }
 
-    OpeningCard(result, conditions, update, analysis, inputs)
+    OpeningCard(result, conditions, update, analysis, inputs, openingScope)
 
     BcTruingCard(result, analysis?.point?.rangeM, onSaveAmmo, onAddAmmoCopy)
 }
