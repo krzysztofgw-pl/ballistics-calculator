@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import org.w3c.dom.HTMLElement
 import pl.ballistics.core.SightType
 import pl.ballistics.core.TrajectoryPoint

@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import pl.ballistics.core.SharedData
 import kotlinx.browser.localStorage
 import kotlinx.serialization.json.Json
@@ -71,7 +72,7 @@ object Store {
      */
     fun applyRemote(remote: AppData, raw: JsonObject, modifiedAt: Long? = null) {
         setBase(SharedData.shared(raw))
-        data = remote.withLocal(data).let { if (modifiedAt != null) it.copy(modifiedAt = modifiedAt) else it }
+        data = data.keepLocal(remote).let { if (modifiedAt != null) it.copy(modifiedAt = modifiedAt) else it }
         save()
         listeners.toList().forEach { it() }
     }
@@ -93,7 +94,7 @@ object Store {
 
     private fun save() = localStorage.setItem(KEY, encode(data))
 
-    private fun sharedOf(d: AppData) = d.copy(conditions = Conditions(), targets = emptyList(), activeTargetId = null, activeWeaponId = null, modifiedAt = 0)
+    private fun sharedOf(d: AppData) = d.shared()
 
     fun parseObject(text: String): JsonObject? = runCatching { DataMigration.migrate(json.parseToJsonElement(text)) as JsonObject }.getOrNull()
 

@@ -1,5 +1,6 @@
 package pl.ballistics.app.data
 
+import pl.ballistics.core.DataMigration
 import android.content.Context
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -8,31 +9,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
-
-/**
- * What stays on this phone only, never backed up or synced: the conditions (weather, the target being set up), the
- * range-card targets and which rifle is picked. Only rifles, loads and settings are worth a backup (Krzysiek, 2026-12-26).
- */
-@Serializable
-data class LocalData(
-    val activeWeaponId: String? = null,
-    val conditions: Conditions = Conditions(),
-    val targets: List<SavedTarget> = emptyList(),
-    val activeTargetId: String? = null,
-)
-
-fun AppData.localData() = LocalData(activeWeaponId, conditions, targets, activeTargetId)
-
-/** [this] with what [local] keeps on this phone. */
-fun AppData.withLocal(local: LocalData) = copy(
-    activeWeaponId = local.activeWeaponId?.takeIf { id -> weapons.any { it.id == id } } ?: activeWeaponId ?: weapons.firstOrNull()?.id,
-    conditions = local.conditions,
-    targets = local.targets,
-    activeTargetId = local.activeTargetId?.takeIf { id -> local.targets.any { it.id == id } },
-)
-
-/** The part that is backed up and synced: everything but [LocalData]; equal when nothing worth a backup changed. */
-fun AppData.shared() = copy(activeWeaponId = null, conditions = Conditions(), targets = emptyList(), activeTargetId = null, modifiedAt = 0)
 
 /**
  * Stores [AppData] as JSON in SharedPreferences. Rifles, loads and settings go to `profile`, which Android Auto Backup

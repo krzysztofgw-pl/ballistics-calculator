@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
 import pl.ballistics.core.Cartridges

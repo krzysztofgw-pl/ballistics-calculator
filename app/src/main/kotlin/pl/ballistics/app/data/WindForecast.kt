@@ -46,12 +46,6 @@ data class WindSummary(
     val pressureMslHpa: Double?,
 )
 
-/** Forecast wind is for 10 m; near the ground it is slower. Power-law factors for a ~2 m line of fire. */
-enum class WindHeight(val factor: Double) {
-    FORECAST(1.0),
-    OPEN((2.0 / 10).pow(1.0 / 7)),
-    ROUGH((2.0 / 10).pow(0.25)),
-}
 
 /** Hourly forecasts from Open-Meteo (free for non-commercial use, CC BY 4.0, no API key). */
 object WindForecast {

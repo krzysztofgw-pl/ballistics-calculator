@@ -223,18 +223,26 @@ uninstall the old app, then import them.
 ### Web app (iPhone and other phones)
 
 Every build of `main` also publishes a web version to <https://krzysztofgw-pl.github.io/ballistics-calculator/>.
-It runs the same solver, compiled to JavaScript, and covers profiles, conditions, the DOPE and the target
-screen, including the sights: a diopter (clicks, ISSF score, the true-scale sight picture and ring trials) and
-red dot or holographic reticles, drawn from the same shared code in `core/` as on Android. On an iPhone open the
-link in Safari and tap **Share → Add to Home Screen**: it then opens full screen like an app and works offline.
-Profiles are kept in the browser. **Settings → Sync** signs in with Google and syncs rifles, loads and settings
-with the Android app through the same Firestore document, both ways (newer copy wins; the first sign-in on a
-browser merges both sides' rifles and loads, as on Android). The web writes only what it changed over the last
-cloud copy, so Android-only fields survive (`core/SharedData.kt`). It uses Firebase Auth and Firestore over REST
-with a Google sign-in redirect, which also works from the iPhone home screen; it needs the Firebase web app key in
-`web/.../Cloud.kt` and the Pages origin allowed in Firebase Authentication and the OAuth web client.
-**Settings → Import from Android** reads the Android export file. Garmin pressure, the forecast, maps and scope
-reticles are Android only for now.
+On an iPhone open the link in Safari and tap **Share → Add to Home Screen**: it then opens full screen like an
+app and works offline. It runs the same solver, compiled to JavaScript, and shares the data model and the sight
+code with Android through `core/`. It covers:
+
+- **Profiles**: rifles and loads with every field the Android app has, and the **bullet library**: factory ammo
+  and bullets for handloads from the [community database](https://github.com/krzysztofgw-pl/ballistics-bullets),
+  built in and refreshed once a day.
+- **Conditions**, the **DOPE** and the **Target** screen, with the sights: a diopter (clicks, ISSF score, the
+  true-scale sight picture and ring trials) and red dot or holographic reticles.
+- **Sync** (Settings): Google sign-in syncs rifles, loads and settings with the Android app through the same
+  Firestore document, both ways. The newer copy wins; the first sign-in on a browser merges both sides' rifles
+  and loads, as on Android. Conditions and targets stay on the device. Sign-in is a Google redirect (it works from
+  the iPhone home screen) with Firebase Auth and Firestore over REST (`web/.../Cloud.kt`). An upload writes only
+  what changed over the last cloud copy (`core/SharedData.kt`), so a page cached at an older version never resets
+  a field a newer app wrote.
+- **Export and import** (Settings): the same file as the Android app's, both ways.
+
+Garmin pressure, the forecast, maps, scope reticle drawing, the Target tools and charts are Android only for now.
+Sync needs the Pages origin allowed in Firebase Authentication (authorized domains) and in the OAuth web client
+(JavaScript origin and redirect URI).
 
 GitHub Pages has to be enabled once: repository **Settings → Pages → Source: GitHub Actions**.
 
@@ -242,10 +250,10 @@ GitHub Pages has to be enabled once: repository **Settings → Pages → Source:
 
 | Path | Contents |
 |---|---|
-| `core/` | Ballistic solver and sights (ISSF targets, diopter geometry, reticles) in Kotlin Multiplatform (JVM for Android, JS for the web), and tests |
+| `core/` | Kotlin Multiplatform (JVM for Android, JS for the web): ballistic solver, data model and its migrations, sync merge, sights (ISSF targets, diopter geometry, reticles), bullet library format, and tests |
 | `app/` | Android app in Jetpack Compose (Material 3) |
 | `app/.../data/` | Profiles, bullet library, local storage, Firebase sync |
-| `app/.../reticle/` | Reticle definitions |
+| `app/.../reticle/` | Reticle names as string resources (the definitions are in `core/`) |
 | `app/.../ui/` | Screens: Rifle, Profiles, Conditions, DOPE, Target, editors, chronograph, stealth |
 | `fastlane/metadata/android/` | Google Play listing texts (`en-US`, `pl-PL`) and screenshots (English only) (framed with `tools/store-screenshots/frame.js`) |
 | `web/` | Web app (PWA): Kotlin/JS on the DOM, manifest and service worker in `src/jsMain/resources` |
