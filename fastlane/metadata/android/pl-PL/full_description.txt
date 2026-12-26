@@ -1,63 +1,70 @@
-Ballistics to darmowy kalkulator balistyczny dla strzelców precyzyjnych i myśliwych. Wpisz raz karabin, lunetę i amunicję, a aplikacja powie, ile wykręcić na bębnach albo gdzie trzymać na siatce, na każdym dystansie. Bez reklam, bez śledzenia, działa offline.
+Ballistics to darmowy kalkulator balistyczny dla strzelców precyzyjnych i myśliwych. Wpisz raz karabin, celownik i amunicję, a aplikacja powie, ile wykręcić na bębnach albo gdzie trzymać na siatce, na każdym dystansie. Bez reklam, bez śledzenia, działa offline.
 
 CO WYKRĘCIĆ, GDZIE TRZYMAĆ
 • Poprawki w pionie i poziomie w MRAD, MOA lub SMOA, zaokrąglone do pełnych kliknięć
-• Korekta bębnów z testu wysokiej tarczy, dla lunet, które nie kręcą dokładnie
+• Korekta bębnów z testu wysokiej tarczy
 • Oba bębny narysowane przy siatce: obracasz je palcem, jednym dotknięciem wracają
-• Punkty trafień na siatce Twojej lunety (DLR-3, DLS-1, DLS-3, Mil-Dot, choinka, hash i duplex w MRAD lub MOA), FFP lub SFP, przy każdym powiększeniu
-• Dla każdej siatki wybierasz, czy pion i poziom wykręcasz, czy trzymasz
+• Punkty celowania na Twojej siatce (DLR-3, DLS-1, DLS-3, Mil-Dot, choinka, hash, duplex), FFP lub SFP, przy każdym powiększeniu
 • Flaga wiatru w polu widzenia pokazuje jego siłę i kierunek
-• Cele ruchome: jedno dotknięcie, prędkość i kurs, a punkt wyprzedzenia pojawia się na siatce
+• Cele ruchome: prędkość i kurs, a punkt wyprzedzenia pojawia się na siatce
+
+KOLIMATOR, CELOWNIK HOLOGRAFICZNY I DIOPTER
+• Kolimatory i holografy z kropką, pierścieniem i kropkami opadu; punkty celowania na czerwono
+• Diopter ISSF: kliknięcie w mm na dystansie, tarcza 10, 50 lub 300 m, kliknięcia na pierścień i wynik strzału
+• Obraz przez przeziernik i pierścień w prawdziwej skali; suwaki do przymiarki pierścieni
+
+MAPA CELU I MAPY OFFLINE
+• Wskaż cel na mapie satelitarnej, hybrydowej lub drogowej: dystans, azymut i kąt strzału wpisane jednym dotknięciem
+• Mapy offline każdego województwa i sześciu obwodów Ukrainy, z warstwą mapy, zdjęć i terenu
+• Bez sieci pobrany teren nadal podaje wysokość i kąt strzału
+
+ZIMNY STRZAŁ JEDNYM DOTKNIĘCIEM
+• Odśwież warunki: wiatr, ciśnienie, wysokość, szerokość i pogoda naraz, z cofnięciem
+• Skrót „Cold shot” na ikonie otwiera zakładkę Cel i odświeża warunki
+• Znacznik czasu na zakładce Cel pokazuje, jak świeże są warunki
 
 TABELA DOPE I KARTA DYSTANSÓW
-• Tabela DOPE do maksymalnego dystansu: opad, poprawka, kliknięcia, znos wiatru, prędkość, energia, czas lotu i Mach
+• Tabela DOPE: opad, poprawka, kliknięcia, znos wiatru, prędkość, energia, czas lotu i Mach
 • Karta dystansów z zapisanymi celami: dystans, kąt, azymut i wielkość
-• Wykresy znosu od prędkości i kierunku wiatru, dryfu żyroskopowego i prawdopodobieństwa trafienia od dystansu oraz Coriolisa od azymutu
+• Wykresy znosu wiatru, dryfu żyroskopowego, szansy trafienia i Coriolisa
 
 WIATR I POGODA
 • Tarcza wiatru: zegar wiatru w pierścieniu kompasu, obracany z azymutem strzału
-• Wiatr boczny oraz czołowy lub w plecy pod tarczą
-• Kompas z deklinacją i kontrolą kalibracji
-• Prognoza wiatru dla Twojej lokalizacji (Open-Meteo): 12-godzinny wykres średniego wiatru, porywów i kierunku; przeciągnij okno na godziny strzelania
-• Przeliczenie na wysokość strzelania (10 m, otwarty teren, las)
+• Kompas z telefonu lub z zegarka Garmin
+• 12-godzinna prognoza wiatru (Open-Meteo) z porywami i kierunkiem; okno na godziny strzelania
 • Temperatura, wilgotność i ciśnienie z prognozy
-• Ciśnienie z barometru telefonu lub z zegarka Garmin z darmową aplikacją Station Pressure, z przyciskiem Test
-• Wysokość i szerokość geograficzna jednym dotknięciem, z mapy terenu lub GPS
+• Ciśnienie z barometru telefonu lub z zegarka Garmin z darmową aplikacją Station Pressure
 • Kąt strzału mierzony kamerą telefonu
 
 IMPORT Z CHRONOGRAFU
-• Labradar, Labradar LX, Garmin Xero C1 (CSV lub FIT), Athlon Rangecraft, MagnetoSpeed V3 i Sporter albo dowolna tabela z prędkościami
-• Albo wpisz prędkości strzał po strzale, w m/s lub fps
+• Labradar, Garmin Xero C1, Athlon Rangecraft, MagnetoSpeed lub dowolna tabela prędkości, albo wpisz je strzał po strzale
 • Średnia, SD i ES, oznaczone błędne odczyty
-• Zapis prędkości wylotowej dla karabinu lub amunicji, przeliczonej na temperaturę prochu
+• Zapis prędkości wylotowej, przeliczonej na temperaturę prochu
 
 DOKŁADNY SOLWER BALISTYCZNY
 • Model punktu materialnego 3-DOF z funkcjami oporu G1, G7, G2, G5, G6, G8, GI, GS i RA4
-• Własne krzywe oporu Cd(Mach) z radaru dopplerowskiego i BC w przedziałach prędkości
+• Własne krzywe oporu Cd(Mach) i BC w przedziałach prędkości
 • Atmosfera z wilgotnością, wysokość gęstościowa, ciśnienie na stanowisku lub QNH
-• Efekty Coriolisa i Eötvösa, dryf żyroskopowy, skok aerodynamiczny i stabilność Millera, każdy do wyłączenia
+• Coriolis, Eötvös, dryf żyroskopowy, skok aerodynamiczny i stabilność Millera, każdy do wyłączenia
 • Wrażliwość prochu na temperaturę i osobne warunki przestrzeliwania
-• Sprawdzony z niezależnym silnikiem balistycznym open source
 
 TWOJE KARABINY I AMUNICJA
-• Profile karabinów, lunet i amunicji, z pomocnikiem wysokości lunety
-• Prędkość wylotowa dla każdego karabinu i długość lufy z testu fabrycznego
-• Tłumik założony lub nie, z przesunięciem punktu trafienia
-• Biblioteka ponad 600 pocisków Barnes, Berger, Hornady, Lapua, Sierra i Speer z BC G1 i G7 oraz amunicja fabryczna
+• Profile karabinów, lunet i amunicji; tłumik z przesunięciem punktu trafienia
+• Ponad 600 pocisków (Barnes, Berger, Hornady, Lapua, Sierra, Speer) z BC G1 i G7 oraz amunicja fabryczna
 • Korekta BC ze zmierzonego opadu lub prędkości na dystansie
 
 NARZĘDZIA W TERENIE
-• Szansa trafienia pierwszym strzałem z wielkości skupienia, SD prędkości, niepewności wiatru i dystansu
-• Widełki wiatru na wycinku siatki, z porywami z prognozy
-• Błąd dystansu: gdzie trafi pocisk, gdy dystans jest źle oceniony
-• Pomiar dystansu siatką (mil-dot)
+• Szansa trafienia pierwszym strzałem w prostokąt, romb lub koło, w skali
+• Strzał przez otwór: ile miejsca potrzebuje każda krawędź okna lub strzelnicy
+• Widełki wiatru na siatce, z porywami z prognozy
+• Błąd dystansu i pomiar dystansu siatką (mil-dot)
 
 TRYB STEALTH
-• Jedno dotknięcie wyłącza wszystkie połączenia aplikacji; lokalizacja tylko z GPS
-• Kafelek w Szybkich ustawieniach i ostrzeżenie, gdy radia telefonu nadają
+• Jedno dotknięcie wyłącza wszystkie połączenia aplikacji; mapy offline działają dalej
+• Kafelek w Szybkich ustawieniach, ostrzeżenie, gdy radia nadają
 
 SYNCHRONIZACJA I KOPIA
 • Opcjonalna synchronizacja między telefonami przez konto Google
 • Eksport i import wszystkich profili do pliku
 
-Dla PRS, F-Class, ELR, polowań i strzelectwa tarczowego z broni centralnego zapłonu. Kalkulator tylko przewiduje: zawsze potwierdź poprawki strzelaniem.
+Dla PRS, F-Class, ELR, polowań i strzelectwa tarczowego. Kalkulator tylko przewiduje: zawsze potwierdź poprawki strzelaniem.
