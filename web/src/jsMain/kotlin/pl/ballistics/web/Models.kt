@@ -8,7 +8,7 @@ import kotlin.uuid.Uuid
 
 /*
  * The same data as the Android app (app/.../data/Models.kt), field for field, so a file
- * exported on Android imports here and the other way round. Labels live in Strings.kt.
+ * exported on Android imports here. There is no export from the web: it lacks Android-only fields, which a file from here would reset. Labels live in Strings.kt.
  * Numeric fields are kept as text, as typed; Calculator parses them.
  */
 

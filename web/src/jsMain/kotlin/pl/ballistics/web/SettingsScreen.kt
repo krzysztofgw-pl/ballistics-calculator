@@ -2,15 +2,10 @@ package pl.ballistics.web
 
 import kotlinx.browser.document
 import kotlinx.browser.window
-import org.w3c.dom.HTMLAnchorElement
 import org.w3c.dom.HTMLElement
 import org.w3c.dom.HTMLInputElement
-import org.w3c.dom.url.URL
-import org.w3c.files.Blob
-import org.w3c.files.BlobPropertyBag
 import org.w3c.files.FileReader
 import org.w3c.files.get
-import kotlin.js.Date
 
 object SettingsScreen {
 
@@ -41,7 +36,6 @@ object SettingsScreen {
         root.card(S.sectionBackup) {
             el("p", "hint", S.hintBackup)
             el("div", "actions start") {
-                button(S.actionExport, "btn tonal") { export() }
                 button(S.actionImport, "btn tonal") { import() }
             }
         }
@@ -57,25 +51,6 @@ object SettingsScreen {
     /** Opened from the home screen icon rather than in a Safari tab. */
     private fun isStandalone(): Boolean =
         window.matchMedia("(display-mode: standalone)").matches || window.navigator.asDynamic().standalone == true
-
-    private fun export() {
-        val text = Store.encode(Store.data)
-        val name = "ballistics-${Date().toISOString().take(10)}.json"
-        val nav = window.navigator.asDynamic()
-        // On an iPhone the share sheet can save to Files or send the file on; elsewhere it is downloaded.
-        val file = js("new File([text], name, { type: 'application/json' })")
-        val files = arrayOf(file)
-        if (nav.canShare != undefined && nav.canShare(js("({ files: files })")) == true) {
-            nav.share(js("({ files: files })")).catch { _: dynamic -> }
-            return
-        }
-        val url = URL.createObjectURL(Blob(arrayOf(text), BlobPropertyBag(type = "application/json")))
-        val a = document.createElement("a") as HTMLAnchorElement
-        a.href = url
-        a.download = name
-        a.click()
-        window.setTimeout({ URL.revokeObjectURL(url) }, 1000)
-    }
 
     private fun import() {
         val input = document.createElement("input") as HTMLInputElement
