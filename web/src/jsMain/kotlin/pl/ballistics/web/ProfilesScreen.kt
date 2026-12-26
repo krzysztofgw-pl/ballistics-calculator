@@ -2,10 +2,13 @@ package pl.ballistics.web
 
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
+import pl.ballistics.core.Cartridges
 import pl.ballistics.core.FocalPlane
 import pl.ballistics.core.IssfTarget
 import pl.ballistics.core.Reticles
 import pl.ballistics.core.SightType
+import pl.ballistics.core.fixed
+import kotlin.math.roundToInt
 
 /** Rifles and loads: pick the active rifle, open a profile to edit it. */
 object ProfilesScreen {
@@ -107,8 +110,53 @@ object ProfilesScreen {
         })
     }
 
-    private fun editAmmo(initial: AmmoProfile, isNew: Boolean) = App.openEditor(if (isNew) S.titleNewLoad else initial.name) { root ->
+    private fun editAmmo(initial: AmmoProfile, isNew: Boolean): Unit = App.openEditor(if (isNew) S.titleNewLoad else initial.name) { root ->
         var a = initial
+        // Factory ammo or a bullet for a handload from the community database fill the fields below, as on Android.
+        root.card(S.sectionDataSource) {
+            run {
+                button(S.actionFactoryLoad, "btn tonal") {
+                    pickFrom(
+                        S.titleFactoryLoads,
+                        BulletLibrary.factoryLoads.sortedWith(compareBy({ it.bullet.diameterIn }, { it.cartridge })),
+                        label = { it.label },
+                        group = { it.cartridge },
+                        filters = BulletLibrary.factoryLoads.sortedBy { it.bullet.diameterIn }.map { it.cartridge }.distinct(),
+                        matches = { load, f -> load.cartridge == f },
+                        initialFilter = Cartridges.find(a.cartridge)?.name,
+                        detail = {
+                            listOfNotNull(
+                                S.factoryLoadVelocity(it.muzzleVelocityMps.roundToInt(), it.testBarrelCm.roundToInt()),
+                                it.bullet.g7?.let { g -> "G7 $g" } ?: it.bullet.g1?.let { g -> "G1 $g" },
+                            ).joinToString(" · ")
+                        },
+                        onBack = { editAmmo(a, isNew) },
+                    ) { load, _ -> editAmmo(a.withFactoryLoad(load), isNew) }
+                }
+                button(S.actionBullet, "btn tonal") {
+                    val bullets = BulletLibrary.bullets
+                    pickFrom(
+                        S.titleBullets,
+                        bullets,
+                        label = { it.label },
+                        group = { Cartridges.caliberName(it.diameterIn) },
+                        filters = bulletFilters(bullets),
+                        matches = { b, f -> Cartridges.find(f)?.let { Cartridges.sameDiameter(it.bulletDiameterIn, b.diameterIn) } ?: true },
+                        initialFilter = Cartridges.find(a.cartridge)?.name,
+                        detail = { b ->
+                            listOfNotNull(
+                                S.bulletNoVelocity,
+                                b.g1?.let { "G1 $it" },
+                                b.g7?.let { "G7 $it" },
+                                b.lengthIn?.let { S.bulletLength(fixed(it, 3)) },
+                                b.twistIn?.let { S.bulletTwist(if (it % 1.0 == 0.0) it.toInt().toString() else it.toString()) },
+                            ).joinToString(" · ")
+                        },
+                        onBack = { editAmmo(a, isNew) },
+                    ) { b, filter -> editAmmo(a.withHandloadBullet(b).copy(cartridge = filter ?: a.cartridgeFor(b.diameterIn)), isNew) }
+                }
+            }
+        }
         root.card(S.sectionLoad) {
             textField(S.labelName, a.name) { a = a.copy(name = it) }
             textField(S.labelCartridge, a.cartridge) { a = a.copy(cartridge = it) }
@@ -325,5 +373,59 @@ object ProfilesScreen {
                 maxMagnification = "1",
             )
         }
+    }
+
+    /**
+     * A library list over the whole screen: a caliber filter, a search over maker and name (every word must match),
+     * and the entries grouped under their caliber; a tap picks one ([onPick] gets it and the filter in use).
+     */
+    private fun <T> pickFrom(
+        title: String,
+        options: List<T>,
+        label: (T) -> String,
+        group: (T) -> String,
+        filters: List<String>,
+        matches: (T, String) -> Boolean,
+        initialFilter: String?,
+        detail: (T) -> String,
+        onBack: () -> Unit,
+        onPick: (T, String?) -> Unit,
+    ): Unit = App.openEditor(title, onBack) { root ->
+        var filter = initialFilter?.takeIf { it in filters }
+        var query = ""
+        lateinit var list: HTMLElement
+        fun show() {
+            list.clear()
+            if (options.isEmpty()) {
+                list.el("p", "hint", S.libraryLoading)
+                return
+            }
+            val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+            val shown = options.filter { o ->
+                (filter == null || matches(o, filter!!)) && label(o).let { l -> words.all { l.contains(it, ignoreCase = true) } }
+            }
+            if (shown.isEmpty()) list.el("p", "hint", S.libraryEmpty)
+            shown.groupBy(group).forEach { (name, rows) ->
+                list.el("h2", "group-title", name)
+                list.el("div", "card") {
+                    rows.forEach { item ->
+                        el("div", "list-item") {
+                            el("div", "list-text") {
+                                el("div", "list-title", label(item))
+                                el("div", "list-sub wrap", detail(item))
+                            }
+                            onclick = { onPick(item, filter); null }
+                        }
+                    }
+                }
+            }
+        }
+        root.card {
+            select(S.labelLibraryCaliber, listOf<Pair<String?, String>>(null to S.allCalibers) + filters.map { it to it }, filter) { f -> filter = f; show() }
+            textField(S.actionSearchLibrary, "") { q -> query = q; show() }
+        }
+        list = root.el("div", "library")
+        show()
+        root.el("p", "group-foot", S.libraryCredit)
     }
 }

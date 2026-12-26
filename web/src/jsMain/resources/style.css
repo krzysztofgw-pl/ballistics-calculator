@@ -280,3 +280,5 @@ textarea {
 .drum .btn.small { width: 40px; min-height: 36px; padding: 6px 0; }
 .advice-note { display: flex; align-items: center; justify-content: space-between; padding-right: 8px; }
 .advice-note .hint { padding: 8px 0; }
+.list-sub.wrap { white-space: normal; }
+.library .card { margin-bottom: 18px; }

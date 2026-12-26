@@ -161,6 +161,23 @@ object S {
     fun holdBelow(v: String, unit: String) = "hold $v $unit below the dot"
     fun holdAbove(v: String, unit: String) = "hold $v $unit above the dot"
 
+    // The bullet library, as on Android.
+    const val sectionDataSource = "Data source"
+    const val actionFactoryLoad = "Factory ammo"
+    const val actionBullet = "Bullet for handload"
+    const val titleBullets = "Bullets for handloads"
+    const val titleFactoryLoads = "Factory ammo"
+    const val labelLibraryCaliber = "Caliber"
+    const val allCalibers = "All calibers"
+    const val actionSearchLibrary = "Search maker or name"
+    const val bulletNoVelocity = "no velocity"
+    fun bulletLength(inch: String) = "$inch″"
+    fun bulletTwist(inch: String) = "1:$inch″ twist"
+    fun factoryLoadVelocity(mps: Int, cm: Int) = "$mps m/s, $cm cm barrel"
+    const val libraryLoading = "The bullet library is loading…"
+    const val libraryEmpty = "Nothing found."
+    const val libraryCredit = "Community bullet database, CC BY-SA 4.0: github.com/krzysztofgw-pl/ballistics-bullets"
+
     const val labelTargetDistance = "Distance"
     const val labelMovingTarget = "Moving target"
     const val labelTargetSpeed = "Target speed"

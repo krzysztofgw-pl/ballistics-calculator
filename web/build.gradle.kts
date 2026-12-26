@@ -23,3 +23,8 @@ kotlin {
         }
     }
 }
+
+// The community bullet database snapshot the Android app ships (tools/update-bullets.sh), served beside app.js.
+tasks.named<Copy>("jsProcessResources") {
+    from(rootProject.file("app/src/main/resources/bullets.json"))
+}
