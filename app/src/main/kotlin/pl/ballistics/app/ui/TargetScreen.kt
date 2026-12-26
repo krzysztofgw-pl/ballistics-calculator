@@ -189,7 +189,8 @@ fun TargetScreen(
         ?: conditions.targetRangeM.toNumber()?.takeIf { it > 0 }
         ?: points.getOrNull(points.size / 2)?.rangeM ?: 0.0
     fun setDistance(m: Double) = update { it.copy(targetRangeM = m.coerceIn(1.0, maxDistance).roundToInt().toString()) }
-    val targetSpeed = conditions.targetSpeedMps.toNumber()?.takeIf { it > 0 && conditions.targetMoving }
+    // A diopter has no moving target yet: its row holds the distance instead.
+    val targetSpeed = conditions.targetSpeedMps.toNumber()?.takeIf { it > 0 && conditions.targetMoving && !diopter }
     val targetDirection = conditions.targetDirectionDeg.toNumber() ?: 90.0
 
     // Only the charts of open cards are worked out; opening a card brings its charts in.
@@ -324,16 +325,26 @@ fun TargetScreen(
         modifier.verticalScroll(rememberScrollState()).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        @Composable fun distanceField() = NumberField(
+            stringResource(R.string.label_target_distance),
+            distance.roundToInt().toString(),
+            "m",
+            Modifier.width(FIELD_WIDTH),
+        ) { v ->
+            if ((v.toNumber() ?: 0.0) > 0) update { it.copy(targetRangeM = v) }
+        }
+        // A diopter shoots set ISSF distances: the target is picked at the very top and brings its distance along
+        // (Krzysiek); the typed distance takes the moving target's row below.
+        if (diopter) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.label_issf_target), Modifier.weight(1f))
+            ConnectedOptions(IssfTarget.entries, face, { stringResource(it.label) }) { t ->
+                pickedFace = t
+                setDistance(t.distanceM)
+            }
+        } else
         // The typed distance and the slider share one row; the arrows step a metre either way.
         Row(verticalAlignment = Alignment.CenterVertically) {
-            NumberField(
-                stringResource(R.string.label_target_distance),
-                distance.roundToInt().toString(),
-                "m",
-                Modifier.width(FIELD_WIDTH),
-            ) { v ->
-                if ((v.toNumber() ?: 0.0) > 0) update { it.copy(targetRangeM = v) }
-            }
+            distanceField()
             IconButton(onClick = { setDistance(distance - 1) }) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.action_closer))
             }
@@ -408,7 +419,7 @@ fun TargetScreen(
             Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent * (if (holoWindow) HOLO_WINDOW_ASPECT else 1.0))
         }
 
-        val leadText = advice?.moving?.takeIf { conditions.targetMoving }
+        val leadText = advice?.moving?.takeIf { conditions.targetMoving && !diopter }
             ?.let { stringResource(R.string.label_block_advice, stringResource(R.string.label_moving), it) }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
         val outerWidth = maxWidth
@@ -424,7 +435,7 @@ fun TargetScreen(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-        Box {
+        if (diopter) distanceField() else Box {
             NumberField(
                 // Off, it reads 0 m/s; the typed speed is kept for when the moving target is turned back on.
                 stringResource(R.string.label_target_speed),
@@ -447,7 +458,7 @@ fun TargetScreen(
         }
         // When the conditions were last refreshed, in the free space beside the speed; with a moving target
         // its course dial takes the right, so the chip stays next to the field.
-        Spacer(if (conditions.targetMoving) Modifier.width(8.dp) else Modifier.weight(1f))
+        Spacer(if (conditions.targetMoving && !diopter) Modifier.width(8.dp) else Modifier.weight(1f))
         RefreshChip(refresh, conditions, ui.refreshMaxAgeHours, onRefresh, onUndoRefresh)
         }
 
@@ -542,7 +553,7 @@ fun TargetScreen(
         }
         // The course is set on a small dial above the lens, right of the elevation turret: up is away from the shooter,
         // right is to the right. It spans the speed row and the turret band, clear of the lens.
-        if (conditions.targetMoving) {
+        if (conditions.targetMoving && !diopter) {
             val free = (outerWidth + TURRET_BAND) / 2 - TURRET_LENGTH / 2 - 8.dp
             val course = minOf(free, 128.dp)
             // Light with a dark blue arrow; in the dark theme the dark face of the Conditions wind dial with toned-down
@@ -593,7 +604,7 @@ fun TargetScreen(
                 stringResource(R.string.label_diopter_hold),
                 stringResource(R.string.diopter_hold_black), stringResource(R.string.diopter_hold_peep), !holdInPeep,
             ) { holdInPeep = !it }
-            DiopterFaceRow(face, weapon.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD) { pickedFace = it }
+            DiopterClickText(face, weapon.diopterClickRad ?: DEFAULT_DIOPTER_CLICK_RAD)
             val aim = holds.firstOrNull { it.point == selected }
             aim?.let { h -> DiopterShotText(face, FaceShot(h.x * distance, h.y * distance), result.ammo.diameterMm.toNumber()?.takeIf { it > 0 } ?: 5.6) }
         }

@@ -189,25 +189,16 @@ private const val SCREEN_TO_CARD = 1.6f
 /** Clicks it takes to move the impact one ring on [target] at its own distance, for a click of [clickRad]. */
 fun clicksPerRing(target: IssfTarget, clickRad: Double): Double = target.stepMm / (clickRad * target.distanceM * 1000)
 
-/** The ISSF faces to pick from, and what one click moves on the shown one and how many clicks make a ring. */
+/** What one click moves on the shown ISSF face and how many clicks make a ring. */
 @Composable
-internal fun DiopterFaceRow(face: IssfTarget, clickRad: Double, onPick: (IssfTarget) -> Unit) {
-    androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp)) {
-        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            androidx.compose.material3.Text(
-                androidx.compose.ui.res.stringResource(R.string.label_issf_target),
-                Modifier.weight(1f),
-            )
-            ConnectedOptions(IssfTarget.entries, face, { androidx.compose.ui.res.stringResource(it.label) }) { onPick(it) }
-        }
-        val mm = clickRad * face.distanceM * 1000
-        androidx.compose.material3.Text(
-            androidx.compose.ui.res.stringResource(
-                R.string.diopter_click_ring, one(mm, 2), face.distanceM.toInt(), one(clicksPerRing(face, clickRad), 1),
-            ),
-            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-        )
-    }
+internal fun DiopterClickText(face: IssfTarget, clickRad: Double) {
+    val mm = clickRad * face.distanceM * 1000
+    androidx.compose.material3.Text(
+        androidx.compose.ui.res.stringResource(
+            R.string.diopter_click_ring, one(mm, 2), face.distanceM.toInt(), one(clicksPerRing(face, clickRad), 1),
+        ),
+        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+    )
 }
 
 /** The shot's score and how far it is off the centre, in rings, each way. */
