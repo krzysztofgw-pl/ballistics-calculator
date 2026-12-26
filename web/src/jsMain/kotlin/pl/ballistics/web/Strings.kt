@@ -236,6 +236,26 @@ object S {
     fun forecastRange(min: String, max: String, gust: String) = "$min–$max m/s · gusts to $gust"
     const val hintForecast = "Tap an hour on the chart, or drag across hours, to pick when you shoot."
 
+    // The map, as on Android (online only on the web).
+    const val actionMap = "Map"
+    const val titleMap = "Target on the map"
+    fun mapLayer(l: pl.ballistics.core.MapLayer) = when (l) {
+        pl.ballistics.core.MapLayer.PHOTO -> "Photo"
+        pl.ballistics.core.MapLayer.HYBRID -> "Hybrid"
+        pl.ballistics.core.MapLayer.MAP -> "Map"
+    }
+    const val labelMapPlacing = "A tap puts down"
+    const val mapShooter = "Shooter"
+    const val mapTarget = "Target"
+    const val mapShooterGps = "Shooter at my GPS position"
+    const val mapNoGps = "No GPS position: put the shooter down by hand"
+    const val labelAzimuthShort = "Azimuth"
+    const val mapDistance = "Distance"
+    const val mapShotAngle = "Shot angle"
+    const val mapUse = "Use"
+    const val mapAttributionEox = "© EOX::Maps"
+    const val mapFailed = "The map could not load. Check the internet connection."
+
     const val labelMagnifier = "Magnifier"
     const val labelMagnification = "Magnification"
     const val holdOutsideLens = "Hold point is outside the field of view."

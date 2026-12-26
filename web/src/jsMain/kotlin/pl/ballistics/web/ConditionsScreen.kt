@@ -31,6 +31,7 @@ object ConditionsScreen {
         }
         root.card(S.sectionShot) {
             shotAngle(this)
+            button(S.actionMap, "btn tonal") { MapScreen.open() }
             // The effect switches live in Settings → Ballistic model; the latitude changes with the place, so it stays here.
             if (c.coriolis) {
                 lateinit var latitude: HTMLInputElement

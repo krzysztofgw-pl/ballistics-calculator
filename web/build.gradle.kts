@@ -20,6 +20,9 @@ kotlin {
         jsMain.dependencies {
             implementation(project(":core"))
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+            // The map (MapScreen.kt): not bundled into app.js, its dist files are served beside it (below) and loaded
+            // only when the map opens.
+            implementation(npm("maplibre-gl", "5.24.2"))
         }
     }
 }
@@ -27,4 +30,12 @@ kotlin {
 // The community bullet database snapshot the Android app ships (tools/update-bullets.sh), served beside app.js.
 tasks.named<Copy>("jsProcessResources") {
     from(rootProject.file("app/src/main/resources/bullets.json"))
+    // The same label glyphs as the Android app's own map styles.
+    from(rootProject.file("app/src/main/assets/glyphs")) { into("glyphs") }
+    // MapLibre GL JS (BSD-3-Clause), loaded by MapScreen.kt on demand.
+    dependsOn(":kotlinNpmInstall")
+    from(rootProject.layout.buildDirectory.dir("js/node_modules/maplibre-gl/dist")) {
+        include("maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt")
+        into("maplibre")
+    }
 }
