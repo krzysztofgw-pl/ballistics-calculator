@@ -178,6 +178,18 @@ object S {
     const val libraryEmpty = "Nothing found."
     const val libraryCredit = "Community bullet database, CC BY-SA 4.0: github.com/krzysztofgw-pl/ballistics-bullets"
 
+    // Sign-in and sync, as on Android.
+    const val sectionSync = "Sync"
+    const val actionSignInGoogle = "Sign in with Google"
+    const val actionSignOut = "Sign out"
+    fun confirmSignOut(email: String) = "Sign out $email?"
+    const val syncSignedIn = "signed in"
+    const val hintSync = "Rifles, loads and settings sync with the Android app and other browsers signed in to the same Google account. Conditions and targets stay on this device."
+    const val syncNotConfigured = "Cloud sync is not configured in this build"
+    const val syncSignInFailed = "Sign-in failed"
+    const val syncFailed = "Sync failed. It tries again when the app is opened."
+    const val syncUnreadable = "The cloud copy can't be read by this version. Reload the page; nothing is uploaded until then."
+
     const val labelTargetDistance = "Distance"
     const val labelMovingTarget = "Moving target"
     const val labelTargetSpeed = "Target speed"
@@ -201,8 +213,8 @@ object S {
     const val optionDial = "Dial"
     const val optionHold = "Hold"
     const val hintInstall = "In Safari tap Share, then Add to Home Screen. The app then opens full screen and works offline."
-    const val hintBackup = "Profiles are stored in this browser only. Import a file exported from the Android app. There is no export here: this version does not know all the Android settings, so a file from it would reset them."
-    const val aboutWeb = "Web version of KGW Labs Ballistics, for phones without Android. It uses the same solver as the Android app. Garmin watch pressure, the weather forecast and cloud sync are only in the Android app."
+    const val hintBackup = "Import a file exported from the Android app: it replaces the profiles and settings here."
+    const val aboutWeb = "Web version of KGW Labs Ballistics, for phones without Android. It uses the same solver as the Android app. Garmin watch pressure, the weather forecast and maps are only in the Android app."
 
     const val errorNoWeapon = "Add a rifle profile on the Rifle tab."
     fun errorNoAmmo(rifle: String) = "Choose a load for $rifle."

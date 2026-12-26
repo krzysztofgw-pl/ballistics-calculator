@@ -40,6 +40,7 @@ object App {
         applyTheme()
         BulletLibrary.start()
         showTab(tab)
+        Cloud.start()
         registerServiceWorker()
     }
 
@@ -65,6 +66,14 @@ object App {
         }
     }
 
+    private var editorOpen = false
+
+    /** Shows a newer cloud copy: the open tab is drawn again, an open editor is left alone. */
+    fun refresh() {
+        applyTheme()
+        if (!editorOpen) showTab(tab)
+    }
+
     /** Back to the tab that was open before an editor or the settings. */
     fun closeEditor() = showTab(tab)
 
@@ -73,6 +82,7 @@ object App {
 
     private fun open(name: String, back: (() -> Unit)?, render: (HTMLElement) -> Unit) {
         Store.clearListeners()
+        editorOpen = back != null
         leading.clear()
         if (back != null) {
             leading.el("button", "icon-btn glass") {
@@ -133,6 +143,8 @@ object Icons {
     val CAMERA = svg("M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM9 2 7.17 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3.17L15 2H9z")
     val LOCK = svg("M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z")
     val LOCK_OPEN = svg("M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6h1.9c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm0 12H6V10h12v10z")
+    /** Google's "G", in its colours (Android uses the same logo-only button). */
+    val GOOGLE = """<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>"""
     val WARNING = svg("M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z")
 
     /** The app's own rifle silhouette, the same drawing as the Android Rifle tab (traced in image pixels, scaled into 24 units). */

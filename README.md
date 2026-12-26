@@ -227,8 +227,14 @@ It runs the same solver, compiled to JavaScript, and covers profiles, conditions
 screen, including the sights: a diopter (clicks, ISSF score, the true-scale sight picture and ring trials) and
 red dot or holographic reticles, drawn from the same shared code in `core/` as on Android. On an iPhone open the
 link in Safari and tap **Share → Add to Home Screen**: it then opens full screen like an app and works offline.
-Profiles are kept in the browser; **Settings → Import from Android** reads the Android export file (there is no
-export from the web). Garmin pressure, the forecast, maps, scope reticles and cloud sync are Android only for now.
+Profiles are kept in the browser. **Settings → Sync** signs in with Google and syncs rifles, loads and settings
+with the Android app through the same Firestore document, both ways (newer copy wins; the first sign-in on a
+browser merges both sides' rifles and loads, as on Android). The web writes only what it changed over the last
+cloud copy, so Android-only fields survive (`core/SharedData.kt`). It uses Firebase Auth and Firestore over REST
+with a Google sign-in redirect, which also works from the iPhone home screen; it needs the Firebase web app key in
+`web/.../Cloud.kt` and the Pages origin allowed in Firebase Authentication and the OAuth web client.
+**Settings → Import from Android** reads the Android export file. Garmin pressure, the forecast, maps and scope
+reticles are Android only for now.
 
 GitHub Pages has to be enabled once: repository **Settings → Pages → Source: GitHub Actions**.
 

@@ -282,3 +282,8 @@ textarea {
 .advice-note .hint { padding: 8px 0; }
 .list-sub.wrap { white-space: normal; }
 .library .card { margin-bottom: 18px; }
+
+/* The logo-only Google button of the Sync card. */
+.icon-btn.google { width: 48px; height: 48px; background: var(--surface); }
+.icon-btn.google svg { width: 24px; height: 24px; }
+.actions.start .hint { padding: 0 0 0 4px; }
