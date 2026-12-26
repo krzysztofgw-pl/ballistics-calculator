@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import kotlinx.browser.document
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
@@ -40,12 +41,27 @@ object SettingsScreen {
         root.card(S.sectionBackup) {
             el("p", "hint", S.hintBackup)
             el("div", "actions start") {
+                button(S.actionExport, "btn tonal") { export() }
                 button(S.actionImport, "btn tonal") { import() }
             }
         }
         root.card(S.sectionAbout) {
             el("p", "hint", S.aboutWeb)
         }
+    }
+
+    /** The same file as the Android app's Export, so it imports there (or in another browser). */
+    private fun export() {
+        val text = Store.encode(Store.data)
+        val blob = org.w3c.files.Blob(arrayOf(text), org.w3c.files.BlobPropertyBag(type = "application/json"))
+        val url = org.w3c.dom.url.URL.createObjectURL(blob)
+        val a = document.createElement("a") as org.w3c.dom.HTMLAnchorElement
+        a.href = url
+        a.download = "ballistics-${kotlin.js.Date().toISOString().take(10)}.json"
+        document.body!!.appendChild(a)
+        a.click()
+        a.remove()
+        window.setTimeout({ org.w3c.dom.url.URL.revokeObjectURL(url) }, 10_000)
     }
 
     private fun setCorrection(reticleId: String, change: (Correction) -> Correction) = Store.update {

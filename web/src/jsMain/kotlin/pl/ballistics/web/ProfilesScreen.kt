@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import kotlinx.browser.window
 import org.w3c.dom.HTMLElement
 import pl.ballistics.core.Cartridges
@@ -38,8 +39,19 @@ object ProfilesScreen {
             button(S.actionAddRifle, "btn tonal") { editWeapon(WeaponProfile(ammoId = data.ammo.firstOrNull()?.id), isNew = true) }
         }
         root.card(S.sectionLoads) {
+            // The active rifle's load is ticked; a tap on another load that fits the rifle picks it, as on Android.
             data.ammo.forEach { a ->
-                el("div", "list-item") {
+                val picked = active?.ammoId == a.id
+                val fits = active != null && a.fits(active)
+                el("div", if (picked) "list-item active" else if (fits) "list-item" else "list-item off") {
+                    el("span", "list-check") { if (picked) innerHTML = Icons.CHECK }
+                    if (fits && !picked) onclick = { e ->
+                        if ((e.target as? HTMLElement)?.closest("button") == null) {
+                            Store.update { d -> d.copy(weapons = d.weapons.map { if (it.id == active!!.id) it.copy(ammoId = a.id) else it }) }
+                            App.closeEditor()
+                        }
+                        null
+                    }
                     el("div", "list-text") {
                         el("div", "list-title", a.name)
                         el("div", "list-sub", listOf(a.cartridge, "${a.massGr} gr", "${a.dragType} ${if (a.dragType == DragType.CUSTOM) "" else a.bc}").filter { it.isNotBlank() }.joinToString(" · "))

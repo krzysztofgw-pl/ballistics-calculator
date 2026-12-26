@@ -1,5 +1,6 @@
 package pl.ballistics.web
 
+import pl.ballistics.core.*
 import kotlinx.browser.localStorage
 import kotlinx.browser.window
 import pl.ballistics.core.Bullet

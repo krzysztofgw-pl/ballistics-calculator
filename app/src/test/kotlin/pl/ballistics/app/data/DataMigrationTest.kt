@@ -1,5 +1,6 @@
 package pl.ballistics.app.data
 
+import pl.ballistics.core.DataMigration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

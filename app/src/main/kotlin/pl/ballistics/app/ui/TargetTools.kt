@@ -1,5 +1,6 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.app.data.label
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup

@@ -10,9 +10,10 @@ import kotlinx.serialization.json.contentOrNull
  * The part of the data that is synced and backed up, as on Android (Repository.encodeShared): everything but what
  * stays on the device (the conditions with the current target, the saved targets and the rifle picked).
  *
- * The web version does not know every Android field (it is in core so it can be tested). So that a copy written from here never resets them, it is
- * written as a three-way merge: [base] is the last copy read from the cloud or an import file (with every Android
- * field), [baseline] is how this version reads that copy, and [mine] is what it holds now. Only what differs between
+ * The web shares the Android data model ([AppData]), but a page in a browser can be an older version kept in its cache
+ * while the phone already writes a newer field. So that a copy written from the web never resets such a field, it is
+ * written as a three-way merge: [base] is the last copy read from the cloud or an import file (with every field it
+ * had), [baseline] is how this version reads that copy, and [mine] is what it holds now. Only what differs between
  * [baseline] and [mine] is written over [base]; rifles and loads are matched by id, a new one goes as this version
  * writes it, and one deleted here is dropped.
  */
