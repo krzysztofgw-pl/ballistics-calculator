@@ -1,41 +1,107 @@
 package pl.ballistics.app.data
 
 import android.content.Context
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 /**
- * Stores [AppData] as JSON in SharedPreferences, which Android Auto Backup
- * copies to the user's Google account and restores on a new phone.
+ * What stays on this phone only, never backed up or synced: the conditions (weather, the target being set up), the
+ * range-card targets and which rifle is picked. Only rifles, loads and settings are worth a backup (Krzysiek, 2026-12-26).
+ */
+@Serializable
+data class LocalData(
+    val activeWeaponId: String? = null,
+    val conditions: Conditions = Conditions(),
+    val targets: List<SavedTarget> = emptyList(),
+    val activeTargetId: String? = null,
+)
+
+fun AppData.localData() = LocalData(activeWeaponId, conditions, targets, activeTargetId)
+
+/** [this] with what [local] keeps on this phone. */
+fun AppData.withLocal(local: LocalData) = copy(
+    activeWeaponId = local.activeWeaponId?.takeIf { id -> weapons.any { it.id == id } } ?: activeWeaponId ?: weapons.firstOrNull()?.id,
+    conditions = local.conditions,
+    targets = local.targets,
+    activeTargetId = local.activeTargetId?.takeIf { id -> local.targets.any { it.id == id } },
+)
+
+/** The part that is backed up and synced: everything but [LocalData]; equal when nothing worth a backup changed. */
+fun AppData.shared() = copy(activeWeaponId = null, conditions = Conditions(), targets = emptyList(), activeTargetId = null, modifiedAt = 0)
+
+/**
+ * Stores [AppData] as JSON in SharedPreferences. Rifles, loads and settings go to `profile`, which Android Auto Backup
+ * copies to the user's Google account and restores on a new phone; [LocalData] goes to `session`, which it leaves out.
  */
 class Repository(context: Context) {
     private val prefs = context.getSharedPreferences("profile", Context.MODE_PRIVATE)
+    private val session = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+    private var savedShared: String? = null
+    private var savedLocal: String? = null
 
-    fun load(): AppData =
-        prefs.getString(KEY_DATA, null)?.let { decode(it) }
+    fun load(): AppData {
+        val profile = prefs.getString(KEY_DATA, null)?.let { decode(it) }
             ?: prefs.getString(KEY_LEGACY, null)?.let { migrateLegacy(it) }
             ?: AppData.sample()
+        // Until the first save after the split, the conditions and targets are still in the profile.
+        val local = session.getString(KEY_DATA, null)?.let { decodeLocal(it) } ?: profile.localData()
+        return profile.withLocal(local)
+    }
 
+    /** Writes only the part that changed, so moving the wind or the distance never touches the backed-up file. */
     fun save(data: AppData) {
-        prefs.edit().putString(KEY_DATA, encode(data)).remove(KEY_LEGACY).apply()
+        val shared = encodeShared(data)
+        if (shared != savedShared) {
+            prefs.edit().putString(KEY_DATA, shared).remove(KEY_LEGACY).apply()
+            savedShared = shared
+        }
+        val local = compact.encodeToString(LocalData.serializer(), data.localData())
+        if (local != savedLocal) {
+            session.edit().putString(KEY_DATA, local).apply()
+            savedLocal = local
+        }
     }
 
     companion object {
         private const val KEY_DATA = "data"
         private const val KEY_LEGACY = "inputs"
 
-        private val json = Json {
+        /** The keys of [LocalData], left out of the backed-up and synced copy. */
+        private val LOCAL_KEYS = setOf("activeWeaponId", "conditions", "targets", "activeTargetId")
+
+        private val compact = Json {
             ignoreUnknownKeys = true
             // An enum value this version doesn't know (from a newer app) reads as the field's default instead of failing the whole copy.
             coerceInputValues = true
             encodeDefaults = true
-            prettyPrint = true
         }
 
+        /** The same, indented: export files are meant to be readable. */
+        private val json = Json(compact) { prettyPrint = true }
+
+        /** Everything, for an export file. */
         fun encode(data: AppData): String = json.encodeToString(AppData.serializer(), data)
+
+        /** Rifles, loads and settings only, for this phone's backed-up file and the cloud. */
+        fun encodeShared(data: AppData): String {
+            val full = compact.encodeToJsonElement(AppData.serializer(), data) as JsonObject
+            return compact.encodeToString(JsonElement.serializer(), JsonObject(full - LOCAL_KEYS))
+        }
+
+        /** The copy still holds conditions or targets, as saved before they stayed on the phone. */
+        fun hasLocalPart(text: String): Boolean =
+            runCatching { (compact.parseToJsonElement(text) as JsonObject).keys.any { it in LOCAL_KEYS } }.getOrDefault(false)
+
+        private fun decodeLocal(text: String): LocalData? = runCatching {
+            val o = compact.parseToJsonElement(text) as JsonObject
+            val migrated = (o["conditions"] as? JsonObject)?.let { JsonObject(o + ("conditions" to DataMigration.conditions(it))) } ?: o
+            compact.decodeFromJsonElement(LocalData.serializer(), migrated)
+        }.getOrNull()
 
         /** Reads data from this phone, the cloud or an export file, older formats included; null when it can't be read. */
         fun decode(text: String): AppData? = runCatching {

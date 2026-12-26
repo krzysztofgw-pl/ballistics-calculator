@@ -30,8 +30,9 @@ sealed interface SyncState {
 }
 
 /**
- * Keeps all profiles in one Firestore document per user (users/{uid}) holding
- * the same JSON as the export file. Whole-document last-write-wins by
+ * Keeps the rifles, loads and settings in one Firestore document per user (users/{uid}),
+ * the export file's JSON without what stays on the phone ([LocalData]: conditions, targets,
+ * the rifle picked). Whole-document last-write-wins by
  * [AppData.modifiedAt] is enough for one person with a few phones; Firestore
  * queues writes while offline.
  *
@@ -96,9 +97,11 @@ class CloudSync(private val context: Context, private val onRemote: (remote: App
             }
             if (remote == null) {
                 // Upload only when the server says there is no copy yet, never on a cache miss.
-                if (fromServer) pendingFirstPush?.invoke()
+                if (fromServer) pendingPush?.invoke()
             } else {
                 onRemote(remote, first && fromServer)
+                // A copy saved before the conditions and targets stayed on the phone still holds them: replace it once.
+                if (fromServer && text != null && Repository.hasLocalPart(text)) pendingPush?.invoke()
             }
             if (fromServer && first) {
                 first = false
@@ -107,8 +110,8 @@ class CloudSync(private val context: Context, private val onRemote: (remote: App
         }
     }
 
-    /** Called when the signed-in user has no cloud copy yet, so the local data gets uploaded. */
-    var pendingFirstPush: (() -> Unit)? = null
+    /** Uploads this phone's data: when the signed-in user has no cloud copy yet, or it is in the old format. */
+    var pendingPush: (() -> Unit)? = null
 
     /** Stops all Firestore traffic while [pause] is true; resuming listens again, and the newer copy wins as usual. */
     fun setPaused(pause: Boolean) {
@@ -129,7 +132,7 @@ class CloudSync(private val context: Context, private val onRemote: (remote: App
         val uid = if (available) auth.currentUser?.uid else null
         uid ?: return
         db.collection(USERS).document(uid).set(
-            mapOf(FIELD_DATA to Repository.encode(data), FIELD_MODIFIED to data.modifiedAt),
+            mapOf(FIELD_DATA to Repository.encodeShared(data), FIELD_MODIFIED to data.modifiedAt),
             SetOptions.merge(),
         )
     }
