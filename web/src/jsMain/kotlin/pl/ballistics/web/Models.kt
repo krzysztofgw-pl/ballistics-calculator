@@ -304,6 +304,37 @@ data class AppData(
 
     fun ammoFor(weapon: WeaponProfile): AmmoProfile? = ammo.find { it.id == weapon.ammoId }
 
+    /** This copy's rifles, loads and settings with [device]'s conditions, targets and rifle picked (not synced). */
+    fun withLocal(device: AppData): AppData = copy(
+        conditions = device.conditions,
+        targets = device.targets,
+        activeTargetId = device.activeTargetId,
+        activeWeaponId = device.activeWeaponId?.takeIf { id -> weapons.any { it.id == id } } ?: weapons.firstOrNull()?.id,
+    )
+
+    /**
+     * The first cloud copy after signing in on this device, as on Android (Models.mergedWithCloud): rifles and loads
+     * from both sides are kept (the cloud's wins for the same id), the untouched sample is dropped, the cloud's
+     * settings are taken; null when the cloud copy already has everything (then it is taken as it is).
+     */
+    fun mergedWithCloud(cloud: AppData): AppData? {
+        fun <T> union(remote: List<T>, local: List<T>, id: (T) -> String, isSample: (T) -> Boolean): List<T> {
+            val ids = remote.map(id).toSet()
+            return remote + local.filter { id(it) !in ids && !isSample(it) }
+        }
+        val sample = sample()
+        val sampleWeapon = sample.weapons.single().copy(id = "", ammoId = null)
+        val sampleAmmo = sample.ammo.single().copy(id = "")
+        val weapons = union(cloud.weapons, this.weapons, { it.id }, { it.copy(id = "", ammoId = null) == sampleWeapon })
+        val ammo = union(cloud.ammo, this.ammo, { it.id }, { it.copy(id = "") == sampleAmmo })
+        if (weapons == cloud.weapons && ammo == cloud.ammo) return null
+        val ammoIds = ammo.map { it.id }.toSet()
+        return cloud.copy(
+            weapons = weapons.map { if (it.ammoId != null && it.ammoId !in ammoIds) it.copy(ammoId = null) else it },
+            ammo = ammo,
+        )
+    }
+
     companion object {
         /** Same as on Android; see DataMigration.kt. */
         const val CURRENT_VERSION = 2

@@ -36,6 +36,7 @@ object SettingsScreen {
                 select(S.labelWindageCorrection, dialOrHold, now.dialWindage) { v -> setCorrection(key) { it.copy(dialWindage = v) } }
             }
         }
+        syncCard(root)
         root.card(S.sectionBackup) {
             el("p", "hint", S.hintBackup)
             el("div", "actions start") {
@@ -51,6 +52,42 @@ object SettingsScreen {
         it.copy(ui = it.ui.copy(corrections = it.ui.corrections + (reticleId to change(it.ui.correction(reticleId)))))
     }
 
+    /** Sign-in and sync: a logo-only Google button, as on Android; signed in, a tap on it offers to sign out. */
+    private fun syncCard(root: HTMLElement) {
+        val card = root.card(S.sectionSync) {}
+        fun draw() {
+            card.clear()
+            when (val s = Cloud.state) {
+                Cloud.State.Unavailable -> card.el("p", "hint", S.syncNotConfigured)
+                Cloud.State.SignedOut -> {
+                    card.el("p", "hint", S.hintSync)
+                    card.el("div", "actions start") { googleButton(S.actionSignInGoogle, null) { Cloud.signIn() } }
+                }
+                is Cloud.State.SignedIn -> {
+                    card.el("p", "hint", S.hintSync)
+                    card.el("div", "actions start") {
+                        googleButton(S.actionSignOut, S.syncSignedIn) {
+                            if (window.confirm(S.confirmSignOut(s.email.orEmpty()))) Cloud.signOut()
+                        }
+                    }
+                    s.error?.let { card.el("p", "error", it) }
+                }
+            }
+        }
+        draw()
+        Cloud.onStateChange = ::draw
+    }
+
+    private fun HTMLElement.googleButton(label: String, caption: String?, onClick: () -> Unit) {
+        el("button", "icon-btn google glass") {
+            setAttribute("type", "button")
+            setAttribute("aria-label", label)
+            innerHTML = Icons.GOOGLE
+            onclick = { onClick(); null }
+        }
+        if (caption != null) el("span", "hint", caption)
+    }
+
     /** Opened from the home screen icon rather than in a Safari tab. */
     private fun isStandalone(): Boolean =
         window.matchMedia("(display-mode: standalone)").matches || window.navigator.asDynamic().standalone == true
@@ -63,11 +100,12 @@ object SettingsScreen {
             input.files?.get(0)?.let { file ->
                 val reader = FileReader()
                 reader.onload = {
-                    val data = Store.decode(reader.result as String)
+                    val text = reader.result as String
+                    val data = Store.decode(text)
                     if (data == null) {
                         toast(S.errorImport)
                     } else if (window.confirm(S.confirmImport)) {
-                        Store.replace(data)
+                        Store.replace(data, Store.parseObject(text))
                         App.applyTheme()
                         toast(S.imported(data.weapons.size, data.ammo.size))
                         App.closeEditor()
