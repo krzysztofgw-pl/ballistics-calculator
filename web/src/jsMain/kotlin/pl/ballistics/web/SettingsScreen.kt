@@ -37,6 +37,21 @@ object SettingsScreen {
                 select(S.labelWindageCorrection, dialOrHold, now.dialWindage) { v -> setCorrection(key) { it.copy(dialWindage = v) } }
             }
         }
+        root.card(S.sectionCharts) {
+            val kinds = el("div")
+            fun list() {
+                kinds.clear()
+                val now = Store.data.ui
+                if (now.showCharts) ChartKind.entries.forEach { k ->
+                    kinds.switch(S.chartKind(k), k !in now.hiddenCharts) { v ->
+                        Store.update { it.copy(ui = it.ui.copy(hiddenCharts = if (v) it.ui.hiddenCharts - k else it.ui.hiddenCharts + k)) }
+                    }
+                }
+            }
+            switch(S.labelShowCharts, ui.showCharts) { v -> Store.update { it.copy(ui = it.ui.copy(showCharts = v)) }; list() }
+            appendChild(kinds)
+            list()
+        }
         syncCard(root)
         root.card(S.sectionBackup) {
             el("p", "hint", S.hintBackup)
