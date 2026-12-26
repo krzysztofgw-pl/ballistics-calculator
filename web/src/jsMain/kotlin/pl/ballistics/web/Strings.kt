@@ -20,7 +20,6 @@ object S {
     const val actionEdit = "Edit"
     const val actionAddRifle = "Add rifle"
     const val actionAddLoad = "Add load"
-    const val actionExport = "Export"
     const val actionImport = "Import"
     const val actionMyLocation = "Use my location"
     fun actionUseAngle(deg: String) = "Use $deg°"
@@ -46,7 +45,7 @@ object S {
     const val sectionInstall = "Install on the home screen"
     const val sectionAppearance = "Appearance"
     const val sectionCorrections = "Dial or hold"
-    const val sectionBackup = "Backup and transfer"
+    const val sectionBackup = "Import from Android"
     const val sectionAbout = "About"
 
     const val labelName = "Name"
@@ -132,7 +131,7 @@ object S {
     const val optionDial = "Dial"
     const val optionHold = "Hold"
     const val hintInstall = "In Safari tap Share, then Add to Home Screen. The app then opens full screen and works offline."
-    const val hintBackup = "Profiles are stored in this browser only. The file is the same as the Android app's export, so profiles move both ways."
+    const val hintBackup = "Profiles are stored in this browser only. Import a file exported from the Android app. There is no export here: this version does not know all the Android settings, so a file from it would reset them."
     const val aboutWeb = "Web version of KGW Labs Ballistics, for phones without Android. It uses the same solver as the Android app. Garmin watch pressure, the weather forecast and cloud sync are only in the Android app."
 
     const val errorNoWeapon = "Add a rifle profile on the Rifle tab."
