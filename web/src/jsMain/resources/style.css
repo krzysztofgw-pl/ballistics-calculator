@@ -326,8 +326,8 @@ textarea {
 .map-frame { position: relative; height: 56vh; min-height: 280px; margin: 0 0 14px; border-radius: 18px; overflow: hidden; background: #1a1b20; }
 .map-box { position: absolute !important; inset: 0; } /* MapLibre's own CSS makes the map relative. */
 .map-overlay { position: absolute; inset: 0; pointer-events: none; }
-.map-gps { position: absolute; right: 12px; bottom: 34px; }
-.map-credit { position: absolute; right: 70px; bottom: 40px; font-size: 11px; color: #fff; background: rgba(0,0,0,0.45); border-radius: 4px; padding: 1px 5px; text-decoration: none; }
+.map-gps { position: absolute; right: 12px; bottom: 12px; }
+.map-credit { position: absolute; right: 70px; bottom: 12px; font-size: 11px; color: #fff; background: rgba(0,0,0,0.45); border-radius: 4px; padding: 1px 5px; text-decoration: none; }
 .map-pills { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; padding: 12px 16px 12px 0; }
 .map-pill { display: flex; flex-direction: column; align-items: center; min-width: 88px; padding: 6px 12px; border-radius: 14px; background: var(--fill); }
 .map-pill-label { font-size: 12px; color: var(--muted); }
@@ -350,3 +350,9 @@ textarea {
 .list-item.region { cursor: default; flex-wrap: wrap; }
 .pack-link { color: var(--tint); text-decoration: none; font-size: 15px; padding: 6px 10px; border-radius: 12px; background: var(--fill); white-space: nowrap; }
 .pack-link.have { color: var(--muted); }
+
+/* The wind bracket through a diopter: eyes in a row under the tunnel show or hide each black. */
+.bracket-eyes { display: flex; justify-content: center; gap: 16px; padding: 4px 0; }
+.icon-btn.eye { width: 40px; height: 40px; padding: 0; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+.icon-btn.eye svg { width: 24px; height: 24px; }
+.icon-btn.eye.off { opacity: 0.45; }

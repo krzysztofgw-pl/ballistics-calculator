@@ -304,6 +304,10 @@ object S {
     const val mapAttributionEox = "© EOX::Maps"
     const val mapFailed = "The map could not load. Check the internet connection."
 
+    const val bracketShowBlack = "Black centred"
+    const val bracketShowLight = "Light wind"
+    const val bracketShowStrong = "Strong wind"
+
     // Offline map packs, imported from files (OfflineMaps.kt).
     const val titleOfflineMaps = "Offline maps"
     const val hintOfflineMaps = "For the range without signal: tap a region's pack below to download it (it is saved to " +
