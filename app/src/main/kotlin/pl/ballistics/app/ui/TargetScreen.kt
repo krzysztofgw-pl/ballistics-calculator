@@ -428,9 +428,10 @@ fun TargetScreen(
                     stringResource(if (l.leadM >= 0) R.string.right else R.string.left), abs(l.leadM).fmt(2),
                 )
             }
-            // A diopter turned by hand: what the clicks should be, so the shooter can go back to them.
-            val orDial = if (diopter && (manualUp != null || manualRight != null) ||
-                !sight.collimator && !correction.dialElevation && !correction.dialWindage && manualUp == null && manualRight == null) {
+            // Holding with a scope: what to dial instead. A diopter turned by hand gets no such line, its turret reset
+            // button goes back to the calculated clicks (Krzysiek).
+            val orDial = if (!diopter && !sight.collimator && !correction.dialElevation && !correction.dialWindage &&
+                manualUp == null && manualRight == null) {
                 stringResource(R.string.or_dial, up, upDial.dialFmt(elevationTurret.click), right, rightDial.dialFmt(windageTurret.click), turret.label)
             } else null
             Advice(elevation, windage, moving, orDial, abs(h.x) > reticle.extent || abs(h.y) > reticle.extent * (if (holoWindow) HOLO_WINDOW_ASPECT else 1.0))
