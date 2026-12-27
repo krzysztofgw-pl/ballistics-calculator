@@ -40,16 +40,12 @@ object ConditionsScreen {
                     numberField(S.labelAzimuth, c.azimuthDeg, "°") { v -> Store.updateConditions { it.copy(azimuthDeg = v) } }
                 }
                 button(S.actionMyLocation, "btn tonal") {
-                    val geo = window.navigator.asDynamic().geolocation
-                    if (geo == null) {
-                        toast(S.errorNoLocation)
-                    } else {
-                        geo.getCurrentPosition({ pos: dynamic ->
-                            val lat = fmt(pos.coords.latitude as Double, 2)
-                            latitude.value = lat
-                            Store.updateConditions { it.copy(latitudeDeg = lat) }
-                        }, { _: dynamic -> toast(S.errorNoLocation) })
-                    }
+                    Position.locate(highAccuracy = false, onFix = { lat, _, fromMap ->
+                        if (fromMap) toast(S.locationFromMap)
+                        val text = fmt(lat, 2)
+                        latitude.value = text
+                        Store.updateConditions { it.copy(latitudeDeg = text) }
+                    }, onFail = ::toast)
                 }
             }
         }

@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import pl.ballistics.app.data.LocalState
 import pl.ballistics.app.data.Nmea
 import pl.ballistics.app.data.Stealth
 import kotlinx.coroutines.withTimeoutOrNull
@@ -95,6 +96,30 @@ object DeviceSensors {
             if (fix != null) return fix
         }
         return if (satellitesOnly) runCatching { lm.getLastKnownLocation(LocationManager.GPS_PROVIDER) }.getOrNull() else lastKnown(context)
+    }
+
+    /**
+     * The phone's position as [location] finds it or, without one (no permission, location off, stealth
+     * mode without GPS, no fix), where the shooter was last put on the target map. A map point has the
+     * provider [MAP_PROVIDER] and no altitude.
+     */
+    suspend fun position(context: Context): Location? = location(context) ?: mapShooter(context)
+
+    /** [lastKnown], or else the shooter's point on the target map. */
+    fun lastKnownOrMap(context: Context): Location? =
+        lastKnown(context) ?: mapShooter(context)
+
+    /** Provider name of a position taken from the target map instead of the phone. */
+    const val MAP_PROVIDER = "map"
+
+    val Location.fromMap: Boolean get() = provider == MAP_PROVIDER
+
+    private fun mapShooter(context: Context): Location? = LocalState(context).mapShooter?.let { p ->
+        Location(MAP_PROVIDER).apply {
+            latitude = p.latitude
+            longitude = p.longitude
+            time = System.currentTimeMillis()
+        }
     }
 
     /**

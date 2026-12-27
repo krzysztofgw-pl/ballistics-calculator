@@ -178,6 +178,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val reading = ConditionsRefresh.read(app, ui) {
                 Toast.makeText(app, app.getString(R.string.watch_pressure_confirm), Toast.LENGTH_SHORT).show()
             }
+            if (reading.fromMap) Toast.makeText(app, app.getString(R.string.location_from_map), Toast.LENGTH_SHORT).show()
             val before = _data.value.conditions
             var filled = emptySet<ConditionsRefresh.Item>()
             updateConditions { c ->

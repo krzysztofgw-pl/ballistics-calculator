@@ -446,7 +446,7 @@ private fun WatchCompassTest(onResult: (String) -> Unit) {
             onResult(
                 when (val r = WatchCompass.read(context)) {
                     is WatchCompass.Reading.Heading -> {
-                        val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                        val declination = DeviceSensors.lastKnownOrMap(context)?.let { DeviceSensors.declinationDeg(it) }
                         context.getString(
                             R.string.watch_compass_test,
                             r.degrees.roundToInt().toString(),

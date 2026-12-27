@@ -252,7 +252,8 @@
     <string name="compass_magnetic">Heading: %1$s° magnetic</string>
     <string name="compass_unavailable">This phone has no compass sensor.</string>
     <string name="location_accuracy">±%1$d m</string>
-    <string name="location_unavailable">No location: allow location access and turn on location services, or type the latitude.</string>
+    <string name="location_unavailable">No location: allow location access and turn on location services, or put the shooter on the map.</string>
+    <string name="location_from_map">No location: using the shooter\'s point on the map</string>
     <string name="hemisphere_north">N</string>
     <string name="hemisphere_south">S</string>
 
