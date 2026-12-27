@@ -483,9 +483,9 @@ internal fun DiopterBracketView(
         Modifier.fillMaxWidth(),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
-      androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+      run {
         // The whole front tunnel across the width (Krzysiek), labels above it.
-        Canvas(Modifier.weight(1f).aspectRatio(0.92f)) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(0.92f)) {
             val half = size.width / 2
             val top = size.height - size.width
             val view = Offset(half, top + half)
@@ -542,12 +542,12 @@ internal fun DiopterBracketView(
                 drawText(layout, topLeft = Offset(left, top - layout.size.height - 2.dp.toPx()))
             }
         }
-        androidx.compose.foundation.layout.Column(Modifier.padding(start = 4.dp)) {
-            // At least one preview stays on.
-            PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
-            if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
-            if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
-        }
+      }
+      // The eyes in a row under the tunnel (Krzysiek's pick); at least one preview stays on.
+      androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+          PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
+          if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
+          if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
       }
         if (spreadText != null) SpreadPill(spreadText)
     }
