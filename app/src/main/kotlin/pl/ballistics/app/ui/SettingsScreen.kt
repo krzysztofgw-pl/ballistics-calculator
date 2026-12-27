@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -391,8 +390,14 @@ fun SettingsScreen(
                     }
                 }
                 // A voluntary tip that unlocks nothing, in every build.
-                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(TIP_URL) }, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Filled.Favorite, null, Modifier.size(ButtonDefaults.IconSize))
+                // Ko-fi's own blue and cup symbol, so it reads as their button in light and dark themes alike.
+                FilledTonalButton(
+                    shapes = ButtonDefaults.shapes(),
+                    onClick = { context.openUrl(TIP_URL) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.filledTonalButtonColors(containerColor = KOFI_BLUE, contentColor = KOFI_INK),
+                ) {
+                    Icon(ImageVector.vectorResource(R.drawable.ic_kofi), null, Modifier.size(width = 25.dp, height = 20.dp), tint = Color.Unspecified)
                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                     Text(stringResource(R.string.action_support_kofi))
                 }
@@ -440,6 +445,8 @@ private val CHIP_WIDTH = 80.dp
 private val SOURCE_BUTTON_WIDTH = 112.dp
 
 private const val TIP_URL = "https://ko-fi.com/kgwlabs"
+private val KOFI_BLUE = Color(0xFF72A4F2)
+private val KOFI_INK = Color(0xFF202020)
 
 private const val PRIVACY_POLICY_URL = "https://krzysztofgw-pl.github.io/ballistics-calculator/privacy.html"
 
