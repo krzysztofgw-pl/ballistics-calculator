@@ -366,16 +366,18 @@ object TargetScreen {
     /** Redraws the tab after a turret was turned by hand. */
     private fun redraw() = App.closeEditor()
 
-    /** The ISSF decimal score with the black centred, and how far off the centre the shot is, in rings, each way (as on Android). */
+    /** The ISSF decimal score (X for an inner ten) with the black centred, and how far off the centre the shot is, in mm, each way (as on Android). */
     private fun shotText(face: IssfTarget, shot: FaceShot, bulletMm: Double): String {
-        val up = shot.upMm / face.stepMm
-        val right = shot.rightMm / face.stepMm
+        val up = shot.upMm
+        val right = shot.rightMm
+        fun mm(v: Double) = fmt(v, if (v >= 9.95) 0 else 1)
         val parts = listOfNotNull(
-            if (abs(up) >= 0.05) (if (up > 0) S.ringsHigh(fmt(abs(up), 1)) else S.ringsLow(fmt(abs(up), 1))) else null,
-            if (abs(right) >= 0.05) (if (right > 0) S.ringsRight(fmt(abs(right), 1)) else S.ringsLeft(fmt(abs(right), 1))) else null,
+            if (abs(up) >= 0.05) (if (up > 0) S.shotMmHigh(mm(abs(up))) else S.shotMmLow(mm(abs(up)))) else null,
+            if (abs(right) >= 0.05) (if (right > 0) S.shotMmRight(mm(abs(right))) else S.shotMmLeft(mm(abs(right)))) else null,
         )
-        val scoreText = fmt(face.decimalScore(shot.offMm, bulletMm), 1)
-        return S.diopterShot(scoreText, parts.ifEmpty { listOf(S.ringsCentre) }.joinToString(", "))
+        val decimal = fmt(face.decimalScore(shot.offMm, bulletMm), 1)
+        val scoreText = if (face.innerTen(shot.offMm, bulletMm)) "$decimal X" else decimal
+        return S.diopterShot(scoreText, parts.ifEmpty { listOf(S.shotCentre) }.joinToString(", "))
     }
 
     /** One axis of a diopter: the clicks set, with − and + to turn the drum by hand. */

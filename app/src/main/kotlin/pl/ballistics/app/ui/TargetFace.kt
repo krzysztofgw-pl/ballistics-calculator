@@ -162,24 +162,28 @@ internal fun DiopterClickText(face: IssfTarget, clickRad: Double) {
     )
 }
 
-/** The shot's ISSF decimal score and how far it is off the centre, in rings, each way. */
+/** The shot's ISSF decimal score (X for an inner ten) and how far it is off the centre, in mm, each way. */
 @Composable
 internal fun DiopterShotText(face: IssfTarget, shot: FaceShot, bulletMm: Double) {
-    val up = shot.upMm / face.stepMm
-    val right = shot.rightMm / face.stepMm
+    val up = shot.upMm
+    val right = shot.rightMm
     val parts = listOfNotNull(
-        if (abs(up) >= 0.05) androidx.compose.ui.res.stringResource(if (up > 0) R.string.rings_high else R.string.rings_low, one(abs(up), 1)) else null,
-        if (abs(right) >= 0.05) androidx.compose.ui.res.stringResource(if (right > 0) R.string.rings_right else R.string.rings_left, one(abs(right), 1)) else null,
+        if (abs(up) >= 0.05) androidx.compose.ui.res.stringResource(if (up > 0) R.string.shot_mm_high else R.string.shot_mm_low, offMm(abs(up))) else null,
+        if (abs(right) >= 0.05) androidx.compose.ui.res.stringResource(if (right > 0) R.string.shot_mm_right else R.string.shot_mm_left, offMm(abs(right))) else null,
     )
-    val scoreText = one(face.decimalScore(shot.offMm, bulletMm), 1)
+    val decimal = one(face.decimalScore(shot.offMm, bulletMm), 1)
+    val scoreText = if (face.innerTen(shot.offMm, bulletMm)) "$decimal X" else decimal
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(
             R.string.diopter_shot, scoreText,
-            parts.ifEmpty { listOf(androidx.compose.ui.res.stringResource(R.string.rings_centre)) }.joinToString(", "),
+            parts.ifEmpty { listOf(androidx.compose.ui.res.stringResource(R.string.shot_centre)) }.joinToString(", "),
         ),
         style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
     )
 }
+
+/** An offset on the face: whole mm from 10 mm on, tenths below (a 10 m ring is only 2.5 mm wide). */
+private fun offMm(mm: Double) = one(mm, if (mm >= 9.95) 0 else 1)
 
 private fun one(v: Double, decimals: Int) = "%.${decimals}f".format(v)
 
