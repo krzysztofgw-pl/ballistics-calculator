@@ -55,13 +55,22 @@ object MapScreen {
         return base + "glyphs/{fontstack}/{range}.pbf"
     }
 
-    private fun style(layer: MapLayer): dynamic = when (layer) {
-        MapLayer.PHOTO -> JSON.parse(MapStyles.imagery(hybrid = false, glyphs = glyphs()))
-        MapLayer.HYBRID -> JSON.parse(MapStyles.imagery(hybrid = true, glyphs = glyphs()))
-        MapLayer.MAP -> MapStyles.MAP_STYLE_URL
+    /** The imported offline packs (OfflineMaps.kt), read when the map opens. */
+    private var packs: List<OfflineMaps.Pack> = emptyList()
+
+    /** Core's styles, as on Android: online sources where there is a network, the imported packs where they cover. */
+    private fun style(layer: MapLayer): dynamic {
+        val online = window.navigator.onLine
+        val photo = packs.sources(OfflineMaps.Layer.PHOTO)
+        val map = packs.sources(OfflineMaps.Layer.MAP)
+        return when (layer) {
+            MapLayer.PHOTO -> JSON.parse(MapStyles.imagery(hybrid = false, online, photo, map, glyphs()))
+            MapLayer.HYBRID -> JSON.parse(MapStyles.imagery(hybrid = true, online, photo, map, glyphs()))
+            MapLayer.MAP -> if (!online && map.isNotEmpty()) JSON.parse(MapStyles.offlineMap(map, glyphs())) else MapStyles.MAP_STYLE_URL
+        }
     }
 
-    fun open() = App.openEditor(S.titleMap) { root ->
+    fun open(): Unit = App.openEditor(S.titleMap) { root ->
         var shooter = stored(SHOOTER_KEY)
         var target = stored(TARGET_KEY)
         var shooterFromGps = false
@@ -85,6 +94,9 @@ object MapScreen {
             setAttribute("rel", "noopener")
         }
         val panel = root.card {}
+        root.el("div", "actions start") {
+            button(S.titleOfflineMaps, "btn tonal compact") { OfflineMaps.open { open() } }
+        }
         val modeRow = panel.el("div")
         val pills = panel.el("div", "map-pills")
         val actions = root.el("div", "actions")
@@ -251,7 +263,7 @@ object MapScreen {
 
         drawLayers()
         drawPanel()
-        load({ lib ->
+        fun create(lib: dynamic) {
             val start = target ?: shooter
             val options: dynamic = js("({})")
             options.container = mapBox
@@ -270,6 +282,8 @@ object MapScreen {
             map.on("move") { drawOverlay() }
             map.on("resize") { drawOverlay() }
             map.on("load") { drawOverlay(); closeCredits() }
+            // Also while tiles still load (offline, "load" waits for every online source to fail).
+            map.on("render") { drawOverlay() }
             map.on("styledata") { closeCredits() }
             map.on("click") { e: dynamic ->
                 val p = GeoPoint(e.lngLat.lat as Double, e.lngLat.lng as Double)
@@ -278,6 +292,12 @@ object MapScreen {
             // No point kept from before: start from the browser's location.
             if (shooter == null) locate(move = true)
             heights()
+        }
+        load({ lib ->
+            OfflineMaps.list { list ->
+                packs = list
+                OfflineMaps.register(lib, list) { create(lib) }
+            }
         }, { mapBox.el("p", "error", S.mapFailed) })
     }
 }

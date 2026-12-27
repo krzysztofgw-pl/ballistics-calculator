@@ -173,7 +173,16 @@ jobs:
         run: ./gradlew :web:jsBrowserDistribution
       - name: Stamp the offline cache with the build
         # A new cache name makes phones drop the old copy once the new build is fetched.
-        run: sed -i "s/ballistics-v1/ballistics-${{ github.run_number }}/" web/build/dist/js/productionExecutable/sw.js
+        run: sed -i -E "s/ballistics-v[0-9]+/ballistics-${{ github.run_number }}/" web/build/dist/js/productionExecutable/sw.js
+      - name: List the offline map regions
+        # The release "maps" index, beside the app: the web's Offline maps page links each region's packs from it
+        # (a browser may not read release files itself).
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download maps --repo "$GITHUB_REPOSITORY" --pattern index.json \
+            --output web/build/dist/js/productionExecutable/map-regions.json \
+            || echo '{"regions":[]}' > web/build/dist/js/productionExecutable/map-regions.json
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web/build/dist/js/productionExecutable

@@ -241,7 +241,12 @@ code with Android through `core/`. It covers:
   dragged across a chart reads it; holding still on a reading by distance sets that distance.
 - The **map** (Conditions → Shot → Map): the shooter at the browser's location or put down by hand, a tap puts the
   target, and Use fills azimuth, distance and the shot angle (from Open-Meteo's ground heights). Photo, Hybrid and
-  Map layers as on Android, through MapLibre GL JS; online only, the offline region packs stay on Android.
+  Map layers as on Android, through MapLibre GL JS.
+- **Offline maps** (Map → Offline maps): the same region packs as Android's (`maps` release). A browser may not
+  download release files itself, so each region's pack is a link: Safari saves the file, Import packs keeps it in
+  the site's storage (IndexedDB; a Home Screen web app keeps it for good), and PMTiles reads it in place. With no
+  network the map uses the imported photo and map packs. The region list (`map-regions.json`) is the release's
+  index, copied beside the app when the site is built. Terrain packs are not used on the web.
 - **Sync** (Settings): Google sign-in syncs rifles, loads and settings with the Android app through the same
   Firestore document, both ways. The newer copy wins; the first sign-in on a browser merges both sides' rifles
   and loads, as on Android. Conditions and targets stay on the device. Sign-in is a Google redirect (it works from
@@ -250,7 +255,7 @@ code with Android through `core/`. It covers:
   a field a newer app wrote.
 - **Export and import** (Settings): the same file as the Android app's, both ways.
 
-Garmin pressure, the compass and offline maps are Android only for now.
+Garmin pressure and the compass are Android only for now.
 Sync needs the Pages origin allowed in Firebase Authentication (authorized domains) and in the OAuth web client
 (JavaScript origin and redirect URI).
 
