@@ -162,7 +162,7 @@ internal fun DiopterClickText(face: IssfTarget, clickRad: Double) {
     )
 }
 
-/** The shot's ISSF decimal score (X for an inner ten) and how far it is off the centre, in mm, each way. */
+/** The shot's ISSF decimal score (no X: the tenths already rank it) and how far it is off the centre, in mm, each way. */
 @Composable
 internal fun DiopterShotText(face: IssfTarget, shot: FaceShot, bulletMm: Double) {
     val up = shot.upMm
@@ -171,8 +171,7 @@ internal fun DiopterShotText(face: IssfTarget, shot: FaceShot, bulletMm: Double)
         if (abs(up) >= 0.05) androidx.compose.ui.res.stringResource(if (up > 0) R.string.shot_mm_high else R.string.shot_mm_low, offMm(abs(up))) else null,
         if (abs(right) >= 0.05) androidx.compose.ui.res.stringResource(if (right > 0) R.string.shot_mm_right else R.string.shot_mm_left, offMm(abs(right))) else null,
     )
-    val decimal = one(face.decimalScore(shot.offMm, bulletMm), 1)
-    val scoreText = if (face.innerTen(shot.offMm, bulletMm)) "$decimal X" else decimal
+    val scoreText = one(face.decimalScore(shot.offMm, bulletMm), 1)
     androidx.compose.material3.Text(
         androidx.compose.ui.res.stringResource(
             R.string.diopter_shot, scoreText,
