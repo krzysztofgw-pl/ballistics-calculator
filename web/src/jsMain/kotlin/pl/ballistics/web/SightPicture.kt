@@ -90,7 +90,7 @@ object SightPicture {
      * The whole target (screen, card and black) is drawn that far off centre in the ring, which is where to hold it;
      * with [inPeep] the ring stays on the black and the whole front sight sits that far off centre in the rear aperture.
      */
-    fun diopter(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, shot: FaceShot?, inPeep: Boolean) =
+    fun diopter(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, shot: FaceShot?, inPeep: Boolean, flag: WindFlag? = null) =
         canvas(parent, 1.0) { w, h ->
             val k = light // The light theme's colours in the dark theme too (Krzysiek).
             val radius = min(w, h) / 2
@@ -170,6 +170,14 @@ object SightPicture {
             fillStyle = soft
             circle(vx, vy, lensR + blur)
             fill()
+            // The flag at 9 o'clock, close beside the tunnel with a steady gap to it, its figures included (Android).
+            if (flag != null) {
+                save()
+                circle(vx, vy, lensR)
+                clip()
+                windFlag(flag, vx - g.tunnelWallRad * px - 12 - flagReach(flag), vy - 38, k)
+                restore()
+            }
         }
 
     /** The share of a holographic sight's window height to its width (a 4:3 window); a red dot's is round. */
@@ -180,7 +188,7 @@ object SightPicture {
      * and the hold for the distance as a blue ring [holdX] right and [holdY] up from the dot, in the reticle's unit.
      * Returns whether the hold falls outside the window.
      */
-    fun collimator(parent: HTMLElement, reticle: Reticle, magnification: Double, holdX: Double?, holdY: Double?, label: String?): Boolean {
+    fun collimator(parent: HTMLElement, reticle: Reticle, magnification: Double, holdX: Double?, holdY: Double?, label: String?, flag: WindFlag? = null): Boolean {
         val holo = reticle.sight == SightType.HOLOGRAPHIC
         val aspect = if (holo) HOLO_WINDOW_ASPECT else 1.0
         val field = reticle.extent / magnification
@@ -192,8 +200,9 @@ object SightPicture {
             // The window fills the full width (no turrets on a collimator, as on Android).
             val half = w / 2 * 0.96
             val px = half / field
+            // The sight's body round the window: a round tube for a red dot, a box for a holo.
             fillStyle = k.rim
-            roundRect(0.0, 0.0, w, h, 14.0)
+            if (holo) roundRect(0.0, 0.0, w, h, 14.0) else circle(vx, vy, w / 2)
             fill()
             save()
             if (holo) roundRect(vx - half, vy - half * aspect, 2 * half, 2 * half * aspect, 18.0) else circle(vx, vy, half)
@@ -245,6 +254,8 @@ object SightPicture {
                     fillText(m.text, vx + m.x * px - 4, vy - m.y * px + 4)
                 }
             }
+            // The flag in the upper left of the window, as in a scope (Android's ReticleView).
+            if (flag != null) windFlag(flag, vx - half * 0.70, vy - half * 0.56, k)
             restore()
         }
         return outside
@@ -420,6 +431,20 @@ object SightPicture {
      * at the Beaufort angle (shorter in a head or tail wind, fluttering past force 6), the speed and the forecast's
      * range right of the pole, and a small dial seen from above with the shooter at the bottom.
      */
+    /** How far [windFlag] reaches right of its pole: the cloth if it flies right, then the figures or the dial (Android). */
+    private fun CanvasRenderingContext2D.flagReach(f: WindFlag): Double {
+        val a = max(flagAngle(f.speedMps), 8.0) * PI / 180
+        val side = -kotlin.math.sign(kotlin.math.sin(f.fromRad)).let { if (it == 0.0) -1.0 else it }
+        val cross = max(abs(kotlin.math.sin(f.fromRad)), 0.25)
+        val dx = side * kotlin.math.sin(a) * cross * 38.0 * 0.7
+        font = "bold 11px -apple-system, sans-serif"
+        val big = measureText(f.label).width
+        font = "10px -apple-system, sans-serif"
+        val small = f.range?.let { measureText(it).width } ?: 0.0
+        val dial = if (f.speedMps >= 0.3) 22.0 else 0.0
+        return 5 + max(dx, 0.0) + maxOf(big, small, dial)
+    }
+
     private fun CanvasRenderingContext2D.windFlag(f: WindFlag, tx: Double, ty: Double, k: Colors) {
         val pole = 46.0
         val h = 22.0 * 0.7

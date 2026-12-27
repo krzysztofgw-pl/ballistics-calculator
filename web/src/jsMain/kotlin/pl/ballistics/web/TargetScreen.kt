@@ -300,7 +300,7 @@ object TargetScreen {
             fun draw() {
                 picture.clear()
                 // Where the target sits in the window: as far from the dot as the impact, against the lead.
-                val outside = SightPicture.collimator(picture, reticle, magnification, -right, -up, "${point.rangeM.roundToInt()} m")
+                val outside = SightPicture.collimator(picture, reticle, magnification, -right, -up, "${point.rangeM.roundToInt()} m", windFlag(result).takeIf { Store.data.ui.windFlagOnLens })
                 note.textContent = if (outside) S.holdOutsideWindow else ""
                 note.style.display = if (outside) "" else "none"
             }
@@ -354,7 +354,7 @@ object TargetScreen {
             fun shown() = (trials[weapon.id] ?: own).copy(tunnelThreadMm = own.tunnelThreadMm)
             fun draw() {
                 picture.clear()
-                SightPicture.diopter(picture, face, shown(), distance, shot, inPeep)
+                SightPicture.diopter(picture, face, shown(), distance, shot, inPeep, windFlag(result).takeIf { Store.data.ui.windFlagOnLens })
             }
             select(S.labelDiopterHold, listOf(false to S.diopterHoldBlack, true to S.diopterHoldPeep), inPeep, wide = true) { v -> inPeep = v; draw() }
             draw()
