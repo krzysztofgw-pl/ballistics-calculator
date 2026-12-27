@@ -5,6 +5,7 @@ import org.w3c.dom.HTMLElement
 import pl.ballistics.core.*
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.atan2
 import kotlin.math.roundToInt
 
@@ -202,18 +203,18 @@ object TargetTools {
             val count = (if (showBlack) 1 else 0) + shown.size
             val pic = box.el("div", "bracket-pic")
             val tunnel = SightPicture.diopterBracket(pic, face.first, face.second, s.distance, shown, showBlack)
-            // The eyes on a radius in the clear bore, between the ring insert and the tunnel wall (Krzysiek), straight below
-            // the centre, where no hold falls; the picture keeps the whole width.
+            // The eyes on an arc from 1.30 to 4.30 o'clock in the clear bore, between the ring insert and the tunnel
+            // wall (Krzysiek); the picture keeps the whole width.
             val eyes = listOfNotNull(
                 Triple(showBlack, "#111111", S.bracketShowBlack).let { it to { showBlack = !showBlack } },
                 if (blacks.any { !it.strong }) Triple(showLight, BRACKET_LIGHT, S.bracketShowLight) to { showLight = !showLight } else null,
                 if (blacks.any { it.strong }) Triple(showStrong, BRACKET_STRONG, S.bracketShowStrong) to { showStrong = !showStrong } else null,
             )
-            val angle = PI / 2
-            val gap = (tunnel.bore - tunnel.ring) / (eyes.size + 1)
+            val arc = (tunnel.ring + tunnel.bore) / 2
             eyes.forEachIndexed { i, (eye, flip) ->
                 val (on, color, label) = eye
-                val arc = tunnel.ring + gap * (i + 1)
+                // Clockwise from 12 o'clock: 1.30 is 45°, 4.30 is 135°; on the canvas 0 rad points to 3 o'clock.
+                val angle = (-45.0 + 90.0 * i / max(eyes.size - 1, 1)) * PI / 180
                 pic.el("button", if (on) "icon-btn eye" else "icon-btn eye off") {
                     setAttribute("type", "button")
                     setAttribute("aria-label", label)

@@ -353,6 +353,6 @@ textarea {
 
 /* The wind bracket through a diopter: eyes on the tunnel wall show or hide each black. */
 .bracket-pic { position: relative; }
-.icon-btn.eye { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
-.icon-btn.eye svg { width: 20px; height: 20px; }
+.icon-btn.eye { position: absolute; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 0; background: transparent; box-shadow: none; display: flex; align-items: center; justify-content: center; }
+.icon-btn.eye svg { width: 24px; height: 24px; }
 .icon-btn.eye.off { opacity: 0.45; }
