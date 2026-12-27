@@ -87,7 +87,13 @@ fun Collapsible(title: String, initiallyOpen: Boolean = false, content: @Composa
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Icon(if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown, contentDescription = null)
         }
-        AnimatedVisibility(open) {
+        // Unrolled from the top, so the content stays put under the title while it opens (from the bottom, the
+        // default, its lower part showed first and it seemed to jump; Krzysiek's video).
+        AnimatedVisibility(
+            open,
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(expandFrom = Alignment.Top),
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top),
+        ) {
             // The keyboard's Next stays in the open card: past its last field it closes the keyboard.
             Column(
                 Modifier
