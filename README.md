@@ -315,6 +315,11 @@ service cloud.firestore {
 }
 ```
 
+## Support
+
+Ballistics is free and has no ads. If it helps you, you can leave a voluntary tip on
+[Ko-fi](https://ko-fi.com/kgwlabs). A tip unlocks nothing: every feature stays free for everyone.
+
 ## License
 
 Copyright (C) 2026 KGW Labs.

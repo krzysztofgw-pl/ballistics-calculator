@@ -62,6 +62,14 @@ object SettingsScreen {
         }
         root.card(S.sectionAbout) {
             el("p", "hint", S.aboutWeb)
+            // A voluntary tip that unlocks nothing.
+            el("div", "actions start") {
+                el("a", "btn tonal", S.actionSupportKofi) {
+                    setAttribute("href", TIP_URL)
+                    setAttribute("target", "_blank")
+                    setAttribute("rel", "noopener")
+                }
+            }
         }
     }
 
@@ -150,3 +158,5 @@ object SettingsScreen {
         input.click()
     }
 }
+
+private const val TIP_URL = "https://ko-fi.com/kgwlabs"

@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -404,6 +405,14 @@ fun SettingsScreen(
                         Icon(ImageVector.vectorResource(R.drawable.ic_privacy), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_privacy_short))
+                    }
+                }
+                // A voluntary tip that unlocks nothing; only the GitHub build has the link.
+                if (BuildConfig.TIP_URL.isNotEmpty()) {
+                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(BuildConfig.TIP_URL) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Favorite, null, Modifier.size(ButtonDefaults.IconSize))
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                        Text(stringResource(R.string.action_support_kofi))
                     }
                 }
                 if (BuildConfig.SELF_UPDATE) {

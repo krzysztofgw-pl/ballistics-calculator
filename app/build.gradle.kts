@@ -41,11 +41,14 @@ android {
             buildConfigField("boolean", "SELF_UPDATE", "true")
             // Sideloaded users get the APK page to pass on; the Play listing is not public yet.
             buildConfigField("String", "SHARE_URL", "\"https://github.com/krzysztofgw-pl/ballistics-calculator/releases/latest\"")
+            // Voluntary tip link; left out of the Play build so the listing never looks like it sells anything.
+            buildConfigField("String", "TIP_URL", "\"https://ko-fi.com/kgwlabs\"")
         }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
             buildConfigField("String", "SHARE_URL", "\"https://play.google.com/store/apps/details?id=com.kgwlabs.ballistics\"")
+            buildConfigField("String", "TIP_URL", "\"\"")
         }
     }
 

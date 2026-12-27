@@ -395,6 +395,7 @@ object S {
     const val optionHold = "Hold"
     const val hintInstall = "In Safari tap Share, then Add to Home Screen. The app then opens full screen and works offline."
     const val hintBackup = "The same file as the Android app's Export: it imports there or in another browser. Import replaces the profiles and settings here."
+    const val actionSupportKofi = "Support the author on Ko-fi"
     const val aboutWeb = "Web version of KGW Labs Ballistics, for phones without Android. It uses the same solver as the Android app. Garmin watch pressure, the weather forecast and maps are only in the Android app."
 
     const val errorNoWeapon = "Add a rifle profile on the Rifle tab."
