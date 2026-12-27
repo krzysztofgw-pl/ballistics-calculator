@@ -201,19 +201,29 @@ object TargetTools {
             val shown = blacks.filter { if (it.strong) showStrong else showLight }
             val count = (if (showBlack) 1 else 0) + shown.size
             val pic = box.el("div", "bracket-pic")
-            SightPicture.diopterBracket(pic, face.first, face.second, s.distance, shown, showBlack)
-            box.el("div", "bracket-eyes") {
-                fun eye(on: Boolean, color: String, label: String, flip: () -> Unit) = el("button", if (on) "icon-btn eye" else "icon-btn eye off") {
+            val tunnel = SightPicture.diopterBracket(pic, face.first, face.second, s.distance, shown, showBlack)
+            // The eyes on a radius in the clear bore, between the ring insert and the tunnel wall (Krzysiek), straight below
+            // the centre, where no hold falls; the picture keeps the whole width.
+            val eyes = listOfNotNull(
+                Triple(showBlack, "#111111", S.bracketShowBlack).let { it to { showBlack = !showBlack } },
+                if (blacks.any { !it.strong }) Triple(showLight, BRACKET_LIGHT, S.bracketShowLight) to { showLight = !showLight } else null,
+                if (blacks.any { it.strong }) Triple(showStrong, BRACKET_STRONG, S.bracketShowStrong) to { showStrong = !showStrong } else null,
+            )
+            val angle = PI / 2
+            val gap = (tunnel.bore - tunnel.ring) / (eyes.size + 1)
+            eyes.forEachIndexed { i, (eye, flip) ->
+                val (on, color, label) = eye
+                val arc = tunnel.ring + gap * (i + 1)
+                pic.el("button", if (on) "icon-btn eye" else "icon-btn eye off") {
                     setAttribute("type", "button")
                     setAttribute("aria-label", label)
                     innerHTML = if (on) Icons.EYE else Icons.EYE_OFF
                     style.color = color
+                    style.left = "${tunnel.x + arc * kotlin.math.cos(angle)}px"
+                    style.top = "${tunnel.y + arc * kotlin.math.sin(angle)}px"
                     // At least one preview stays on.
                     onclick = { if (!on || count > 1) { flip(); draw() }; null }
                 }
-                eye(showBlack, css("--text"), S.bracketShowBlack) { showBlack = !showBlack }
-                if (blacks.any { !it.strong }) eye(showLight, BRACKET_LIGHT, S.bracketShowLight) { showLight = !showLight }
-                if (blacks.any { it.strong }) eye(showStrong, BRACKET_STRONG, S.bracketShowStrong) { showStrong = !showStrong }
             }
         }
         draw()

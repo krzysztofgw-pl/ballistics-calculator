@@ -623,7 +623,8 @@ object SightPicture {
      * [showBlack] adds the black centred. The view zooms out when a held black would fall past the tunnel. When only
      * one is shown it is drawn as the solid black.
      */
-    fun diopterBracket(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, holds: List<BracketHold>, showBlack: Boolean) =
+    fun diopterBracket(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, holds: List<BracketHold>, showBlack: Boolean): Tunnel {
+        var tunnel = Tunnel(0.0, 0.0, 0.0, 0.0)
         strip(parent, ((parent.clientWidth.takeIf { it > 0 } ?: 340) - 20) / 0.92) { w, h ->
             val k = light
             val half = w / 2
@@ -634,6 +635,11 @@ object SightPicture {
             val reach = holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0
             val px = min(half / g.tunnelWallRad, (half - 4) / max(reach, 1e-9))
             val r = g.tunnelWallRad * px
+            // The eyes go below the ring and, where there is room, below the grey screen too.
+            val ringR = g.ringOuterRad * px
+            val boreR = g.tunnelBoreRad * px
+            val edge = target.cardMm * SCREEN_TO_CARD / 2 / (max(distanceM, 1.0) * 1000) * px
+            tunnel = Tunnel(vx, vy, if (boreR - edge >= 72) max(ringR, edge) else ringR, boreR)
             fun at(x: Double) = vx + x * px
             val mmRad = 1.0 / (max(distanceM, 1.0) * 1000)
             val count = (if (showBlack) 1 else 0) + holds.size
@@ -678,6 +684,11 @@ object SightPicture {
             }
             holdLabels(holds, ::at, w, top)
         }
+        return tunnel
+    }
+
+    /** Where a diopter bracket's tunnel lies on its canvas (CSS pixels): centre, where the clear bore's free part starts (past the ring) and the bore radius. */
+    class Tunnel(val x: Double, val y: Double, val ring: Double, val bore: Double)
 
     private const val SCREEN_TO_CARD = 1.6
 }
