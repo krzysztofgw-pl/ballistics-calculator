@@ -210,6 +210,31 @@ object S {
     fun openingSwing(h: String, v: String) = "Swing ↔ $h°  ↕ $v°"
     fun openingCovers(rangeM: Int, w: String, h: String) = "At $rangeM m: $w × $h m"
 
+    // The wind forecast, as on Android.
+    const val actionForecast = "Forecast"
+    const val titleForecast = "Forecast wind"
+    const val forecastLoading = "Getting your location and the forecast…"
+    fun forecastFailed(why: String) = "Could not get the forecast ($why). Check the internet connection."
+    fun forecastRefused(code: Int) = "The weather service Open-Meteo refused the request (HTTP $code). The connection works; the service may be limiting this network or address. Try again later or on another network (Wi-Fi or mobile data, without a VPN)."
+    fun forecastRefusedReason(code: Int, why: String) = "The weather service Open-Meteo refused the request (HTTP $code): $why"
+    fun forecastError(why: String) = "Could not read the forecast ($why)."
+    const val forecastNoHours = "No forecast hours in this window."
+    const val forecastUnsteady = "The direction changes a lot in this window; read the wind on the range."
+    const val forecastUnsteadyShort = "Direction changes a lot"
+    const val labelWindHeight = "Shooting height"
+    fun windHeight(h: pl.ballistics.core.WindHeight) = when (h) {
+        pl.ballistics.core.WindHeight.FORECAST -> "10 m"
+        pl.ballistics.core.WindHeight.OPEN -> "Open, 2 m"
+        pl.ballistics.core.WindHeight.ROUGH -> "Woods, 2 m"
+    }
+    const val labelForecastAtmosphere = "Fill the atmosphere too"
+    const val forecastSource = "Weather: Open-Meteo.com (CC BY 4.0)"
+    const val actionUse = "Use"
+    const val forecastEarlier = "Earlier hours"
+    const val forecastLater = "Later hours"
+    fun forecastFrom(text: String) = "from $text"
+    fun forecastRange(min: String, max: String, gust: String) = "$min–$max m/s · gusts to $gust"
+    const val hintForecast = "Tap an hour on the chart, or drag across hours, to pick when you shoot."
     // Charts and BC truing, as on Android.
     const val sectionCharts = "Charts"
     const val labelShowCharts = "Charts"

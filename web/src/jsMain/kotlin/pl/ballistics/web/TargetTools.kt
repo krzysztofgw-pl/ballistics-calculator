@@ -637,22 +637,6 @@ object TargetTools {
     }
 }
 
-/** A wind direction as a clock reading, the British way: 3, 3.30, 12.45 (hours and minutes, never 3.5), as on Android. */
-fun clockText(deg: Double): String {
-    val h = deg.mod(360.0) / 30
-    var hour = h.toInt()
-    var minutes = ((h - hour) * 60).roundToInt()
-    if (minutes == 60) { hour += 1; minutes = 0 }
-    hour = hour.mod(12).let { if (it == 0) 12 else it }
-    return if (minutes == 0) hour.toString() else "$hour.${minutes.toString().padStart(2, '0')}"
-}
-
-/** Compass point for a bearing: N, NNE, NE … */
-fun compassPoint(deg: Double): String {
-    val points = listOf("N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW")
-    return points[((deg.mod(360.0) / 22.5).roundToInt()) % 16]
-}
-
 /**
  * A correction or gap with its unit, as on Android (Length.kt): under 1 cm in mm, under 10 cm in cm, both with one
  * decimal, from 10 cm whole centimetres.
