@@ -296,7 +296,7 @@ textarea {
 .tool-chevron { display: flex; color: var(--muted); transition: transform 0.2s; }
 .tool-head.open .tool-chevron { transform: rotate(90deg); }
 .card > .tool-head:last-of-type:not(.open) { border-bottom: 0; }
-.tool-body { padding: 0 16px 8px 0; border-bottom: 0.5px solid var(--line); }
+.tool-body { display: flow-root; padding: 0 16px 8px 0; border-bottom: 0.5px solid var(--line); }
 .tool-body .field { border-bottom: 0.5px solid var(--line); }
 .tool-results p { margin: 10px 0; }
 .tool-results .summary.big { font-size: 20px; font-weight: 600; }

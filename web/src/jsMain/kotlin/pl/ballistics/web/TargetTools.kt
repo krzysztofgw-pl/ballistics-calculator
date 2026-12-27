@@ -41,6 +41,7 @@ object TargetTools {
 
     private class Tool(val title: String, val fields: (HTMLElement) -> Unit, val results: (HTMLElement, Shot, TargetAnalysis?) -> Unit) {
         lateinit var out: HTMLElement
+        lateinit var body: HTMLElement
     }
 
     /** Which tools are open, by title, while the app runs (as Android keeps them). */
@@ -74,37 +75,49 @@ object TargetTools {
                 }
                 // The head goes above its body.
                 insertBefore(head, body)
-                fun show() {
-                    val isOpen = t.title in open
-                    head.classList.toggle("open", isOpen)
-                    body.style.display = if (isOpen) "" else "none"
-                }
                 t.fields(body)
                 t.out = body.el("div", "tool-results")
+                t.body = body
                 head.onclick = {
-                    if (t.title in open) open -= t.title else open += t.title
-                    show()
-                    shot?.let { update(it) }
+                    val opening = t.title !in open
+                    if (opening) open += t.title else open -= t.title
+                    head.classList.toggle("open", opening)
+                    if (opening) {
+                        // Its results (and charts) are worked out before it unrolls, so it opens once to its full
+                        // height instead of growing again when they come in.
+                        Motion.open(body) { shot?.let { update(it, now = true) } }
+                    } else {
+                        Motion.close(body)
+                        shot?.let { update(it) }
+                    }
                     null
                 }
-                show()
+                val isOpen = t.title in open
+                head.classList.toggle("open", isOpen)
+                body.style.display = if (isOpen) "" else "none"
             }
         }
     }
 
-    /** The shot changed (distance, conditions, turret): results now, the analysis a moment later. */
-    fun update(s: Shot) {
+    /**
+     * The shot changed (distance, conditions, turret): results now, the analysis a moment later ([now]: at once, for a
+     * tool being opened). Until the new analysis is ready the last one stays, so the open tools keep their height.
+     */
+    fun update(s: Shot, now: Boolean = false) {
         shot = s
         val inputs = inputs(s)
         val key = listOf(s.result, s.distance, inputs)
+        fun solve() {
+            analysisKey = key
+            analysis = runCatching { TargetAnalysis.of(s.result.setup, s.result.solution.zeroElevationRad, s.distance, inputs) }.getOrNull()
+        }
         if (key != analysisKey) {
-            analysis = null
             timer?.let { window.clearTimeout(it) }
-            if (open.isNotEmpty()) timer = window.setTimeout({
-                analysisKey = key
-                analysis = runCatching { TargetAnalysis.of(s.result.setup, s.result.solution.zeroElevationRad, s.distance, inputs) }.getOrNull()
-                shot?.let(::draw)
-            }, 250)
+            timer = null
+            if (open.isNotEmpty()) {
+                if (now) solve()
+                else timer = window.setTimeout({ solve(); shot?.let(::draw) }, 250)
+            }
         }
         draw(s)
     }
@@ -112,8 +125,11 @@ object TargetTools {
     private fun draw(s: Shot) {
         tools.forEach { t ->
             if (t.title !in open) return@forEach
-            t.out.clear()
-            t.results(t.out, s, analysis)
+            // New results that are taller or shorter move the tools below smoothly.
+            Motion.resize(t.body) {
+                t.out.clear()
+                t.results(t.out, s, analysis)
+            }
         }
     }
 
