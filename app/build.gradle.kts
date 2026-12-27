@@ -120,7 +120,7 @@ dependencies {
     // The OpenGL ES build, not the default "android-sdk": that one is the Vulkan renderer and its
     // manifest requires android.hardware.vulkan.version 1.0.3, which made Google Play drop about
     // 4,100 phones, tablets, TVs and Chromebooks (build 565). OpenGL ES runs everywhere and is ~2 MB smaller.
-    implementation("org.maplibre.gl:android-sdk-opengl:13.8.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:13.8.1")
 
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-auth")
