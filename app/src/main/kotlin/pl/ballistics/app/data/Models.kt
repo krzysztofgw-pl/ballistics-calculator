@@ -141,3 +141,6 @@ fun AppData.localData(): LocalData = coreLocalData()
 fun AppData.withLocal(local: LocalData): AppData = coreWithLocal(local)
 fun AppData.shared(): AppData = coreShared()
 fun AmmoProfile.withDragType(type: DragType): AmmoProfile = coreWithDragType(type)
+
+typealias GeoPoint = pl.ballistics.core.GeoPoint
+typealias MapGeometry = pl.ballistics.core.MapGeometry
