@@ -90,7 +90,7 @@ object TargetScreen {
             lateinit var fields: HTMLElement
             switch(S.labelMovingTarget, c.targetMoving) { v ->
                 Store.updateConditions { it.copy(targetMoving = v) }
-                fields.style.display = if (v) "" else "none"
+                if (v) Motion.open(fields) else Motion.close(fields)
             }
             fields = row {
                 style.display = if (c.targetMoving) "" else "none"
