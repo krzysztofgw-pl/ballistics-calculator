@@ -13,6 +13,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -350,6 +352,22 @@ fun LineChart(
                 }
             }
         }
+    }
+}
+
+/**
+ * The room a [LineChart] titled [title] takes, held while its points are still being worked out, so the card it sits in
+ * opens to its full height in one go. [legend] keeps a line for the chart's legend too.
+ */
+@Composable
+fun ChartPlaceholder(title: String, legend: Boolean = false, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1.6f)
+                .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f), MaterialTheme.shapes.small),
+        )
+        if (legend) Text(" ", style = MaterialTheme.typography.bodySmall)
     }
 }
 
