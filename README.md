@@ -315,11 +315,6 @@ service cloud.firestore {
 }
 ```
 
-## Support
-
-Ballistics is free and has no ads. If it helps you, you can leave a voluntary tip on
-[Ko-fi](https://ko-fi.com/kgwlabs). A tip unlocks nothing: every feature stays free for everyone.
-
 ## License
 
 Copyright (C) 2026 KGW Labs.
@@ -350,3 +345,9 @@ Not covered by the GPL:
 - The **bullet library** comes from [ballistics-bullets](https://github.com/krzysztofgw-pl/ballistics-bullets)
   under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - The standard drag tables (G1 to G8, GI, GS, RA4) are public reference data from BRL ballistic research.
+
+## Support
+
+Ballistics is free and has no ads. If it helps you, you can leave a voluntary tip; it unlocks nothing.
+
+[![Support me on Ko-fi](.github/support-me-on-kofi.png)](https://ko-fi.com/kgwlabs)
