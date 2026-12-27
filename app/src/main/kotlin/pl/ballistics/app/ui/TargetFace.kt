@@ -4,9 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.padding
@@ -486,8 +483,7 @@ internal fun DiopterBracketView(
         Modifier.fillMaxWidth(),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {
-      androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(0.92f)) {
-        val density = androidx.compose.ui.platform.LocalDensity.current
+      run {
         // The whole front tunnel across the width (Krzysiek), labels above it.
         Canvas(Modifier.fillMaxWidth().aspectRatio(0.92f)) {
             val half = size.width / 2
@@ -546,40 +542,12 @@ internal fun DiopterBracketView(
                 drawText(layout, topLeft = Offset(left, top - layout.size.height - 2.dp.toPx()))
             }
         }
-        // The eyes on an arc from 1.30 to 4.30 o'clock in the clear bore, between the ring (and the grey screen's
-        // corner, where there is room) and the tunnel wall (Krzysiek); the same sums as the drawing above.
-        val w = with(density) { maxWidth.toPx() }
-        val half = w / 2
-        val blackRad = target.blackMm / 2 / (maxOf(distanceM, 1.0) * 1000)
-        val reach = holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0
-        val px = minOf(half / geometry.tunnelWallRad, (half - with(density) { 4.dp.toPx() }) / maxOf(reach, 1e-9))
-        val ring = geometry.ringOuterRad * px
-        val bore = geometry.tunnelBoreRad * px
-        val corner = target.cardMm * SCREEN_TO_CARD / 2 * kotlin.math.sqrt(2.0) / (maxOf(distanceM, 1.0) * 1000) * px
-        val start = if (bore - corner >= with(density) { 36.dp.toPx() }) maxOf(ring, corner) else ring
-        val arc = (start + bore) / 2
-        val eyes = buildList<Triple<Boolean, Color, Pair<Int, () -> Unit>>> {
-            add(Triple(showBlack, colors.ink, R.string.bracket_show_black to { showBlack = !showBlack }))
-            if (holds.any { !it.strong }) add(Triple(showLight, colors.bracketLight, R.string.bracket_show_light to { showLight = !showLight }))
-            if (holds.any { it.strong }) add(Triple(showStrong, colors.bracketStrong, R.string.bracket_show_strong to { showStrong = !showStrong }))
-        }
-        val centreY = with(density) { maxHeight.toPx() } - half
-        eyes.forEachIndexed { i, (on, color, action) ->
-            // Clockwise from 12 o'clock: 1.30 is 45°, 4.30 is 135°.
-            val a = Math.toRadians(45.0 + 90.0 * i / maxOf(eyes.size - 1, 1))
-            val x = half + arc * kotlin.math.sin(a)
-            val y = centreY - arc * kotlin.math.cos(a)
-            val size = 32.dp
-            Box(
-                Modifier.offset {
-                    val r = size.roundToPx() / 2
-                    androidx.compose.ui.unit.IntOffset((x - r).toInt(), (y - r).toInt())
-                }.size(size),
-            ) {
-                // At least one preview stays on.
-                PreviewEye(on, color, action.first) { if (!it || count > 1) action.second() }
-            }
-        }
+      }
+      // The eyes in a row under the tunnel (Krzysiek's pick); at least one preview stays on.
+      androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
+          PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
+          if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
+          if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
       }
         if (spreadText != null) SpreadPill(spreadText)
     }
@@ -588,7 +556,7 @@ internal fun DiopterBracketView(
 /** An eye that shows or hides one preview; [onToggle] gets whether it is on now. */
 @Composable
 private fun PreviewEye(on: Boolean, color: Color, @StringRes label: Int, onToggle: (Boolean) -> Unit) {
-    androidx.compose.material3.IconButton(onClick = { onToggle(on) }, Modifier.size(32.dp)) {
+    androidx.compose.material3.IconButton(onClick = { onToggle(on) }) {
         androidx.compose.material3.Icon(
             androidx.compose.ui.res.painterResource(if (on) R.drawable.ic_visibility else R.drawable.ic_visibility_off),
             contentDescription = androidx.compose.ui.res.stringResource(label),
