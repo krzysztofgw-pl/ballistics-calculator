@@ -328,8 +328,8 @@
     <string name="diopter_shot">Black centred: %1$s · %2$s</string>
     <string name="rings_high">%1$s rings high</string>
     <string name="rings_low">%1$s rings low</string>
-    <string name="rings_right">%1$s right</string>
-    <string name="rings_left">%1$s left</string>
+    <string name="rings_right">%1$s rings right</string>
+    <string name="rings_left">%1$s rings left</string>
     <string name="rings_centre">centred</string>
     <string name="reticle_mrad_hash">Hash, 0.2 MRAD</string>
     <string name="reticle_mrad_tree">Tree, MRAD</string>

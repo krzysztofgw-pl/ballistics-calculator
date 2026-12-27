@@ -1,6 +1,7 @@
 package pl.ballistics.core
 
 import kotlin.math.abs
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.ln
 
@@ -68,6 +69,16 @@ enum class IssfTarget(
      */
     fun score(offMm: Double, bulletMm: Double): Int =
         (10 downTo 1).firstOrNull { offMm - bulletMm / 2 <= ringMm(it) / 2 + 1e-9 } ?: 0
+
+    /**
+     * The ISSF decimal score (electronic targets): each ring's width split into ten equal bands, counted down from
+     * 10.9 at the centre; the whole number is [score], gauged by the hole's edge the same way. 0.0 off the rings.
+     */
+    fun decimalScore(offMm: Double, bulletMm: Double): Double {
+        if (score(offMm, bulletMm) == 0) return 0.0
+        val v = 10 - (offMm - bulletMm / 2 - tenMm / 2) / stepMm
+        return minOf(floor(v * 10 + 1e-6) / 10, 10.9)
+    }
 
     /** An inner ten (X): the whole hole's edge touches the inner ten ring. */
     fun innerTen(offMm: Double, bulletMm: Double): Boolean =

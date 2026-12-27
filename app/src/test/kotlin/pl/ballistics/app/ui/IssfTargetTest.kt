@@ -30,6 +30,25 @@ class IssfTargetTest {
         assertEquals(9, IssfTarget.AIR_10M.score(2.6, 4.5))
     }
 
+    @Test fun decimalScoreCountsTenthsDownFromTenNine() {
+        // 50 m, .22 LR: the centre is 10.9, each tenth is 0.8 mm wide, a hole touching the ten line is 10.0.
+        assertEquals(10.9, IssfTarget.RIFLE_50M.decimalScore(0.0, 5.6), 1e-9)
+        assertEquals(10.9, IssfTarget.RIFLE_50M.decimalScore(0.8, 5.6), 1e-9)
+        assertEquals(10.8, IssfTarget.RIFLE_50M.decimalScore(0.9, 5.6), 1e-9)
+        assertEquals(10.0, IssfTarget.RIFLE_50M.decimalScore(8.0, 5.6), 1e-9)
+        assertEquals(9.9, IssfTarget.RIFLE_50M.decimalScore(8.1, 5.6), 1e-9)
+        assertEquals(7.0, IssfTarget.RIFLE_50M.decimalScore(32.0, 5.6), 1e-9)
+        assertEquals(0.0, IssfTarget.RIFLE_50M.decimalScore(80.1, 5.6), 1e-9)
+        // 10 m air rifle: 10.9 within 0.25 mm of the centre.
+        assertEquals(10.9, IssfTarget.AIR_10M.decimalScore(0.25, 4.5), 1e-9)
+        assertEquals(10.8, IssfTarget.AIR_10M.decimalScore(0.3, 4.5), 1e-9)
+        // The whole number always matches the ring score.
+        for (off in 0..900) for (t in IssfTarget.entries) {
+            val d = t.decimalScore(off * t.stepMm / 80, 5.6)
+            assertEquals(t.score(off * t.stepMm / 80, 5.6), d.toInt())
+        }
+    }
+
     @Test fun nearestTargetByDistance() {
         assertEquals(IssfTarget.AIR_10M, IssfTarget.nearest(10.0))
         assertEquals(IssfTarget.RIFLE_50M, IssfTarget.nearest(50.0))

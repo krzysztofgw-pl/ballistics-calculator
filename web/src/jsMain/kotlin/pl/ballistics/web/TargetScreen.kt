@@ -366,16 +366,15 @@ object TargetScreen {
     /** Redraws the tab after a turret was turned by hand. */
     private fun redraw() = App.closeEditor()
 
-    /** The score with the black centred, and how far off the centre the shot is, in rings, each way (as on Android). */
+    /** The ISSF decimal score with the black centred, and how far off the centre the shot is, in rings, each way (as on Android). */
     private fun shotText(face: IssfTarget, shot: FaceShot, bulletMm: Double): String {
-        val score = face.score(shot.offMm, bulletMm)
         val up = shot.upMm / face.stepMm
         val right = shot.rightMm / face.stepMm
         val parts = listOfNotNull(
             if (abs(up) >= 0.05) (if (up > 0) S.ringsHigh(fmt(abs(up), 1)) else S.ringsLow(fmt(abs(up), 1))) else null,
             if (abs(right) >= 0.05) (if (right > 0) S.ringsRight(fmt(abs(right), 1)) else S.ringsLeft(fmt(abs(right), 1))) else null,
         )
-        val scoreText = if (score == 10 && face.innerTen(shot.offMm, bulletMm)) "10 X" else "$score"
+        val scoreText = fmt(face.decimalScore(shot.offMm, bulletMm), 1)
         return S.diopterShot(scoreText, parts.ifEmpty { listOf(S.ringsCentre) }.joinToString(", "))
     }
 
