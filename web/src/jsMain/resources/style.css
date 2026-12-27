@@ -345,3 +345,8 @@ textarea {
 .loss { color: var(--error); font-weight: 700; }
 .bc-save .button-row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .btn.compact { padding: 8px 14px; min-height: 36px; font-size: 15px; white-space: nowrap; flex-shrink: 0; }
+
+/* Offline maps: each region's packs as links that download the file, ticked once imported. */
+.list-item.region { cursor: default; flex-wrap: wrap; }
+.pack-link { color: var(--tint); text-decoration: none; font-size: 15px; padding: 6px 10px; border-radius: 12px; background: var(--fill); white-space: nowrap; }
+.pack-link.have { color: var(--muted); }

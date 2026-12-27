@@ -23,6 +23,8 @@ kotlin {
             // The map (MapScreen.kt): not bundled into app.js, its dist files are served beside it (below) and loaded
             // only when the map opens.
             implementation(npm("maplibre-gl", "5.24.2"))
+            // Imported offline map packs (OfflineMaps.kt), served and loaded beside MapLibre.
+            implementation(npm("pmtiles", "4.5.0"))
         }
     }
 }
@@ -36,6 +38,11 @@ tasks.named<Copy>("jsProcessResources") {
     dependsOn(":kotlinNpmInstall")
     from(rootProject.layout.buildDirectory.dir("js/node_modules/maplibre-gl/dist")) {
         include("maplibre-gl.js", "maplibre-gl.css", "LICENSE.txt")
+        into("maplibre")
+    }
+    // PMTiles (BSD-3-Clause), the reader of the imported offline map packs.
+    from(rootProject.layout.buildDirectory.dir("js/node_modules/pmtiles/dist")) {
+        include("pmtiles.js")
         into("maplibre")
     }
 }

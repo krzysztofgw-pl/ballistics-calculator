@@ -304,6 +304,29 @@ object S {
     const val mapAttributionEox = "© EOX::Maps"
     const val mapFailed = "The map could not load. Check the internet connection."
 
+    // Offline map packs, imported from files (OfflineMaps.kt).
+    const val titleOfflineMaps = "Offline maps"
+    const val hintOfflineMaps = "For the range without signal: tap a region's pack below to download it (it is saved to " +
+        "Files), then import it here. The map uses imported packs when there is no network. Add the app to the Home " +
+        "Screen first, so the browser keeps them."
+    const val actionImportPack = "Import packs"
+    const val sectionImportedPacks = "Imported"
+    const val offlineWrongFile = "Not a region pack (e.g. pl-ds-map.pmtiles); left out"
+    fun offlineImported(name: String) = "Imported $name"
+    const val offlineImportFailed = "The pack could not be saved: not enough room?"
+    fun confirmDeletePack(name: String) = "Delete $name?"
+    fun offlineStorage(used: String, quota: String) = "This app keeps $used of $quota allowed"
+    fun country(code: String) = when (code) {
+        "pl" -> "Poland"
+        "ua" -> "Ukraine"
+        "ru" -> "Russia"
+        else -> code.uppercase()
+    }
+    fun offlineLayer(l: OfflineMaps.Layer) = when (l) {
+        OfflineMaps.Layer.MAP -> "Map"
+        OfflineMaps.Layer.PHOTO -> "Photo"
+    }
+
     const val labelMagnifier = "Magnifier"
     const val labelMagnification = "Magnification"
     const val holdOutsideLens = "Hold point is outside the field of view."
