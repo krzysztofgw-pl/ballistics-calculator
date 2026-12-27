@@ -350,3 +350,10 @@ textarea {
 .list-item.region { cursor: default; flex-wrap: wrap; }
 .pack-link { color: var(--tint); text-decoration: none; font-size: 15px; padding: 6px 10px; border-radius: 12px; background: var(--fill); white-space: nowrap; }
 .pack-link.have { color: var(--muted); }
+
+/* The wind bracket through a diopter: the tunnel with eyes beside it that show or hide each black. */
+.bracket-diopter { display: flex; align-items: center; gap: 4px; padding-right: 8px; }
+.bracket-pic { flex: 1; min-width: 0; }
+.bracket-eyes { display: flex; flex-direction: column; gap: 4px; }
+.icon-btn.eye { width: 40px; height: 40px; background: transparent; box-shadow: none; }
+.icon-btn.eye.off { opacity: 0.45; }

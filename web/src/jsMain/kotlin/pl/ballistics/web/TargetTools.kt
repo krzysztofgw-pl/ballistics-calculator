@@ -27,7 +27,16 @@ object TargetTools {
         val dialedRightRad: Double,
         /** The reticle to range with; null for a diopter, which has none. */
         val reticle: Reticle?,
+        /** Reticle units per reticle unit on the picture (a second focal plane scope off its calibrated power). */
+        val reticleScale: Double = 1.0,
+        /** A diopter's target face and ring geometry, for the wind bracket's picture. */
+        val diopterFace: Pair<IssfTarget, DiopterGeometry>? = null,
     )
+
+    /** The wind bracket picture's eyes through a diopter: black centred, light wind, strong wind. */
+    private var showBlack = true
+    private var showLight = true
+    private var showStrong = true
 
     private class Tool(val title: String, val fields: (HTMLElement) -> Unit, val results: (HTMLElement, Shot, TargetAnalysis?) -> Unit) {
         lateinit var out: HTMLElement
@@ -167,6 +176,49 @@ object TargetTools {
         }
     }
 
+    /**
+     * The holds on the reticle, as on Android: a scope's reticle slice (a hold on the side the bullet drifts to,
+     * opposite the correction); a diopter's tunnel with the black held in the ring, or clicks on a strip.
+     */
+    private fun bracketPicture(out: HTMLElement, s: Shot, lo: Double, hi: Double, unit: Scale) {
+        val diopter = s.result.weapon.sightType == SightType.DIOPTER
+        val reticle = s.reticle
+        fun x(rad: Double) = if (diopter || reticle == null) rad / unit.radians else -rad / reticle.unit.radians * s.reticleScale
+        val holds = buildList {
+            add(SightPicture.BracketHold(x(lo), side(lo, unit), strong = false))
+            if (abs(hi - lo) > 1e-9) add(SightPicture.BracketHold(x(hi), side(hi, unit), strong = true))
+        }.filter { it.x.isFinite() }
+        val face = s.diopterFace
+        if (face == null) {
+            if (holds.isNotEmpty()) SightPicture.bracket(out, reticle, holds, minWidth = if (diopter) 10.0 else null)
+            return
+        }
+        // A correction R lands the shot left, so the black is held left.
+        val blacks = holds.map { SightPicture.BracketHold(-it.x * unit.radians, it.hold, it.strong) }
+        val box = out.el("div", "bracket-diopter")
+        fun draw() {
+            box.clear()
+            val shown = blacks.filter { if (it.strong) showStrong else showLight }
+            val count = (if (showBlack) 1 else 0) + shown.size
+            val pic = box.el("div", "bracket-pic")
+            SightPicture.diopterBracket(pic, face.first, face.second, s.distance, shown, showBlack)
+            box.el("div", "bracket-eyes") {
+                fun eye(on: Boolean, color: String, label: String, flip: () -> Unit) = el("button", if (on) "icon-btn eye" else "icon-btn eye off") {
+                    setAttribute("type", "button")
+                    setAttribute("aria-label", label)
+                    innerHTML = if (on) Icons.EYE else Icons.EYE_OFF
+                    style.color = color
+                    // At least one preview stays on.
+                    onclick = { if (!on || count > 1) { flip(); draw() }; null }
+                }
+                eye(showBlack, css("--text"), S.bracketShowBlack) { showBlack = !showBlack }
+                if (blacks.any { !it.strong }) eye(showLight, BRACKET_LIGHT, S.bracketShowLight) { showLight = !showLight }
+                if (blacks.any { it.strong }) eye(showStrong, BRACKET_STRONG, S.bracketShowStrong) { showStrong = !showStrong }
+            }
+        }
+        draw()
+    }
+
     private fun bracketResults(out: HTMLElement, s: Shot, a: TargetAnalysis?) {
         if (!out.working(a)) return
         val b = a!!.bracket
@@ -183,6 +235,7 @@ object TargetTools {
             val spread = abs(hi - lo)
             out.el("p", "summary", S.bracketSpread(fmt(spread / unit.radians, unit.decimals), unit.label, lengthText(spread * a.point.rangeM)))
         }
+        bracketPicture(out, s, lo, hi, unit)
         out.el("p", "hint", S.hintBracketAfterTurret)
         val sw = a.bracketSweep ?: return
         val light = sw.light.map { (d, c) -> d to c - s.dialedRightRad }

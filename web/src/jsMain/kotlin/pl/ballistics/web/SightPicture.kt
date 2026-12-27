@@ -17,6 +17,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
@@ -91,7 +92,7 @@ object SightPicture {
      */
     fun diopter(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, shot: FaceShot?, inPeep: Boolean) =
         canvas(parent, 1.0) { w, h ->
-            val k = colors()
+            val k = light // The light theme's colours in the dark theme too (Krzysiek).
             val radius = min(w, h) / 2
             val vx = w / 2
             val vy = h / 2
@@ -149,11 +150,11 @@ object SightPicture {
             circle(bx, by, max(target.blackMm / 2 * mmRad * px, 1.0))
             fill()
             restore()
-            // The ring insert, centred in the tunnel: black, like the real ones (Krzysiek).
+            // The ring insert, centred in the tunnel.
             val inner = g.ringInnerRad * px
             val outer = g.ringOuterRad * px
             val ring = max(outer - inner, 1.0)
-            strokeStyle = k.black
+            strokeStyle = k.pole
             lineWidth = ring
             circle(cx, cy, inner + ring / 2)
             stroke()
@@ -485,5 +486,198 @@ object SightPicture {
     }
 
     /** The grey screen behind the card, about 1.6 times its side (Krzysiek's picture of a match range). */
+    /** One wind hold on a bracket picture: its place ([x]), its label and whether it is the strong wind's. */
+    class BracketHold(val x: Double, val hold: String, val strong: Boolean)
+
+    private const val BRACKET_LIGHT = "#1E88E5"
+    private const val BRACKET_STRONG = "#E53935"
+    private const val BRACKET_SPREAD = "rgba(240,138,36,0.3)"
+
+    /** A canvas of [parent]'s width and [height] CSS pixels. */
+    private fun strip(parent: HTMLElement, height: Double, draw: CanvasRenderingContext2D.(Double, Double) -> Unit) {
+        val c = parent.el("canvas", "sight-canvas") as HTMLCanvasElement
+        val width = (parent.clientWidth.takeIf { it > 0 } ?: 340).toDouble() - 20
+        val ratio = window.devicePixelRatio
+        c.width = (width * ratio).toInt()
+        c.height = (height * ratio).toInt()
+        c.style.width = "${width}px"
+        c.style.height = "${height}px"
+        val ctx = c.getContext("2d") as CanvasRenderingContext2D
+        ctx.scale(ratio, ratio)
+        ctx.draw(width, height)
+    }
+
+    /** Hold labels above a bracket picture at [top]: the left one ends at its mark, the right one starts there. */
+    private fun CanvasRenderingContext2D.holdLabels(holds: List<BracketHold>, at: (Double) -> Double, w: Double, top: Double) {
+        val sorted = holds.sortedBy { it.x }
+        font = "bold 15px -apple-system, sans-serif"
+        textAlign = "left".asDynamic()
+        textBaseline = "bottom".asDynamic()
+        sorted.forEachIndexed { i, h ->
+            val x = at(h.x)
+            val tw = measureText(h.hold).width
+            val left = when {
+                sorted.size == 1 -> x - tw / 2
+                i == 0 -> x - tw - 2
+                else -> x + 2
+            }.coerceIn(0.0, max(0.0, w - tw))
+            fillStyle = if (h.strong) BRACKET_STRONG else BRACKET_LIGHT
+            fillText(h.hold, left, top - 4)
+        }
+    }
+
+    /**
+     * The wind bracket as a zoomed horizontal slice of [reticle] (Android's WindBracketView): the holds for the lightest
+     * and the strongest wind on the horizontal stem, in reticle units, with the spread between them shaded. With no
+     * windage marks (a diopter's clicks, a red dot or holo) a fine line marks the centre instead. At least [minWidth]
+     * units across (1.5 mrad when null).
+     */
+    fun bracket(parent: HTMLElement, reticle: Reticle?, holds: List<BracketHold>, minWidth: Double? = null) =
+        strip(parent, 144.0) { w, h ->
+            val k = colors()
+            val top = 24.0
+            val stripH = h - top
+            val pad = 12.0
+            val mrad = if (reticle != null) 0.001 / reticle.unit.radians else 1.0
+            var a = min(holds.minOfOrNull { it.x } ?: 0.0, 0.0)
+            var b = max(holds.maxOfOrNull { it.x } ?: 0.0, 0.0)
+            val margin = max((b - a) * 0.2, if (minWidth != null) minWidth / 5 else 0.3 * mrad)
+            a -= margin; b += margin
+            val least = minWidth ?: (1.5 * mrad)
+            if (b - a < least) { val grow = (least - (b - a)) / 2; a -= grow; b += grow }
+            val px = (w - 2 * pad) / (b - a)
+            fun sx(v: Double) = pad + (v - a) * px
+            val cy = top + stripH * 0.45
+            fun sy(v: Double) = cy - v * px
+
+            fillStyle = k.lensCenter
+            roundRect(0.0, top, w, stripH, 14.0)
+            fill()
+            save()
+            roundRect(0.0, top, w, stripH, 14.0)
+            clip()
+            if (holds.size == 2) {
+                val l = sx(min(holds[0].x, holds[1].x))
+                val r = sx(max(holds[0].x, holds[1].x))
+                fillStyle = BRACKET_SPREAD
+                fillRect(l, cy - 28, r - l, 56.0)
+            }
+            val marks = if (reticle == null || reticle.sight.collimator) emptyList() else reticle.marks
+            strokeStyle = k.ink
+            fillStyle = k.ink
+            if (marks.isEmpty()) {
+                lineWidth = 1.5
+                beginPath(); moveTo(sx(0.0), top); lineTo(sx(0.0), h - 26); stroke()
+            }
+            for (m in marks) when (m) {
+                is Mark.Line -> {
+                    lineWidth = when (m.weight) {
+                        Weight.FINE -> 1.5
+                        Weight.MEDIUM -> 2.5
+                        Weight.HEAVY -> 6.0
+                    }
+                    lineCap = "butt".asDynamic()
+                    beginPath(); moveTo(sx(m.x1), sy(m.y1)); lineTo(sx(m.x2), sy(m.y2)); stroke()
+                }
+                is Mark.Dot -> { circle(sx(m.x), sy(m.y), max(m.r * px, 2.0)); fill() }
+                is Mark.Ring -> { lineWidth = max(m.width * px, 1.5); circle(sx(m.x), sy(m.y), m.r * px); stroke() }
+                is Mark.Label -> {
+                    font = "11px -apple-system, sans-serif"
+                    textAlign = "center".asDynamic()
+                    textBaseline = "middle".asDynamic()
+                    fillText(m.text, sx(m.x), sy(m.y))
+                }
+            }
+            // Scale numbers along the bottom, so the zoom reads on any reticle.
+            val step = listOf(0.1, 0.2, 0.25, 0.5, 1.0, 2.0, 2.5, 5.0, 10.0, 20.0, 50.0).firstOrNull { (b - a) / it <= 6 } ?: 100.0
+            font = "11px -apple-system, sans-serif"
+            textAlign = "center".asDynamic()
+            textBaseline = "middle".asDynamic()
+            globalAlpha = 0.7
+            var v = kotlin.math.ceil(a / step) * step
+            while (v <= b + 1e-9) {
+                if (abs(v) > 1e-9) fillText(number(abs(v)), sx(v), h - 12)
+                v += step
+            }
+            globalAlpha = 1.0
+            for (hd in holds) {
+                val c = if (hd.strong) BRACKET_STRONG else BRACKET_LIGHT
+                strokeStyle = c
+                fillStyle = c
+                lineWidth = 2.5
+                beginPath(); moveTo(sx(hd.x), cy - 28); lineTo(sx(hd.x), cy + 28); stroke()
+                circle(sx(hd.x), cy, 5.0); fill()
+            }
+            restore()
+            holdLabels(holds, ::sx, w, top)
+        }
+
+    private fun number(v: Double): String {
+        val d = (0..2).firstOrNull { d -> val k = 10.0.pow(d); abs(v * k - kotlin.math.round(v * k)) < 1e-6 } ?: 2
+        return fmt(v, d)
+    }
+
+    /**
+     * The wind bracket through a diopter (Android's DiopterBracketView): the whole front tunnel across the width, and
+     * the black where it is held in the ring for each wind ([holds] in radians, right positive) as a coloured outline;
+     * [showBlack] adds the black centred. The view zooms out when a held black would fall past the tunnel. When only
+     * one is shown it is drawn as the solid black.
+     */
+    fun diopterBracket(parent: HTMLElement, target: IssfTarget, g: DiopterGeometry, distanceM: Double, holds: List<BracketHold>, showBlack: Boolean) =
+        strip(parent, ((parent.clientWidth.takeIf { it > 0 } ?: 340) - 20) / 0.92) { w, h ->
+            val k = light
+            val half = w / 2
+            val top = h - w
+            val vx = half
+            val vy = top + half
+            val blackRad = target.blackMm / 2 / (max(distanceM, 1.0) * 1000)
+            val reach = holds.maxOfOrNull { abs(it.x) + blackRad } ?: 0.0
+            val px = min(half / g.tunnelWallRad, (half - 4) / max(reach, 1e-9))
+            val r = g.tunnelWallRad * px
+            fun at(x: Double) = vx + x * px
+            val mmRad = 1.0 / (max(distanceM, 1.0) * 1000)
+            val count = (if (showBlack) 1 else 0) + holds.size
+            if (r < half - 1) {
+                fillStyle = k.lensCenter
+                roundRect(0.0, top, w, w, 14.0)
+                fill()
+            }
+            fillStyle = k.tunnel
+            circle(vx, vy, r); fill()
+            strokeStyle = k.black
+            lineWidth = 1.5
+            circle(vx, vy, r - 0.75); stroke()
+            save()
+            circle(vx, vy, g.tunnelBoreRad * px)
+            clip()
+            fillStyle = k.lensCenter
+            fillRect(0.0, 0.0, w, h)
+            val screen = target.cardMm * SCREEN_TO_CARD * mmRad * px
+            val card = target.cardMm * mmRad * px
+            fillStyle = k.screen
+            fillRect(vx - screen / 2, vy - screen / 2, screen, screen)
+            fillStyle = k.paper
+            fillRect(vx - card / 2, vy - card / 2, card, card)
+            fillStyle = k.black
+            if (showBlack) { circle(vx, vy, blackRad * px); fill() }
+            if (count == 1) holds.forEach { circle(at(it.x), vy, blackRad * px); fill() }
+            val inner = g.ringInnerRad * px
+            val outer = g.ringOuterRad * px
+            strokeStyle = k.pole
+            lineWidth = max(outer - inner, 1.0)
+            circle(vx, vy, (inner + outer) / 2); stroke()
+            restore()
+            // Outlines over everything, even past the bore, so the aim point never hides.
+            if (count > 1) holds.forEach { hd ->
+                val c = if (hd.strong) BRACKET_STRONG else BRACKET_LIGHT
+                strokeStyle = c
+                fillStyle = c
+                lineWidth = 2.5
+                circle(at(hd.x), vy, blackRad * px); stroke()
+                circle(at(hd.x), vy, 3.0); fill()
+            }
+            holdLabels(holds, ::at, w, top)
+        }
+
     private const val SCREEN_TO_CARD = 1.6
 }
