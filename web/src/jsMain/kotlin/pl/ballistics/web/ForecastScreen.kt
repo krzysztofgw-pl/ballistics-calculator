@@ -31,8 +31,10 @@ object ForecastScreen {
     fun open() = App.openEditor(S.titleForecast) { root ->
         val box = root.el("div")
         box.card { el("p", "hint", S.forecastLoading) }
-        locate(
-            { lat, lon ->
+        Position.locate(
+            highAccuracy = false,
+            onFix = { lat, lon, fromMap ->
+                if (fromMap) toast(S.locationFromMap)
                 window.fetch(Forecasts.url(lat, lon)).then { r ->
                     r.text().then { body ->
                         if (!r.ok) {
@@ -46,18 +48,8 @@ object ForecastScreen {
                     }
                 }.catch { e -> failed(box, S.forecastFailed(e.message ?: "?")) }
             },
-            { failed(box, S.errorNoLocation) },
+            onFail = { failed(box, it) },
         )
-    }
-
-    private fun locate(onFix: (Double, Double) -> Unit, onFail: () -> Unit) {
-        val geo = window.navigator.asDynamic().geolocation
-        if (geo == null) return onFail()
-        val options: dynamic = js("({})")
-        options.enableHighAccuracy = false
-        options.timeout = 15000
-        options.maximumAge = 600000
-        geo.getCurrentPosition({ pos: dynamic -> onFix(pos.coords.latitude as Double, pos.coords.longitude as Double) }, { _: dynamic -> onFail() }, options)
     }
 
     private fun failed(box: HTMLElement, message: String) {

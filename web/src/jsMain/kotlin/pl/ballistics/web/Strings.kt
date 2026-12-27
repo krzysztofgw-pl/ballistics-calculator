@@ -407,6 +407,9 @@ object S {
     const val errorCurveTooShort = "The Cd curve needs at least two points (Mach Cd)"
     const val errorImport = "This file is not a Ballistics export"
     const val errorNoLocation = "Location is not available"
+    const val errorLocationDenied = "Location is blocked for this page. On an iPhone: Settings → Privacy & Security → Location Services on, and Safari Websites set to While Using"
+    const val errorLocationTimeout = "No location found in time: try again outdoors, or put the shooter on the map"
+    const val locationFromMap = "No location: using the shooter's point on the map"
 
     const val fieldMass = "bullet weight"
     const val fieldDiameter = "diameter"

@@ -47,6 +47,9 @@ object MapScreen {
         if (lat != null && lon != null) GeoPoint(lat, lon) else null
     }
 
+    /** Where the shooter was last put on the map, if anywhere; the fallback when the browser gives no location. */
+    fun shooterPoint(): GeoPoint? = stored(SHOOTER_KEY)
+
     private fun store(key: String, p: GeoPoint) = localStorage.setItem(key, "${p.latitude},${p.longitude}")
 
     /** The glyphs served beside app.js, as an absolute URL template (MapLibre fetches them itself). */
@@ -215,7 +218,7 @@ object MapScreen {
                     fly.zoom = 16
                     map.flyTo(fly)
                 }
-            }, { _: dynamic -> toast(S.mapNoGps) }, options)
+            }, { e: dynamic -> toast(if (e?.code == 1) S.errorLocationDenied else S.mapNoGps) }, options)
         }
         gps.onclick = { locate(move = true); null }
 

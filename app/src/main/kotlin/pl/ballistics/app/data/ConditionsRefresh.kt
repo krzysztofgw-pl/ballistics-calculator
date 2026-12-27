@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pl.ballistics.app.toNumber
 import pl.ballistics.app.ui.DeviceSensors
+import pl.ballistics.app.ui.DeviceSensors.fromMap
 import java.util.Locale
 import kotlin.math.roundToInt
 import pl.ballistics.core.withForecast
@@ -28,9 +29,11 @@ object ConditionsRefresh {
     data class Reading(
         val wind: WindSummary?,
         val latitude: Double?,
+        /** The position is the shooter's point on the target map, the phone having none. */
         val altitudeM: Double?,
         val stationPressureHpa: Double?,
         val expected: Set<Item>,
+        val fromMap: Boolean = false,
     )
 
     /** What a finished refresh did: when, what it filled, what it could not, and the conditions before it. */
@@ -38,7 +41,8 @@ object ConditionsRefresh {
 
     /** Reads every source in parallel; [onWatchPrompt] is called when the watch asks to open its app. */
     suspend fun read(context: Context, ui: UiSettings, onWatchPrompt: () -> Unit): Reading = coroutineScope {
-        val location = DeviceSensors.location(context)
+        val location = DeviceSensors.position(context)
+        val fromMap = location?.fromMap == true
         val online = !Stealth.blocksNetwork
         val forecast = async {
             if (location == null || !online) null
@@ -46,6 +50,9 @@ object ConditionsRefresh {
         }
         val altitude = async {
             when {
+                // No phone position: the map point's ground height, whichever source is set.
+                fromMap && location != null -> runCatching { TerrainHeight.lookup(location.latitude, location.longitude).heightM }.getOrNull()
+                    ?: forecast.await()?.elevationM
                 ui.altitudeSource == AltitudeSource.TERRAIN && location != null && TerrainHeight.available(location.latitude, location.longitude) -> location.let {
                     runCatching { TerrainHeight.lookup(it.latitude, it.longitude).heightM }.getOrNull()
                         ?: forecast.await()?.elevationM
@@ -76,7 +83,7 @@ object ConditionsRefresh {
                 add(Item.HUMIDITY)
             }
         }
-        Reading(wind, location?.latitude, altitude.await(), pressure.await(), expected)
+        Reading(wind, location?.latitude, altitude.await(), pressure.await(), expected, fromMap)
     }
 
     /** The conditions with [r] filled in, and the items it filled. */

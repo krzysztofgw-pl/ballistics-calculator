@@ -1,5 +1,7 @@
 package pl.ballistics.app.ui
 
+import pl.ballistics.app.ui.DeviceSensors.fromMap
+import pl.ballistics.app.data.LocalState
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -239,7 +241,7 @@ private fun WindAndAzimuthDial(
                                     if (ui.pressureSource == PressureSource.GARMIN) next.copy(pressureHpa = one(r.hPa), pressureIsQnh = false) else next
                                 }
                                 // The watch heading is true and used as is; the declination here is shown for reference.
-                                val declination = DeviceSensors.lastKnown(context)?.let { DeviceSensors.declinationDeg(it) }
+                                val declination = DeviceSensors.lastKnownOrMap(context)?.let { DeviceSensors.declinationDeg(it) }
                                 status(
                                     if (declination != null) {
                                         context.getString(R.string.compass_true, deg(r.degrees), String.format(Locale.US, "%+.1f", declination))
@@ -258,7 +260,7 @@ private fun WindAndAzimuthDial(
                         status(context.getString(R.string.compass_unavailable))
                         return@launch
                     }
-                    val location = DeviceSensors.lastKnown(context)
+                    val location = DeviceSensors.lastKnownOrMap(context)
                     val magnetic = reading.headingDeg
                     if (location != null) {
                         val declination = DeviceSensors.declinationDeg(location)
@@ -295,7 +297,8 @@ private fun WindAndAzimuthDial(
 
 /**
  * Fills the altitude from the terrain map (an elevation model at the phone's position) or from GPS.
- * The map needs the network, so in stealth mode it falls back to GPS, which works offline.
+ * The map needs the network, so in stealth mode it falls back to GPS, which works offline. Without a
+ * phone position, the shooter's point on the target map is used.
  * Beside the button: where the value came from, or the GPS vertical accuracy.
  */
 @Composable
@@ -312,24 +315,13 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
             .let { if (setsLatitude) it.copy(latitudeDeg = String.format(Locale.US, "%.2f", latitude)) else it }
     }
 
-    suspend fun fromGps() {
-        toast(R.string.altitude_gps_searching)
-        val gps = DeviceSensors.gpsAltitude(context)
-        if (gps == null) {
-            toast(R.string.altitude_gps_unavailable)
-            return
-        }
-        store(gps.metres, gps.latitude)
-        note = gps.accuracyM?.let { context.getString(R.string.location_accuracy, it.roundToInt()) }
-        if (gps.ellipsoidal) toast(R.string.altitude_gps_ellipsoid)
-    }
-
     suspend fun fromTerrain() {
-        val location = DeviceSensors.location(context)
+        val location = DeviceSensors.position(context)
         if (location == null) {
             toast(R.string.location_unavailable)
             return
         }
+        if (location.fromMap) toast(R.string.location_from_map)
         try {
             val r = TerrainHeight.lookup(location.latitude, location.longitude)
             store(r.heightM, location.latitude)
@@ -345,9 +337,27 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
         }
     }
 
+    suspend fun fromGps() {
+        val map = LocalState(context).mapShooter
+        // No location at all, but a shooter on the map: its ground height instead.
+        if (map != null && (Stealth.blocksLocation || !DeviceSensors.hasLocationPermission(context))) return fromTerrain()
+        toast(R.string.altitude_gps_searching)
+        val gps = DeviceSensors.gpsAltitude(context)
+        if (gps == null) {
+            if (map != null) return fromTerrain()
+            toast(R.string.altitude_gps_unavailable)
+            return
+        }
+        store(gps.metres, gps.latitude)
+        note = gps.accuracyM?.let { context.getString(R.string.location_accuracy, it.roundToInt()) }
+        if (gps.ellipsoidal) toast(R.string.altitude_gps_ellipsoid)
+    }
+
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         FilledTonalButton(shapes = ButtonDefaults.shapes(), enabled = !reading, modifier = Modifier.fillMaxWidth(), onClick = {
-            if (Stealth.blocksLocation && (source == AltitudeSource.GPS || Stealth.blocksNetwork)) {
+            val mapPoint = LocalState(context).mapShooter
+            val mapUsable = mapPoint != null && (!Stealth.blocksNetwork || TerrainHeight.available(mapPoint.latitude, mapPoint.longitude))
+            if (Stealth.blocksLocation && (source == AltitudeSource.GPS || Stealth.blocksNetwork) && !mapUsable) {
                 toast(R.string.stealth_location_blocked)
                 return@FilledTonalButton
             }
@@ -359,7 +369,7 @@ private fun AltitudeButton(source: AltitudeSource, setsLatitude: Boolean, update
                         fromGps()
                     } else if (Stealth.blocksNetwork) {
                         // A downloaded terrain pack still answers; without one, GPS.
-                        val here = DeviceSensors.location(context)
+                        val here = DeviceSensors.position(context)
                         if (here != null && TerrainHeight.available(here.latitude, here.longitude)) {
                             fromTerrain()
                         } else {

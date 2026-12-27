@@ -1,5 +1,7 @@
 package pl.ballistics.app.ui
 
+import android.widget.Toast
+import pl.ballistics.app.ui.DeviceSensors.fromMap
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import pl.ballistics.app.data.AltitudeSource
@@ -117,7 +119,8 @@ fun ForecastDialog(
 
     val noLocation = stringResource(R.string.location_unavailable)
     LaunchedEffect(Unit) {
-        val location = DeviceSensors.location(context)
+        val location = DeviceSensors.position(context)
+        if (location?.fromMap == true) Toast.makeText(context, context.getString(R.string.location_from_map), Toast.LENGTH_SHORT).show()
         state = if (location == null) {
             ForecastState.Failed(noLocation)
         } else {
