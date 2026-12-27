@@ -390,6 +390,12 @@ fun SettingsScreen(
                         FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = onCheckUpdate) { Text(stringResource(R.string.action_check_update)) }
                     }
                 }
+                // A voluntary tip that unlocks nothing, in every build.
+                FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(TIP_URL) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.Favorite, null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text(stringResource(R.string.action_support_kofi))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.findActivity()?.rateApp() }, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Filled.Star, null, Modifier.size(ButtonDefaults.IconSize))
@@ -405,14 +411,6 @@ fun SettingsScreen(
                         Icon(ImageVector.vectorResource(R.drawable.ic_privacy), null, Modifier.size(ButtonDefaults.IconSize))
                         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.action_privacy_short))
-                    }
-                }
-                // A voluntary tip that unlocks nothing; only the GitHub build has the link.
-                if (BuildConfig.TIP_URL.isNotEmpty()) {
-                    FilledTonalButton(shapes = ButtonDefaults.shapes(), onClick = { context.openUrl(BuildConfig.TIP_URL) }, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Filled.Favorite, null, Modifier.size(ButtonDefaults.IconSize))
-                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                        Text(stringResource(R.string.action_support_kofi))
                     }
                 }
                 if (BuildConfig.SELF_UPDATE) {
@@ -440,6 +438,8 @@ private val CHIP_WIDTH = 80.dp
 
 /** Pressure measurement and Compass buttons: wide enough for any source, so a Test button beside them moves nothing. */
 private val SOURCE_BUTTON_WIDTH = 112.dp
+
+private const val TIP_URL = "https://ko-fi.com/kgwlabs"
 
 private const val PRIVACY_POLICY_URL = "https://krzysztofgw-pl.github.io/ballistics-calculator/privacy.html"
 
