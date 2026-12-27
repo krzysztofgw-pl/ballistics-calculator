@@ -149,11 +149,11 @@ object SightPicture {
             circle(bx, by, max(target.blackMm / 2 * mmRad * px, 1.0))
             fill()
             restore()
-            // The ring insert, centred in the tunnel.
+            // The ring insert, centred in the tunnel: black, like the real ones (Krzysiek).
             val inner = g.ringInnerRad * px
             val outer = g.ringOuterRad * px
             val ring = max(outer - inner, 1.0)
-            strokeStyle = k.pole
+            strokeStyle = k.black
             lineWidth = ring
             circle(cx, cy, inner + ring / 2)
             stroke()
