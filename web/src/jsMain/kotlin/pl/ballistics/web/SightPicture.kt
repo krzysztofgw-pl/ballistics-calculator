@@ -200,8 +200,9 @@ object SightPicture {
             // The window fills the full width (no turrets on a collimator, as on Android).
             val half = w / 2 * 0.96
             val px = half / field
+            // The sight's body round the window: a round tube for a red dot, a box for a holo.
             fillStyle = k.rim
-            roundRect(0.0, 0.0, w, h, 14.0)
+            if (holo) roundRect(0.0, 0.0, w, h, 14.0) else circle(vx, vy, w / 2)
             fill()
             save()
             if (holo) roundRect(vx - half, vy - half * aspect, 2 * half, 2 * half * aspect, 18.0) else circle(vx, vy, half)
