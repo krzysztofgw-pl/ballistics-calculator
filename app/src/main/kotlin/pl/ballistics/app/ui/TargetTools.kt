@@ -5,6 +5,7 @@ import pl.ballistics.core.TargetInputs
 import pl.ballistics.core.rangeFromSize
 import pl.ballistics.app.data.label
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusDirection
@@ -105,6 +106,9 @@ fun Collapsible(title: String, initiallyOpen: Boolean = false, content: @Composa
                         }
                     }
                     .focusGroup()
+                    // Content that comes in after the card opened (a chart still being worked out, a row shown by a
+                    // switch) grows the card smoothly instead of pushing everything below in one jump.
+                    .animateContentSize()
                     .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -146,6 +150,7 @@ fun TargetTools(
     onUseDistance: (Double) -> Unit,
     onSaveAmmo: (AmmoProfile) -> Unit,
     onAddAmmoCopy: (from: AmmoProfile, copy: AmmoProfile) -> Unit,
+    pendingCharts: Set<ChartKind> = emptySet(),
     diopterFace: Pair<IssfTarget, pl.ballistics.app.data.DiopterGeometry>? = null,
     openingScope: OpeningScope? = null,
 ) {
@@ -185,7 +190,9 @@ fun TargetTools(
                 val blacks = holds.map { BracketHold(-it.x * unit.radians, it.hold, it.wind, it.strong) }
                 DiopterBracketView(diopterFace.first, diopterFace.second, analysis.point.rangeM, blacks, pill)
             } else if (holds.isNotEmpty()) WindBracketView(reticle, holds, pill, minWidth = if (diopter) 10.0 else null)
-            if (ChartKind.BRACKET_DIRECTION in charts) analysis.bracketSweep?.let { sw ->
+            if (ChartKind.BRACKET_DIRECTION in pendingCharts) {
+                ChartPlaceholder(stringResource(R.string.chart_bracket_direction, unit.label, analysis.point.rangeM.roundToInt()), legend = true)
+            } else if (ChartKind.BRACKET_DIRECTION in charts) analysis.bracketSweep?.let { sw ->
                 val light = sw.light.map { (d, c) -> d to c - dialedRad }
                 val strong = sw.strong.map { (d, c) -> d to c - dialedRad }
                 val clockLabel = stringResource(R.string.wind_from_clock)
@@ -259,7 +266,9 @@ fun TargetTools(
                     Text(lengthText(abs(m.missM)), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 }
             }
-            if (ChartKind.RANGE_ERROR in charts && analysis.rangeCurve.size > 1) {
+            if (ChartKind.RANGE_ERROR in pendingCharts) {
+                ChartPlaceholder(stringResource(R.string.chart_range_error))
+            } else if (ChartKind.RANGE_ERROR in charts && analysis.rangeCurve.size > 1) {
                 val half = inputs.heightM * 50
                 LineChart(
                     title = stringResource(R.string.chart_range_error),
@@ -358,7 +367,9 @@ fun TargetTools(
                 ),
                 style = MaterialTheme.typography.bodySmall,
             )
-            if (ChartKind.HIT_RANGE in charts && analysis.hitByRange.size > 1) {
+            if (ChartKind.HIT_RANGE in pendingCharts) {
+                ChartPlaceholder(stringResource(R.string.chart_hit_range))
+            } else if (ChartKind.HIT_RANGE in charts && analysis.hitByRange.size > 1) {
                 val to = analysis.hitByRange.last().first
                 LineChart(
                     title = stringResource(R.string.chart_hit_range),

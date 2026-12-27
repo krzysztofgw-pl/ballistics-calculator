@@ -126,7 +126,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The shot at [distance]; [point] is null when the bullet does not get there. */
-private data class Solved(val distance: Double, val point: TrajectoryPoint?, val lead: Lead?, val analysis: TargetAnalysis?)
+/** [charts] are the charts [analysis] has the sweeps for. */
+private data class Solved(
+    val distance: Double,
+    val point: TrajectoryPoint?,
+    val lead: Lead?,
+    val analysis: TargetAnalysis?,
+    val charts: Set<ChartKind> = emptySet(),
+)
 
 /** Where the bullet lands, in reticle units: hold this point on the target. */
 private data class Hold(val point: TrajectoryPoint, val x: Double, val y: Double)
@@ -234,12 +241,14 @@ fun TargetScreen(
             }.getOrDefault(null to null)
         }
         // The previous sweeps stay until the new ones are ready, so the cards below keep their height.
-        value = Solved(distance, point, lead, value?.analysis)
+        val before = value
+        value = Solved(distance, point, lead, before?.analysis, before?.charts.orEmpty())
         if (point != null) {
-            delay(300)
+            // The pause lets a dragged distance settle; a card opened at the same distance gets its charts at once.
+            if (before?.analysis == null || before.distance != distance) delay(300)
             value = Solved(distance, point, lead, withContext(Dispatchers.Default) {
                 runCatching { TargetAnalysis.of(result.setup, solution.zeroElevationRad, distance, inputs) }.getOrNull()
-            })
+            }, inputs.charts)
         }
     }
     // The last solved distance stays on screen until the next one is ready (dragging, arrows or typing), so the
@@ -247,6 +256,8 @@ fun TargetScreen(
     val current = solved
     val analysis = current?.analysis
     val outOfReach = current != null && current.point == null
+    // Charts of a card just opened, still being worked out: they hold their place so the card opens in one go.
+    val pendingCharts = computedCharts - current?.charts.orEmpty()
     val selected = points.find { abs(it.rangeM - distance) < 1e-6 } ?: current?.point
 
     // In an SFP scope the reticle's angular size scales with calibrated / current magnification.
@@ -657,13 +668,14 @@ fun TargetScreen(
         if (sfp) Text(stringResource(R.string.sfp_note, calMag.magFmt()), style = MaterialTheme.typography.bodySmall)
 
         TargetTools(result, conditions, update, analysis, inputs, reticle, scale, windageTurret.angle(setRight), ui.charts, { setDistance(it) }, onSaveAmmo, onAddAmmoCopy,
+            pendingCharts = pendingCharts,
             diopterFace = if (diopter) face to sightGeometry else null,
             // The lens over the opening, at the magnification set above and with the target's hold on the hold point.
             openingScope = if (diopter) null else holds.firstOrNull { it.point == selected }?.let { h ->
                 OpeningScope(reticle, reticle.unit.radians / scale, field, h.x, h.y)
             })
         if (analysis != null && ui.charts.any { it in ChartKind.card }) {
-            Collapsible(stringResource(R.string.section_charts)) { TargetCharts(result, analysis, distance, ui.charts) { setDistance(it) } }
+            Collapsible(stringResource(R.string.section_charts)) { TargetCharts(result, analysis, distance, ui.charts, pendingCharts) { setDistance(it) } }
         }
     }
 }
@@ -1024,7 +1036,14 @@ private fun clock(deg: Double): String = clockText(deg)
 
 /** Spin drift by distance and the windage correction by wind speed and by wind direction at the chosen distance. */
 @Composable
-private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Double, charts: Set<ChartKind>, onUseDistance: (Double) -> Unit) {
+private fun TargetCharts(
+    result: CalcResult.Ok,
+    a: TargetAnalysis,
+    distance: Double,
+    charts: Set<ChartKind>,
+    pending: Set<ChartKind>,
+    onUseDistance: (Double) -> Unit,
+) {
     val unit = result.turretUnit
     val digits = unit.decimals
     fun correction(v: Double): String = when {
@@ -1036,7 +1055,8 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
     val clockLabel = stringResource(R.string.wind_from_clock)
     val windFrom = result.setup.conditions.winds.firstOrNull()?.fromRad?.let { Math.toDegrees(it).mod(360.0) }
 
-    LineChart(
+    if (ChartKind.WIND_SPEED in pending) ChartPlaceholder(stringResource(R.string.chart_wind_speed, unit.label), legend = true)
+    else LineChart(
         title = stringResource(R.string.chart_wind_speed, unit.label),
         series = TargetAnalysis.DIRECTIONS.mapIndexed { i, d ->
             ChartSeries(
@@ -1052,7 +1072,8 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
         markAllSeries = true,
         xValue = { "${it.fmt(1)} m/s" },
     )
-    LineChart(
+    if (ChartKind.WIND_DIRECTION in pending) ChartPlaceholder(stringResource(R.string.chart_wind_direction, unit.label), legend = true)
+    else LineChart(
         title = stringResource(R.string.chart_wind_direction, unit.label),
         series = TargetAnalysis.DIRECTION_SPEEDS.mapIndexed { i, s ->
             ChartSeries(
@@ -1119,6 +1140,10 @@ private fun TargetCharts(result: CalcResult.Ok, a: TargetAnalysis, distance: Dou
     val azimuthCharts = ChartKind.AZIMUTH_WINDAGE in charts || ChartKind.AZIMUTH_ELEVATION in charts
     if (!azimuthCharts) {
         // Turned off in Settings.
+    } else if ((ChartKind.AZIMUTH_WINDAGE in pending || ChartKind.AZIMUTH_ELEVATION in pending) && result.setup.conditions.latitudeRad != null) {
+        val range = distance.roundToInt()
+        if (ChartKind.AZIMUTH_WINDAGE in charts) ChartPlaceholder(stringResource(R.string.chart_azimuth_windage, unit.label, range))
+        if (ChartKind.AZIMUTH_ELEVATION in charts) ChartPlaceholder(stringResource(R.string.chart_azimuth_elevation, unit.label, range))
     } else if (a.byAzimuth.size > 1) {
         val az = Math.toDegrees(result.setup.conditions.azimuthRad).mod(360.0)
         fun at(f: (AzimuthRow) -> Double): Double {
