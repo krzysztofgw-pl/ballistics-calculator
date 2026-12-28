@@ -63,7 +63,9 @@ internal fun SightPictureView(
     modifier: Modifier,
 ) {
     val text = rememberTextMeasurer()
-    val colors = scopeColors()
+    // Daylight colours in the dark theme too (Krzysiek): range rules keep the target lit, so the field, the aperture's
+    // shading, the rings and the card look through the diopter as they do by day. Other sights keep the night palette.
+    val colors = LightScopeColors
     Canvas(modifier) {
         val radius = size.minDimension / 2
         val view = Offset(size.width / 2, size.height / 2)
@@ -474,7 +476,9 @@ internal fun DiopterBracketView(
     spreadText: String?,
 ) {
     val text = rememberTextMeasurer()
-    val colors = scopeColors()
+    // The picture keeps its daylight colours in the dark theme, like the sight picture; the eyes beside it follow the theme.
+    val colors = LightScopeColors
+    val eyes = scopeColors()
     // Eyes beside the picture switch each preview off (Krzysiek); the last one left shows as the solid black.
     var showBlack by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
     var showLight by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
@@ -547,9 +551,9 @@ internal fun DiopterBracketView(
       }
       // The eyes in a row under the tunnel (Krzysiek's pick); at least one preview stays on.
       androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)) {
-          PreviewEye(showBlack, colors.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
-          if (holds.any { !it.strong }) PreviewEye(showLight, colors.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
-          if (holds.any { it.strong }) PreviewEye(showStrong, colors.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
+          PreviewEye(showBlack, eyes.ink, R.string.bracket_show_black) { if (!it || count > 1) showBlack = !showBlack }
+          if (holds.any { !it.strong }) PreviewEye(showLight, eyes.bracketLight, R.string.bracket_show_light) { if (!it || count > 1) showLight = !showLight }
+          if (holds.any { it.strong }) PreviewEye(showStrong, eyes.bracketStrong, R.string.bracket_show_strong) { if (!it || count > 1) showStrong = !showStrong }
       }
         if (spreadText != null) SpreadPill(spreadText)
     }
