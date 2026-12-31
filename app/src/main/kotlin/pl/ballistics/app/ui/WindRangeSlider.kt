@@ -93,8 +93,16 @@ fun WindRangeSlider(minMps: String, maxMps: String, nowMps: Double, onChange: (m
     // No Material steps: with steps the slider insets inner values by the track's rounded ends, so thumbs would not
     // sit over the scale drawn below. Values snap to WIND_SLIDER_STEP here instead, and the mapping stays linear.
     val state = remember(top) { RangeSliderState(start, end, 0, 0f..top) }
-    state.startValue = start
-    state.endValue = end
+    // The state keeps start ≤ end on every write, clamping a new start to the old end. A range that moves up as a whole
+    // (a fresh forecast with stronger wind) would leave the light thumb at the old strongest wind, and the next drag
+    // would write that back. Move the end first then.
+    if (start > state.endValue) {
+        state.endValue = end
+        state.startValue = start
+    } else {
+        state.startValue = start
+        state.endValue = end
+    }
     val axis = MaterialTheme.colorScheme.onSurfaceVariant
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
